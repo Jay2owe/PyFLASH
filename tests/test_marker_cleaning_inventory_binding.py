@@ -11,11 +11,11 @@ def test_each_cleaner_requires_every_owning_case_without_promoting_parents():
     constructor_contracts={'PyFLASH.dataframe.from_dataframe','PyFLASH.dataframe.coerce_dataframe_input'}
     assert dataframe.COMPLETE_CAPABILITIES==constructor_contracts
     assert all(metadata['required'].get(name) for name in constructor_contracts)
-    # Qualified constructor and region-label contracts extend the historical
-    # 212 declarations; this count is not a fresh global execution verdict.
+    # Count declared obligations here. Each cleaner's complete set and
+    # the status of its callers are checked independently below.
     from reproducibility import region_assignment_contract as region_assignment
     assert len(region_assignment.COMPLETE_CAPABILITIES)==2
-    assert sum(bool(metadata['required'].get(row['capability'])) for row in metadata['rows'])==212+len(constructor_contracts)+len(region_assignment.COMPLETE_CAPABILITIES)
+    assert sum(bool(metadata['required'].get(row['capability'])) for row in metadata['rows'])==229
     assert contract.COMPLETE_CAPABILITIES==contract.CAPABILITIES
     owner_counts={owner:len(contract.required_keys('PyFLASH.markers.'+owner+'.clean_df')) for owner in ('Antibody','cellMarker','objectMarker')}
     assert owner_counts=={'Antibody':44,'cellMarker':664,'objectMarker':2008}

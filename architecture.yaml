@@ -457,8 +457,8 @@
         "release"
       ],
       "timeout_seconds": 480,
-      "min_passed": 148,
-      "reason": "Retain 64 literal spreadsheet row-order/missing-cell controls, two changed-evidence guards and three changed-output guards, all 25 existing CSV controls and two existing export integration checks. Add 48 actual extended-workbook region-selector controls, two evidence guards and two emitted-output guards. Preserve 48 original group-workbook failures and 44 original region-workbook failures. Shared helpers own column packing and acquired-region selection without mutating inputs. These functional controls do not close complete exporter options or scientific processing. The installed 96-check group-export round passed in 186.01 seconds; allow 480 seconds for all 148 native-workbook checks while preserving every check and the five-second application budget."
+      "min_passed": 175,
+      "reason": "Run all 96 spreadsheet row-order, CSV and export checks, all 31 independently frozen direct-region cases, and all 48 frozen legacy extended-workbook region cases."
     },
     {
       "id": "outlier-requests-and-binary-fits",
