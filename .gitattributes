@@ -1,5 +1,3 @@
-# The architecture lock verifies the exact bytes of these generated files.
-/architecture.schema.json text eol=lf
-/scripts/contracts-requirements.txt text eol=lf
-/scripts/project_contract.py text eol=lf
-/scripts/verify.py text eol=lf
+# Scientific reference manifests hash tracked files byte for byte.
+# Preserve the canonical checkout bytes on Windows as well as Linux.
+* text=auto eol=lf
