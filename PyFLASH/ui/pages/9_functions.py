@@ -25,13 +25,8 @@ def _render():
     with left:
         st.markdown('<span id="function-list"></span>', unsafe_allow_html=True)
         st.markdown('**Choose a picture**')
-        @st.fragment
-        def inventory():
-            widget(st, 'text_input', "Find a plot or pipeline", key="ui_functions_search", help="Search all plot variants and pipelines by picture, purpose or exact function name.")
-            task = widget(st, 'selectbox', "Task", ["All"] + sorted({c.task for c in contracts}), key="ui_functions_task", help="Group functions by the work they do.")
-        inventory()
-        query = st.session_state.get("ui_functions_search", "")
-        task = st.session_state.get("ui_functions_task", "All")
+        query = widget(st, 'text_input', "Find a plot or pipeline", key="ui_functions_search", help="Search all plot variants and pipelines by picture, purpose or exact function name.")
+        task = widget(st, 'selectbox', "Task", ["All"] + sorted({c.task for c in contracts}), key="ui_functions_task", help="Group functions by the work they do.")
         access = "All"
         matches = fc.search(contracts, query, task=task, access=access)
         choices={home.key:'action:'+st.session_state.get('ui_workflow_variant_'+home.key,home.actions[0]) for home in flow.HOMES}
