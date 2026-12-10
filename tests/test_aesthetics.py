@@ -541,7 +541,7 @@ def test_scatter_3d_action_uses_style_and_explicit_overrides(monkeypatch):
 
     def fake_scatter(*args, **kwargs):
         calls.append(kwargs.copy())
-        return None
+        return SimpleNamespace()
 
     monkeypatch.setattr(ax, "scatter", fake_scatter)
     try:
