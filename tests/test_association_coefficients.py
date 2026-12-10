@@ -474,3 +474,48 @@ def test_report_records_and_registry_classification(association_df):
     assert PLOT_REGISTRY["association_coefficients"] == "plot_association_coefficients"
     assert describe_status("association_coefficients") == "covered"
     plt.close(result["figure"])
+
+
+@pytest.mark.parametrize("seed, sizes, rare_sex, missing", [
+    (2, (6, 5, 7), 0.12, 2),   # many resamples rank deficient (rare Sex level)
+    (4, (9, 8, 10), 0.5, 5),   # missing covariate values, some rejected resamples
+])
+def test_stacked_bootstrap_matches_one_fit_per_resample(seed, sizes, rare_sex, missing):
+    """The stacked bootstrap keeps, rejects and computes every resample exactly
+    as fitting each resample on its own with the observed-fit code does."""
+    from PyFLASH import association_coefficients as ac
+
+    rng = np.random.default_rng(seed)
+    rows = []
+    for group, n in zip(GROUP_ORDER, sizes):
+        for _ in range(n):
+            x = float(rng.random() < 0.5) + rng.integers(0, 2) * (rng.random() < 0.3)
+            rows.append({"Group": group, "X": float(x), "Y": float(rng.normal(x * 0.5, 1.0)),
+                         "Age": float(rng.normal(70, 8)), "Sex": "F" if rng.random() < rare_sex else "M"})
+    df = pd.DataFrame(rows)
+    if missing:
+        df.loc[rng.choice(len(df), size=missing, replace=False), "Age"] = np.nan
+    specs = [{"label": "plain", "x": "X", "y": "Y", "covariates": []},
+             {"label": "adjusted", "x": "X", "y": "Y", "covariates": ["Age", "Sex"]}]
+    for value in ("slope", "beta"):
+        schemas = [ac._model_schema(df, "Group", spec, GROUP_ORDER, 3, value) for spec in specs]
+        ac._apply_shared_complete_cases(schemas, GROUP_ORDER, 3)
+        draw_rng = np.random.default_rng(11)
+        group_positions = [np.flatnonzero(schemas[0]["valid"] & df["Group"].eq(g).to_numpy())
+                           for g in GROUP_ORDER]
+        draws = [np.concatenate([draw_rng.choice(p, size=len(p), replace=True) for p in group_positions])
+                 for _ in range(1100)]  # crosses the stacking chunk boundary
+        expected_slopes, expected_interactions = [], []
+        for draw in draws:
+            try:
+                _fits, slopes, interactions = ac._fit_all(schemas, draw, GROUP_ORDER, "Control", 3)
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            if np.isfinite(slopes).all() and np.isfinite(interactions).all():
+                expected_slopes.append(slopes)
+                expected_interactions.append(interactions)
+        models = ac._bootstrap_models(schemas, GROUP_ORDER, "Control", 3)
+        slopes, interactions = ac._bootstrap_stacked(models, draws)
+        assert 0 < len(expected_slopes) < len(draws)
+        assert np.asarray(slopes).tobytes() == np.asarray(expected_slopes).tobytes()
+        assert np.asarray(interactions).tobytes() == np.asarray(expected_interactions).tobytes()

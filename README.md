@@ -154,7 +154,7 @@ an exact match to the final paper results.
 
 ### Browser interface
 
-Install the optional interface and open it on the packaged simulated example:
+See the [Windows launch guide](docs/wiki/getting-started/launch-the-ui.md) to install and open the app. To open the packaged simulated example from a development checkout, run:
 
 ```bash
 pip install -e ".[ui]"
@@ -167,6 +167,8 @@ Explore draws available measurements automatically, with shared subject
 highlighting and independent measurement choices. Processing and saved scientific
 figures run only when requested. Figure recipes offer an equivalent Python script.
 The example contains simulated measurements, with no microscopy images.
+
+At the top right, press **Help** to read the user guide or **Tutorials** to start a walkthrough. Each tutorial walks you through one task, such as opening data, making a plot or exporting results, on a small simulated example, so your own data and saved workspace are never changed. If the AI assistant is switched on, two more tutorials show how to ask it for figures.
 
 Use `pyflash-ui --dev -- --demo` when editing code: it reloads after a source
 file is saved. Normal analysis sessions disable source scanning to keep browser

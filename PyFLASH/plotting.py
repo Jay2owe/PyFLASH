@@ -3830,11 +3830,8 @@ def _init_progress_state(state, func_name, total):
         'item_start': None,
         'handle': None,
     }
-    try:
-        from IPython.display import display
-        prog['handle'] = display("", display_id=True)
-    except Exception:
-        prog['handle'] = None
+    from PyFLASH.utils import progress_display_handle
+    prog['handle'] = progress_display_handle()
     state['progress_state'] = prog
 
 

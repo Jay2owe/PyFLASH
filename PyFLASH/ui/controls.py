@@ -31,12 +31,18 @@ NATIVE_CONTROL_HELP = """<script>
       // name. Expose its visible text to keyboard and assistive technology.
       const text = button.querySelector('[data-testid="stMarkdownContainer"]')?.innerText || button.innerText;
       const name = text?.trim();
-      if (name && !button.getAttribute('aria-label')) button.setAttribute('aria-label', name);
+      // Refresh only a name this script set, so a changing label (a count)
+      // never leaves a stale spoken name and an explicit label is kept.
+      const current = button.getAttribute('aria-label');
+      if (name && current !== name && (!current || current === button.dataset.pyflashName)) {
+        button.setAttribute('aria-label', name);
+        button.dataset.pyflashName = name;
+      }
     });
   };
   if (!window.pyflashNativeControlHelp) {
     window.pyflashNativeControlHelp = new MutationObserver(labelNativeControls);
-    window.pyflashNativeControlHelp.observe(document.body,{childList:true,subtree:true});
+    window.pyflashNativeControlHelp.observe(document.body,{childList:true,subtree:true,characterData:true});
   }
   labelNativeControls();
 })();
@@ -89,6 +95,8 @@ def widget(target, kind, *args, **kwargs):
 FOLDS = {
     'app.help': {'label': 'Workspace help', 'icon': 'help'},
     'workspace.provenance': {'label': 'Loaded data and provenance', 'icon': 'description'},
+    'start.options': {'label': 'Options', 'icon': 'settings'},
+    'start.other': {'label': 'Other ways to open data', 'icon': 'more_horiz'},
     'workspace.dependencies': {'label': 'Installation and optional features', 'icon': 'build'},
     'appearance.house': {'label': 'House aesthetic', 'icon': 'palette'},
     'folders.layout': {'label': 'Folder layout details', 'icon': 'folder'},

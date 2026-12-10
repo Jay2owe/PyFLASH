@@ -19,7 +19,6 @@
 Status: complete (does not imply scientific approval).
 - deliverable: [location-plots.md](location-plots.md)
 - support: [colocalisation-plots.md](colocalisation-plots.md)
-- support: [CONTEXT.md](CONTEXT.md)
 - support: [distribution-plots.md](distribution-plots.md)
 - support: [group-comparison-plots.md](group-comparison-plots.md)
 - support: [image-panels.md](image-panels.md)

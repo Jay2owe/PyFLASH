@@ -6528,24 +6528,28 @@ def _lm_reference_grid_frame(model_df, dependent_variable, group_col, level,
         levels_by_col.append(levels)
     combos = list(product(*levels_by_col)) if levels_by_col else [()]
 
+    # Every column outside the grid holds the same value in every row, so it is
+    # computed once (same expressions, same order) instead of once per combination.
+    fixed = {}
+    for col in model_df.columns:
+        if col == dependent_variable:
+            vals = _to_numeric_excluding_not_included(model_df[col])
+            fixed[col] = float(vals.mean(skipna=True)) if vals.notna().any() else 0.0
+        elif col == group_col:
+            fixed[col] = level
+        elif col in cat_cols:
+            continue
+        elif _lm_is_categorical_column(model_df, col, categorical_set):
+            fixed[col] = (reference_levels[col] if col in reference_levels
+                          else _lm_mode(model_df[col]))
+        else:
+            vals = _to_numeric_excluding_not_included(model_df[col])
+            fixed[col] = float(vals.mean(skipna=True)) if vals.notna().any() else _lm_mode(model_df[col])
+
     rows = []
     for combo in combos:
-        row = {}
         combo_map = dict(zip(cat_cols, combo))
-        for col in model_df.columns:
-            if col == dependent_variable:
-                vals = _to_numeric_excluding_not_included(model_df[col])
-                row[col] = float(vals.mean(skipna=True)) if vals.notna().any() else 0.0
-            elif col == group_col:
-                row[col] = level
-            elif col in combo_map:
-                row[col] = combo_map[col]
-            elif _lm_is_categorical_column(model_df, col, categorical_set):
-                row[col] = reference_levels.get(col, _lm_mode(model_df[col]))
-            else:
-                vals = _to_numeric_excluding_not_included(model_df[col])
-                row[col] = float(vals.mean(skipna=True)) if vals.notna().any() else _lm_mode(model_df[col])
-        rows.append(row)
+        rows.append({col: combo_map[col] if col in combo_map else fixed[col] for col in model_df.columns})
     frame = _lm_apply_model_categories(pd.DataFrame(rows), model_df)
     return frame, cat_cols
 

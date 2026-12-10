@@ -68,10 +68,25 @@ scientific package. No new interface framework or numerical method is introduced
 
 ## Build integration
 
-`.github/workflows/project-contracts.yml` runs the release group on pushes,
-pull requests and manual runs. The distribution build calls the same workflow
-and waits for it before packaging. The existing broader scientific regression
-workflow remains an independent check.
+GitHub runs the architecture checks, portable scientific regressions and browser
+tests on pushes and pull requests. The release build repeats the architecture and
+package checks. The full release contracts still require the original lab evidence.
+
+Before tagging a release, create a clean checkout of the exact candidate commit
+in a trusted lab environment. Make the frozen input directories available at
+`reproducibility/evidence`, `reproducibility/fixtures` and
+`reproducibility/reference-sources`. The normal public checkout does not need
+these directories. Install the release test environment, then run:
+
+```powershell
+python -m pip install -e ".[ui,classification]" -r reproducibility/requirements.txt -r scripts/contracts-requirements.txt
+python scripts/verify_private_release.py --receipt ../verified-release.json
+```
+
+The verifier runs all release contracts followed by every scientific regression
+command from the original workflow. It writes the commit receipt only after all
+commands pass and the source still matches the commit. The package upload compares
+the approved commit in the GitHub `pypi` environment with the tag's commit.
 
 Generated tooling is pinned by `architecture.lock.json`. Use the shared
 software-development installer with `--update --reason` to update untouched

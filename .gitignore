@@ -122,3 +122,11 @@ reproduce/**/output/
 reproduce/**/outputs/
 __pycache__/
 *.pyc
+
+# Frozen scientific inputs stay in the private verification checkout.
+/reproducibility/reference-sources/
+/reproducibility/fixtures/
+/reproducibility/evidence/
+!scripts/scientific-verification.yml
+!scripts/verify_private_release.py
+!scripts/generate_agent_context.py

@@ -3,11 +3,6 @@
 ## Scope and baseline
 
 The distribution is `PyFLASH-analysis` and the import package is `PyFLASH`.
-The observed source metadata says `0.2.0`; the existing audit and citation
-metadata mention older release values, so the next release is blocked until
-`pyproject.toml`, `CITATION.cff`, changelog, and documentation agree. The
-observed baseline is `master` at `632dd75b07b4894cf4c6912fc34da62900352f94`.
-
 ## Artifacts and destinations
 
 - Build and Twine-check one wheel and one source distribution.
@@ -21,10 +16,41 @@ One combined test run must cover the analysis API, CLI/figure commands,
 publication artifact generation, and the documented notebook-style install.
 Do not publish notebooks, private paths, credentials, or raw lab data.
 
-## Release blockers
+## Documentation surfaces
 
-The current workflow uses a PyPI API-token secret and skips existing files;
-the release record must show which artifacts were uploaded. Resolve the
-version mismatch before tagging. No EXE or Zenodo route is currently
-documented.
+Every release reviews and updates the documents listed under `update` below;
+`ignore` lists records that are not release documentation (development logs,
+plans, frozen reproduction sources, tests and generated sites).
 
+<!-- deploy-doc-surfaces: {"update": ["README.md", "PyFLASH/README.md", "CHANGELOG.md", "CITATION.cff", "README_AI.md", "pyflash_context.json", "PyFLASH/README_AI.md", "PyFLASH/pyflash_context.json", "PyFLASH/aiify_map.md", "PyFLASH/aiify_prepared/*", "PyFLASH/ui/guide/*.md", "PyFLASH/ui/static/manual-pages.js", "PyFLASH/ui/static/tutorial-lessons.js", "mkdocs.yml", "docs/wiki/**", "docs/ui-workflow.md", "demo/README.md"], "ignore": ["docs/project-contracts.md", "docs/reproducibility-run.md", "docs/software-development-alignment.md", "docs/ui-function-usability-plan.md", "docs/ui-performance.md", "demo/ui-rework/**", "reproduce/**", "reproducibility/**", "tests/**", "site/**"]} -->
+
+Gates before tagging:
+
+- `python <deploy skill>/scripts/doc_surfaces.py check --root .` passes, and
+  `doc_surfaces.py changed --since <previous tag>` shows each changed
+  user-visible behaviour has its document reviewed.
+- The in-app Help manual matches the guide: rebuild
+  `PyFLASH/ui/static/manual-pages.js` with the ui-design tutorial kit's
+  `build-manual` from `PyFLASH/ui/guide/`, and the file does not change.
+- `pytest tests/test_tutorials_browser.py` passes: every tutorial walks with no
+  problems at 1366x768 and 1920x1080, every app action is covered, the Help
+  manual opens and matches the guide pages, and a tutorial leaves the person's
+  own session and saved workspace unchanged.
+- `python scripts/generate_agent_context.py --check` passes.
+
+## Scientific verification and publication
+
+GitHub runs the architecture checks and the portable regression and browser
+tests. The full release contracts and frozen scientific regressions run in
+a separate clean verification checkout with access to the lab inputs.
+See [Executable development checks](docs/project-contracts.md) for the
+commands that produce the passing commit receipt.
+
+Only after those checks pass, set the `pypi` environment variable
+`PYFLASH_SCIENTIFIC_VERIFIED_COMMIT` to the exact verified commit. The
+publish job requires an exact match with the tag's commit and the build job
+requires the tag to match the package version. Keep the receipt private.
+Build and publish from the public checkout, which has no lab input folders.
+
+The existing PyPI workflow uses its environment's API-token secret. Verify
+the resulting version and artifact hashes independently on PyPI after upload.

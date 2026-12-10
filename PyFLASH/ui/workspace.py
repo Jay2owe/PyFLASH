@@ -109,6 +109,8 @@ def set_preferences(state, updates):
 def checkpoint_session(state, path=None):
     """Save the same workspace after full-page and linked-view-only edits."""
     import time
+    if state.get('_ui_tutorial_session'):
+        return  # A tutorial's practice copy never replaces the saved workspace.
     project = state.get('project')
     preferences = {}
     for key, value in state.items():

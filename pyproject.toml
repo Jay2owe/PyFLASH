@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "PyFLASH-analysis"
-version = "0.3.1"
+version = "0.4.0"
 description = "ImageJ confocal microscopy data processing and analysis pipeline"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -52,7 +52,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.4", "ijson>=3.4,<4"] # Tests and streaming validation-evidence audits
-ai = ["ai-ify[web]>=0.5.0,<0.6", "httpx>=0.27", "websockets>=14,<16"]
+ai = ["ai-ify[web]>=0.5.3,<0.6", "httpx>=0.27", "websockets>=14,<16"]
 classification = ["mord>=0.7,<0.8"] # Optional ordinal classifier
 windows = ["pywin32"]
 ui = ["streamlit>=1.58", "pyyaml>=6"]   # Tested component API for continuous interactive function cards
@@ -82,7 +82,7 @@ include = ["PyFLASH", "PyFLASH.*"]
 exclude = ["tests", "tests.*"]
 
 [tool.setuptools.package-data]
-PyFLASH = ["aiify_map.md", "aiify_prepared/*", "README_AI.md", "pyflash_context.json", "ui/data/*.csv"]
+PyFLASH = ["aiify_map.md", "aiify_prepared/*", "README_AI.md", "pyflash_context.json", "ui/data/*.csv", "ui/static/*.js", "ui/static/*.css", "ui/guide/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

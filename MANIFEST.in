@@ -8,7 +8,7 @@ include architecture.schema.json
 include mkdocs.yml
 include .readthedocs.yaml
 include .streamlit/config.toml
-recursive-include scripts *.py *.json *.txt
+recursive-include scripts *.py *.json *.txt *.yml
 recursive-include .github/workflows *.yml *.yaml
 recursive-include tests *
 recursive-include docs *.md *.json *.yml *.yaml *.html *.css *.js

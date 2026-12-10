@@ -1,45 +1,46 @@
-# Launch The UI
+# Open the PyFLASH app
 
-## Goal
+Open **Command Prompt** from the Windows Start menu. If you see Python's
+`>>>` prompt, type `exit()` first. Run the commands below at the
+Command Prompt, where the line starts with a folder name such as `C:\Users\Owner>`.
 
-Start the optional Streamlit interface for point-and-click PyFLASH workflows.
+## Install once
 
-## Before You Start
-
-- Install PyFLASH in the environment you will use.
-- Install the optional UI extra. Core `import PyFLASH` does not require
-  Streamlit.
-
-## Steps
-
-From this repository, install the UI extra:
-
-```powershell
-python -m pip install -e ".[ui]"
+```cmd
+python -m pip install "PyFLASH-analysis[ui]"
 ```
 
-Then launch the UI:
+If pip says `Requirement already satisfied`, go straight to the launch command.
 
-```powershell
-pyflash-ui
+## Open PyFLASH
+
+```cmd
+python -m PyFLASH.ui
 ```
 
-If you are working directly from the repository and want the explicit Streamlit
-command, use:
+PyFLASH opens its interface. If the app prints a **Local URL** in the
+terminal, you can open that address in your browser. Keep Command Prompt
+open while you use the app. Press **Ctrl+C** in Command Prompt to stop it.
 
-```powershell
-python -m streamlit run PyFLASH/ui/app.py
+On PyFLASH 0.3.1 and earlier, use `pyflash-ui` from Command Prompt. If
+Windows cannot find that command, use:
+
+```cmd
+python -c "from PyFLASH.ui import main; main()"
 ```
 
-## Check It Worked
+## Use PyFLASH in Python
 
-- A browser opens to the PyFLASH UI.
-- The landing page shows an environment or package check.
-- The UI pages use the same PyFLASH functions documented in this wiki.
+For a script or notebook, use the following import:
+
+```python
+import PyFLASH
+```
+
+Opening the app requires only the launch command above.
 
 ## Next
 
-- [Installation](installation.md)
+- [Installation and Python versions](installation.md)
 - [First batch](first-batch.md)
 - [First plot spec](first-plot-spec.md)
-- [API reference](../api-reference.md#streamlit-free-ui-services)

@@ -28,10 +28,11 @@ jobs:
         run: |
           python -m pip install --upgrade build twine pytest
           python -m pip install .
+          python -c 'import os, tomllib; from pathlib import Path; v = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]; assert os.environ["GITHUB_REF"] == f"refs/tags/v{v}", "Release tag and version must match"'
           python -m pytest tests/test_miniexperiment.py tests/test_association_coefficients.py tests/test_association_correlations.py tests/test_aesthetics.py tests/test_dataframe_adapter.py tests/test_context.py tests/test_reprofig_integration.py -q
           python -m build
           python -m twine check dist/*
-          python scripts/check_reproducibility_distribution.py --dist-dir dist
+          python -m scripts.check_reproducibility_distribution --dist-dir dist
           python -m pip install --no-deps --force-reinstall dist/*.whl
           (cd "$RUNNER_TEMP" && python -c "import PyFLASH; from importlib.metadata import version; assert PyFLASH.__version__ == version('PyFLASH-analysis'); print('Installed wheel:', PyFLASH.__version__, PyFLASH.__file__)")
           sha256sum dist/*
@@ -49,6 +50,14 @@ jobs:
       name: pypi
       url: https://pypi.org/p/PyFLASH-analysis
     steps:
+      - name: Require verification of this exact commit against the lab references
+        env:
+          VERIFIED_COMMIT: ${{ vars.PYFLASH_SCIENTIFIC_VERIFIED_COMMIT }}
+        run: |
+          if [ "$VERIFIED_COMMIT" != "$GITHUB_SHA" ]; then
+            echo "::error::The release commit needs a passing private scientific verification receipt."
+            exit 1
+          fi
       - name: Download distributions
         uses: actions/download-artifact@v8
         with:

@@ -8,7 +8,6 @@ Status: complete (does not imply scientific approval).
 - support: [adjusted_correlation.md](adjusted_correlation.md)
 - support: [axis-limits.md](axis-limits.md)
 - support: [condition-builder.md](condition-builder.md)
-- support: [CONTEXT.md](CONTEXT.md)
 - support: [correlation.md](correlation.md)
 - support: [create_batch.md](create_batch.md)
 - support: [data_overview.md](data_overview.md)

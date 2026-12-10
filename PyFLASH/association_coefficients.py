@@ -102,9 +102,15 @@ def _model_schema(scope_df, group_col, spec, group_order, min_n, value):
 
 
 def _design(schema, positions, group_order, reference):
-    spec = schema["spec"]
     positions = np.asarray(positions, dtype=int)
     positions = positions[schema["valid"][positions]]
+    return _design_rows(schema, positions, group_order, reference)
+
+
+def _design_rows(schema, positions, group_order, reference):
+    """Design matrix for exactly these rows. Every column is built element-wise,
+    so the rows for a subset equal that subset of the rows for everyone."""
+    spec = schema["spec"]
     x = schema["x_values"][positions]
     y = schema["y_values"][positions]
     if schema["value"] == "beta":
@@ -188,6 +194,133 @@ def _fit_schema(schema, positions, group_order, reference, min_n):
     }
 
 
+def _bootstrap_models(schemas, group_order, reference, min_n):
+    """Per model: design rows for every row, plus the fixed slope contrasts."""
+    models = []
+    for schema in schemas:
+        everyone = np.arange(len(schema["valid"]), dtype=int)
+        design, outcome, _terms, nonreference, _counts = _design_rows(
+            schema, everyone, group_order, reference
+        )
+        interaction_start = 2 + len(nonreference)
+        interaction_indices = list(
+            range(interaction_start, interaction_start + len(nonreference))
+        )
+        slope_contrasts = []
+        for group in group_order:
+            contrast = np.zeros(design.shape[1], dtype=float)
+            contrast[1] = 1.0
+            if group != reference:
+                contrast[interaction_indices[nonreference.index(group)]] = 1.0
+            slope_contrasts.append(contrast)
+        models.append({
+            "valid": schema["valid"],
+            "group_values": schema["group_values"],
+            "design": design,
+            "outcome": outcome,
+            "group_order": group_order,
+            "min_n": int(min_n),
+            "interaction_indices": interaction_indices,
+            "slope_contrasts": slope_contrasts,
+        })
+    return models
+
+
+def _bootstrap_fit(model, positions):
+    """The slopes and interactions `_fit_schema` would return for these rows,
+    computed with the same expressions; nothing the bootstrap discards."""
+    positions = np.asarray(positions, dtype=int)
+    positions = positions[model["valid"][positions]]
+    group_values = model["group_values"][positions]
+    for group in model["group_order"]:
+        if int(np.sum(group_values == group)) < model["min_n"]:
+            raise ValueError("association bootstrap sample has too few complete rows")
+    design = model["design"][positions]
+    outcome = model["outcome"][positions]
+    n, n_terms = design.shape
+    rank = int(np.linalg.matrix_rank(design))
+    if n <= n_terms or rank < n_terms:
+        raise ValueError("association model design is rank deficient")
+    xtx_inv = np.linalg.pinv(design.T @ design)
+    coefficients = xtx_inv @ design.T @ outcome
+    slopes = np.asarray(
+        [contrast @ coefficients for contrast in model["slope_contrasts"]], dtype=float
+    )
+    interactions = np.asarray(coefficients[model["interaction_indices"]], dtype=float)
+    return slopes, interactions
+
+
+_STACK_CHUNK = 512
+
+
+def _bootstrap_stacked(models, draws):
+    """`_bootstrap_fit_all` for every resample, with the two decompositions per
+    model (rank check and pseudo-inverse) made as stacked calls.
+
+    NumPy's stacked linear algebra runs the same LAPACK routine on each matrix,
+    and every other step is the per-resample expression, so each kept resample
+    gets the values the one-at-a-time loop gives. Resamples are skipped by the
+    same rules: too few rows in a group, rank deficiency, non-finite results.
+    Resamples are taken in fixed-size chunks (bounded memory) and, within a
+    chunk, grouped by how many rows each model keeps, so models with missing
+    values in different rows still stack.
+    """
+    slope_rows, interaction_rows = [], []
+    for start in range(0, len(draws), _STACK_CHUNK):
+        chunk = draws[start:start + _STACK_CHUNK]
+        count = len(chunk)
+        keep = np.ones(count, dtype=bool)
+        solved = []
+        for model in models:
+            kept_rows = [positions[model["valid"][positions]] for positions in chunk]
+            for group in model["group_order"]:
+                keep &= np.asarray(
+                    [int(np.sum(model["group_values"][rows] == group)) >= model["min_n"]
+                     for rows in kept_rows],
+                    dtype=bool,
+                )
+            by_length = {}
+            for index, rows in enumerate(kept_rows):
+                by_length.setdefault(len(rows), []).append(index)
+            per_index = [None] * count
+            for length, indices in by_length.items():
+                rows = np.stack([kept_rows[index] for index in indices])
+                designs = model["design"][rows]
+                outcomes = model["outcome"][rows]
+                n_terms = designs.shape[2]
+                if length <= n_terms:
+                    keep[indices] = False
+                    continue
+                ranks = np.linalg.matrix_rank(designs)
+                keep[indices] &= ranks >= n_terms
+                xtx_inv = np.linalg.pinv(np.stack([design.T @ design for design in designs]))
+                for position, index in enumerate(indices):
+                    per_index[index] = (designs[position], outcomes[position], xtx_inv[position])
+            solved.append((model, per_index))
+        for index in np.flatnonzero(keep):
+            fits = []
+            for model, per_index in solved:
+                design, outcome, xtx_inv = per_index[index]
+                coefficients = xtx_inv @ design.T @ outcome
+                fits.append((
+                    np.asarray([contrast @ coefficients for contrast in model["slope_contrasts"]], dtype=float),
+                    np.asarray(coefficients[model["interaction_indices"]], dtype=float),
+                ))
+            slopes = np.concatenate([fit[0] for fit in fits])
+            interactions = np.concatenate([fit[1] for fit in fits])
+            if np.isfinite(slopes).all() and np.isfinite(interactions).all():
+                slope_rows.append(slopes)
+                interaction_rows.append(interactions)
+    return slope_rows, interaction_rows
+
+
+def _bootstrap_fit_all(models, positions):
+    fits = [_bootstrap_fit(model, positions) for model in models]
+    slopes = np.concatenate([fit[0] for fit in fits])
+    interactions = np.concatenate([fit[1] for fit in fits])
+    return slopes, interactions
+
+
 def _fit_all(schemas, positions, group_order, reference, min_n):
     fits = [
         _fit_schema(schema, positions, group_order, reference, min_n)
@@ -254,22 +387,33 @@ def _bootstrap(
     }
     slope_rows = []
     interaction_rows = []
-    for _ in range(int(bootstrap_resamples)):
-        sampled_positions = np.concatenate(
+    # Every resampled row comes from the shared complete-case cohort, so each
+    # model's design rows are built once and indexed per resample (the design is
+    # built element-wise, so the indexed rows are the same values), and each
+    # resample computes only the slopes and interactions the bootstrap keeps.
+    fast_models = _bootstrap_models(schemas, group_order, reference, min_n)
+    draws = [
+        np.concatenate(
             [
                 rng.choice(positions, size=len(positions), replace=True)
                 for positions in group_positions.values()
             ]
         )
-        try:
-            _fits, slopes, interactions = _fit_all(
-                schemas, sampled_positions, group_order, reference, min_n
-            )
-        except (ValueError, np.linalg.LinAlgError):
-            continue
-        if np.isfinite(slopes).all() and np.isfinite(interactions).all():
-            slope_rows.append(slopes)
-            interaction_rows.append(interactions)
+        for _ in range(int(bootstrap_resamples))
+    ]
+    try:
+        slope_rows, interaction_rows = _bootstrap_stacked(fast_models, draws)
+    except np.linalg.LinAlgError:
+        # One matrix that LAPACK cannot decompose fails a stacked call as a
+        # whole; refit one resample at a time so only that resample is skipped.
+        for sampled_positions in draws:
+            try:
+                slopes, interactions = _bootstrap_fit_all(fast_models, sampled_positions)
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            if np.isfinite(slopes).all() and np.isfinite(interactions).all():
+                slope_rows.append(slopes)
+                interaction_rows.append(interactions)
 
     slopes = np.asarray(slope_rows, dtype=float)
     interactions = np.asarray(interaction_rows, dtype=float)

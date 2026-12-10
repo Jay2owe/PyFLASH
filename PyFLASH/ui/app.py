@@ -143,6 +143,8 @@ def main():
     st.set_page_config(page_title="PyFLASH", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
     install_native_control_help(st)
+    from PyFLASH.ui.tutorials import inject_tutorials, sandbox_controls
+    inject_tutorials()
     import uuid
     st.session_state.setdefault("_ui_dataset_token", uuid.uuid4().hex)
     stage = start()
@@ -151,9 +153,10 @@ def main():
     from PyFLASH.ui.job_status import consume_completed
     consume_completed()
     # Detach saved keys from widget cleanup when moving between pages.
+    from PyFLASH.ui.tutorials import assignable
     for key in list(st.session_state):
-        if key.startswith(("ui_fn_", "ui_functions_")):
-            continue
+        if key.startswith(("ui_fn_", "ui_functions_")) or not assignable(key):
+            continue  # Streamlit refuses a stored value for tables such as ui_folder_entries
         if key.startswith(("ui_", "qp_", "single_", "cross1_", "cross2_", "cross_cmp_")):
             st.session_state[key] = st.session_state[key]
     pages = {}
@@ -165,6 +168,7 @@ def main():
     page = st.navigation(pages, position="hidden")
     stage = start()
     _sidebar()
+    sandbox_controls()
     record("render_sidebar", stage)
     try:
         stage = start()

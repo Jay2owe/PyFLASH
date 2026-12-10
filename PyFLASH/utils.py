@@ -784,6 +784,31 @@ def format_elapsed(seconds):
     return time.strftime("%H:%M:%S", time.gmtime(int(round(seconds))))
 
 
+def progress_display_handle():
+    """Return an updatable notebook display handle, or None outside a notebook.
+
+    Inside an IPython session (which always has IPython imported) this is
+    ``display("", display_id=True)``. Without one, ``display`` only prints its
+    argument and returns None, so that is done here directly: importing
+    IPython just to find this out costs most of a second per fresh process.
+    """
+    import sys
+    if "IPython" in sys.modules:
+        try:
+            from IPython.display import display
+            return display("", display_id=True)
+        except Exception:
+            return None
+    import importlib.util
+    try:
+        installed = importlib.util.find_spec("IPython") is not None
+    except (ImportError, ValueError):
+        installed = False
+    if installed:
+        print("")
+    return None
+
+
 class ProgressTracker:
     """Notebook/terminal-friendly progress display with timing and ETA."""
 
@@ -802,11 +827,7 @@ class ProgressTracker:
         self._handle = None
 
         if self.enabled:
-            try:
-                from IPython.display import display
-                self._handle = display("", display_id=True)
-            except Exception:
-                self._handle = None
+            self._handle = progress_display_handle()
 
     def start_item(self, item_name=None, detail=None):
         if self._closed:

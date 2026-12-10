@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-10
+
+- Launch the PyFLASH app with the Python module command and follow the Windows quick start.
+- Open guided practice from Tutorials beside Help.
+- Extend interactive workspace and plot workflows, and expand automated scientific checks.
+
 ## 0.3.1 - 2026-10-01
 
 - Explain association-coefficient estimates, intervals, reference comparisons

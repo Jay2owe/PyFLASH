@@ -1,0 +1,66 @@
+/* app-tutorials.css - tutorial-kit 1.3 (ui-design skill). Styles for app-tutorials.js and app-manual.js.
+   Theme it from the app's own stylesheet by setting these properties on :root; do not edit this copy.
+   Light by default. An app with a dark mode sets data-theme="dark" on <html>, or data-tutorial-theme="auto"
+   to follow the system setting. */
+:root{
+  --app-tutorial-accent:#d9480f;--app-tutorial-accent-2:#f59f00;
+  --app-tutorial-surface:#fff;--app-tutorial-text:#1f2a27;--app-tutorial-muted:#5b6a66;
+  --app-tutorial-line:#c9d3d0;--app-tutorial-primary:#1f6f5c;--app-tutorial-hover:#f2f8f6;--app-tutorial-need:#8a4b00;
+  --app-tutorial-font:inherit;
+}
+@media (prefers-color-scheme:dark){:root[data-tutorial-theme="auto"]:not([data-theme="light"]){
+  --app-tutorial-surface:#1d2321;--app-tutorial-text:#e6ecea;--app-tutorial-muted:#a3b1ad;--app-tutorial-line:#3a4542;--app-tutorial-hover:#26302d;--app-tutorial-need:#f0b45a;}}
+:root[data-theme="dark"]{--app-tutorial-surface:#1d2321;--app-tutorial-text:#e6ecea;--app-tutorial-muted:#a3b1ad;--app-tutorial-line:#3a4542;--app-tutorial-hover:#26302d;--app-tutorial-need:#f0b45a;}
+
+/* The outline: box-sizing keeps the 3px line inside the measured box, so the gap is even on all four sides. */
+.app-tutorial-highlight{position:fixed;box-sizing:border-box;margin:0;z-index:2147483000;pointer-events:none;border:3px dashed var(--app-tutorial-accent);border-radius:4px;box-shadow:0 0 0 2px rgba(255,255,255,.75);animation:app-tutorial-pulse 1.4s ease-in-out infinite;}
+@keyframes app-tutorial-pulse{50%{border-color:var(--app-tutorial-accent-2);}}
+@media (prefers-reduced-motion:reduce){.app-tutorial-highlight{animation:none;}}
+.app-tutorial-panel{position:fixed;box-sizing:border-box;z-index:2147483001;width:min(24rem,calc(100vw - 2rem));background:var(--app-tutorial-surface);color:var(--app-tutorial-text);font-family:var(--app-tutorial-font);border:1px solid var(--app-tutorial-line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.24);padding:0 1rem .9rem;margin:0;}
+.app-tutorial-panel[hidden],.app-tutorial-highlight[hidden],.app-tutorial-hint[hidden]{display:none;}
+.app-tutorial-bar{cursor:move;padding:.6rem 0 .3rem;color:var(--app-tutorial-muted);touch-action:none;user-select:none;}
+.app-tutorial-title{display:block;font-size:1.05rem;margin:.1rem 0 .35rem;}
+.app-tutorial-text{margin:0 0 .5rem;line-height:1.45;}
+.app-tutorial-hint{margin:0 0 .5rem;font-size:.85rem;color:var(--app-tutorial-muted);}
+.app-tutorial-buttons{display:flex;gap:.4rem;flex-wrap:wrap;}
+.app-tutorial-panel button,.app-tutorial-chooser button,.app-manual button{font:inherit;}
+.app-tutorial-buttons button{padding:.35rem .75rem;border:1px solid var(--app-tutorial-line);border-radius:6px;background:var(--app-tutorial-surface);color:var(--app-tutorial-text);cursor:pointer;}
+.app-tutorial-buttons button:disabled{opacity:.5;cursor:default;}
+.app-tutorial-buttons .app-tutorial-primary{background:var(--app-tutorial-primary);border-color:var(--app-tutorial-primary);color:#fff;}
+
+/* Chooser and manual windows */
+.app-tutorial-chooser,.app-manual{box-sizing:border-box;border:1px solid var(--app-tutorial-line);border-radius:12px;background:var(--app-tutorial-surface);color:var(--app-tutorial-text);font-family:var(--app-tutorial-font);padding:0 1rem 1rem;box-shadow:0 18px 50px rgba(0,0,0,.28);}
+.app-tutorial-chooser::backdrop,.app-manual::backdrop{background:rgba(0,0,0,.25);}
+.app-tutorial-chooser{width:min(44rem,calc(100vw - 2rem));max-height:calc(100vh - 3rem);overflow:auto;}
+.app-tutorial-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 0 .4rem;position:sticky;top:0;background:var(--app-tutorial-surface);z-index:1;}
+.app-tutorial-heading strong{font-size:1.1rem;}
+.app-tutorial-close{border:1px solid var(--app-tutorial-line);border-radius:6px;background:transparent;color:inherit;padding:.25rem .7rem;cursor:pointer;}
+.app-tutorial-intro{color:var(--app-tutorial-muted);margin:.2rem 0 .5rem;}
+.app-tutorial-chooser input[type=search],.app-manual input[type=search]{box-sizing:border-box;width:100%;padding:.4rem .6rem;border:1px solid var(--app-tutorial-line);border-radius:6px;background:var(--app-tutorial-surface);color:inherit;font:inherit;}
+.app-tutorial-group-title{margin:1rem 0 0;font-size:.95rem;}
+.app-tutorial-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:.7rem;margin-top:.6rem;}
+.app-tutorial-card{display:flex;flex-direction:column;gap:.35rem;text-align:left;padding:.8rem;border:1px solid var(--app-tutorial-line);border-radius:10px;background:var(--app-tutorial-surface);color:inherit;cursor:pointer;white-space:normal;height:auto;}
+.app-tutorial-card:hover,.app-tutorial-card:focus-visible{border-color:var(--app-tutorial-primary);background:var(--app-tutorial-hover);}
+.app-tutorial-card small{color:var(--app-tutorial-muted);}
+.app-tutorial-card.done strong::after{content:' \2713';color:var(--app-tutorial-primary);}
+.app-tutorial-card:disabled{opacity:.6;cursor:not-allowed;}
+.app-tutorial-card .app-tutorial-need{color:var(--app-tutorial-need);}
+
+.app-manual{width:min(60rem,calc(100vw - 2rem));height:min(44rem,calc(100vh - 3rem));overflow:hidden;}
+.app-manual[open]{display:flex;flex-direction:column;}
+.app-manual-body{display:grid;grid-template-columns:minmax(11rem,15rem) 1fr;gap:1rem;min-height:0;flex:1;}
+.app-manual-nav{display:flex;flex-direction:column;gap:.35rem;min-height:0;overflow:auto;}
+.app-manual-topics{display:flex;flex-direction:column;gap:.15rem;margin:.3rem 0;}
+.app-manual-topic,.app-manual-extra{text-align:left;padding:.35rem .55rem;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;cursor:pointer;}
+.app-manual-topic:hover,.app-manual-extra:hover{background:var(--app-tutorial-hover);}
+.app-manual-topic[aria-current="true"]{border-color:var(--app-tutorial-primary);background:var(--app-tutorial-hover);font-weight:600;}
+.app-manual-extra{border-color:var(--app-tutorial-line);}
+.app-manual-page{overflow:auto;min-height:0;padding-right:.5rem;line-height:1.5;}
+.app-manual-page h2{margin-top:.2rem;}
+.app-manual-page table{border-collapse:collapse;margin:.5rem 0;}
+.app-manual-page th,.app-manual-page td{border:1px solid var(--app-tutorial-line);padding:.25rem .5rem;text-align:left;vertical-align:top;}
+.app-manual-page pre{background:var(--app-tutorial-hover);padding:.6rem;border-radius:6px;overflow:auto;}
+.app-manual-page blockquote{margin:.5rem 0;padding-left:.8rem;border-left:3px solid var(--app-tutorial-line);color:var(--app-tutorial-muted);}
+.app-manual-link{border:0;background:none;padding:0;color:var(--app-tutorial-primary);text-decoration:underline;cursor:pointer;}
+.app-manual-hit{outline:2px solid var(--app-tutorial-accent-2);outline-offset:2px;}
+@media (max-width:640px){.app-manual-body{grid-template-columns:1fr;}.app-manual-nav{max-height:30vh;}}

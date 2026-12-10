@@ -6,8 +6,8 @@
   "reader": {
     "purpose": "read-only package usage orientation",
     "python": "from PyFLASH import context; context.read(format='json')",
-    "topics": "from PyFLASH import context; context.topics()",
-    "search": "from PyFLASH import context; context.search('your task')"
+    "topic": "context.read('plotting', format='json')",
+    "search": "context.search('missing column')"
   },
   "topics": [
     {
