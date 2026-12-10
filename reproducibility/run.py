@@ -2329,14 +2329,10 @@ def main():
     space_requirement = run_space_requirement(sources, full=args.full, browser_only=args.browser_only,
                                               ui_only=args.ui_only, real_data=args.real_data)
     estimated_peak = space_requirement["total_bytes"]
-    commit = subprocess.run(["git","rev-parse","HEAD"],cwd=ROOT,capture_output=True,text=True).stdout.strip()
-    dirty = subprocess.run(["git","status","--porcelain"],cwd=ROOT,capture_output=True,text=True).stdout
-    working_tree_lines=dirty.splitlines()
     expected_source_paths=sorted(str(path.relative_to(ROOT)).replace('\\','/') for path in sources)
     snapshots = output/"sources"
-    receipt = {"schema_version":1,"commit":commit,"working_tree_dirty":bool(dirty),
-               "working_tree_status_entries":len(working_tree_lines),
-               "working_tree_status_sha256":hashlib.sha256(dirty.encode('utf-8')).hexdigest(),
+    receipt = {"schema_version":1,"commit":None,"working_tree_dirty":None,
+               "working_tree_status_entries":None,"working_tree_status_sha256":None,
                "versions":versions(),"python_command":python_command(),"parameters":vars(args)|{"output":str(args.output)},
                "free_bytes_at_start":free,"estimated_peak_bytes":estimated_peak,
                "space_requirement":space_requirement,
@@ -2363,6 +2359,13 @@ def main():
                        workflow_stages_started=False)
         write_json(output / "run.json", receipt)
         raise SystemExit(1)
+    commit = subprocess.run(["git","rev-parse","HEAD"],cwd=ROOT,capture_output=True,text=True).stdout.strip()
+    dirty = subprocess.run(["git","status","--porcelain"],cwd=ROOT,capture_output=True,text=True).stdout
+    receipt.update(commit=commit, working_tree_dirty=bool(dirty),
+                   working_tree_status_entries=len(dirty.splitlines()),
+                   working_tree_status_sha256=hashlib.sha256(dirty.encode('utf-8')).hexdigest())
+    write_json(output/"run-started.json",receipt)
+    write_json(output/"run.json",receipt)
     try:
         create_finalization_reserve(output)
     except OSError as failure:

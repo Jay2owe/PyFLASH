@@ -1,4 +1,5 @@
 """Full admission must preserve scratch after copying source and native outputs."""
+import json
 from pathlib import Path
 import pytest
 from reproducibility.run import (
@@ -19,7 +20,8 @@ def test_exact_snapshot_cost_is_additional_to_later_reserves(tmp_path, full, bro
     expected = sum(p.stat().st_size for p in paths)
     result = run_space_requirement(paths, full=full, browser_only=browser)
     assert result == dict(source_snapshot_bytes=expected,reference_output_reserve_bytes=reference,
-                          test_scratch_reserve_bytes=scratch,finalization_reserve_bytes=8*1024**2,
+                          test_scratch_reserve_bytes=scratch,real_data_scratch_reserve_bytes=0,
+                          finalization_reserve_bytes=8*1024**2,
                           total_bytes=expected+reference+scratch+8*1024**2)
     assert paths[0].read_bytes() == b'original-source'
     assert paths[1].read_bytes() == b'native-reference'
@@ -74,6 +76,10 @@ def test_production_command_refuses_before_source_copy_or_native_execution(tmp_p
     class Source:
         def stat(self):
             return SimpleNamespace(st_size=2*1024**3)
+
+        def relative_to(self, _root):
+            return Path("frozen-reference.json")
+
     monkeypatch.setattr(run,'verification_sources',lambda:[Source()])
     monkeypatch.setattr(run.shutil,'disk_usage',lambda _:SimpleNamespace(free=available))
     def forbidden(*args, **kwargs):
@@ -82,5 +88,11 @@ def test_production_command_refuses_before_source_copy_or_native_execution(tmp_p
     monkeypatch.setattr(run.subprocess,'run',forbidden)
     monkeypatch.setattr(run,'execute_requested_checks',forbidden)
     monkeypatch.setattr(sys,'argv',['reproducibility.run','--output',str(tmp_path/'job')]+mode)
-    with pytest.raises(RuntimeError,match='Needs estimated'):
+    with pytest.raises(SystemExit) as error:
         run.main()
+    assert error.value.code == 1
+    [record] = (tmp_path/'job').glob('*/run.json')
+    receipt = json.loads(record.read_text(encoding='utf-8'))
+    assert receipt['stage'] == 'disk-admission'
+    assert 'Needs estimated' in receipt['error']
+    assert receipt['workflow_stages_started'] is False
