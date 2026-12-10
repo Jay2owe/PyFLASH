@@ -117,13 +117,13 @@ const card=(home,actions,title,say,more={})=>({title,say,action:CARD(home),...om
 // The right-hand side of the plot form, where results appear.
 const resultArea=action=>find(FN(action,'appearance_open'))?.closest('[data-testid=stColumn]')||null;
 const KP=prefix=>'[class*="st-key-'+prefix+'"]';
-// Wait for a background run to finish: the step ends when its result is shown.
-const awaitResult=(action,title,say,more={})=>({title,say,target:()=>resultArea(action),done:()=>Boolean(find(FN(action,'replay'))),
-  show:()=>until(()=>find(FN(action,'replay')),120000),...omit(more,'covers'),
+// Restore inputs is present for every shown result, even when there is no replay script.
+const awaitResult=(action,title,say,more={})=>({title,say,target:()=>resultArea(action),done:()=>Boolean(find(FN(action,'restore'))),
+  show:()=>until(()=>find(FN(action,'restore')),120000),...omit(more,'covers'),
   covers:also(more,['PyFLASH.ui.jobs.start_operation','PyFLASH.ui.jobs.read_job','PyFLASH.ui.jobs.latest_job'])});
 // The region summary's download button appears once its background run finishes.
 const SUMMARY=K('_control_event_8_export_004');
-const summaryReady=(title,say)=>({title,say,target:()=>find(SUMMARY)||find(K('_control_event_8_export_002')),
+const summaryReady=(title,say)=>({title,say,target:K('_control_event_8_export_002'),
   done:()=>Boolean(find(SUMMARY)),show:()=>until(()=>find(SUMMARY),90000),covers:['_control_event_8_export_004']});
 const alertWith=text=>()=>[...document.querySelectorAll('[data-testid=stMain] [data-testid=stAlert]')].find(n=>drawn(n)&&n.textContent.includes(text))||null;
 
@@ -172,7 +172,7 @@ const LESSONS=[
       go('export','Go to Export','Press Export.'),
       press('_control_event_8_export_002','Prepare the table','Press Prepare region summary to build a CSV of every subject\'s measurements.',
         {workspace:'export',covers:['PyFLASH.ui.services.export_summary_csv']}),
-      summaryReady('Download it','When it is ready, press Download region summary to save the CSV.'),
+      summaryReady('Download it','When the file is ready, Download region summary appears below this button. Use it to save the CSV.'),
     ]},
 
   /* ---------------- open data and set up ---------------- */
@@ -273,8 +273,8 @@ const LESSONS=[
       pickIn('ui_explore_appearance_view','Which view','Choose the view to change; its own settings appear below.'),
       fold('explore.measurements','The numbers','Open Measurements and missing values to see the table behind the views.'),
       press('_control_event_5_summary_001','Prepare the table','Press Prepare shown table to get these rows ready to download.'),
-      {title:'Download',say:'When it is ready, Download shown table saves the CSV and Download table script saves a script that builds it again.',
-        target:()=>find(K('explore_download_table'))||find(K('_control_event_5_summary_001')),covers:['explore_download_table','explore_download_script'],
+      {title:'Download',say:'When the files are ready, the downloads appear below this button. Use Download shown table for the CSV or Download table script to rebuild it.',
+        target:K('_control_event_5_summary_001'),covers:['explore_download_table','explore_download_script'],
         done:()=>Boolean(find(K('explore_download_table'))),show:()=>until(()=>find(K('explore_download_table')),90000)},
     ]},
 
@@ -394,7 +394,7 @@ const LESSONS=[
     steps:[
       press('_control_event_8_export_002','Prepare the table','On Export, press Prepare region summary. It runs in the background.',
         {workspace:'export',covers:['PyFLASH.ui.services.export_summary_csv']}),
-      summaryReady('Download it','When it is ready, press Download region summary.'),
+      summaryReady('Download it','When the file is ready, Download region summary appears below this button.'),
       look('result_script_export_csv','Its script','Download result script saves a script that builds the same table again.',{covers:['result_script_*']}),
       {title:'Excel workbooks',say:'For analyses processed from FLASH folders, tick Summary, Per-object data or Behaviour, set filters and names, and press Export selected workbooks.',
         target:alertWith('Excel'),covers:['ui_export_*','ui_export_include_*','ui_export_exclude_*','ui_export_name_*','ui_export_path','_control_event_8_export_003',

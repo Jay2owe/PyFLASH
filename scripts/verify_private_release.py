@@ -65,6 +65,8 @@ def main():
             [sys.executable, *arguments],
             cwd=ROOT,
             env=ENVIRONMENT,
+            stdout=sys.stdout,
+            stderr=sys.stderr,
             check=True,
             creationflags=NO_WINDOW,
         )
