@@ -15,10 +15,10 @@ def _read(path):return json.loads(path.read_text(encoding='utf-8'))
 def read(name):return _read((ARCHIVE/name).resolve())
 
 def check_identity():
-    from reproducibility.evidence_identity import verify_manifest
+    from reproducibility.evidence_identity import verify_manifest, verify_portable_reference
     from reproducibility import window_carrier_reference as reference
     verify_manifest(ARCHIVE,'source-files.json',MANIFEST_SHA256)
-    assert Path(reference.__file__).read_bytes()==(ARCHIVE/'original/original-freeze_whole_window_carriers_20261008.py').read_bytes()
+    verify_portable_reference(reference.__file__, ARCHIVE / 'original/original-freeze_whole_window_carriers_20261008.py')
     original=read('original/run.json');qualified=read('qualified/before.json');proof=read('qualified/run.json')
     assert original['actual_calls']==400 and original['failed']==12 and not original['source_changes']
     assert qualified['actual_calls']==400 and qualified['failed']==3 and not qualified['source_changes']

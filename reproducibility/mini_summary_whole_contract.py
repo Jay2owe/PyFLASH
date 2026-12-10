@@ -15,10 +15,10 @@ def _read(path):return json.loads(path.read_text(encoding='utf-8'))
 def read(name):return _read((ARCHIVE/name).resolve())
 
 def check_identity():
-    from reproducibility.evidence_identity import verify_manifest
+    from reproducibility.evidence_identity import verify_manifest, verify_portable_reference
     from reproducibility import mini_summary_whole_reference as reference
     verify_manifest(ARCHIVE,'source-files.json',MANIFEST_SHA256)
-    assert Path(reference.__file__).read_bytes()==(ARCHIVE/'mixed/mixed-factor-qualified-reference.py').read_bytes()
+    verify_portable_reference(reference.__file__, ARCHIVE / 'mixed/mixed-factor-qualified-reference.py')
     original=read('original/run.json');qualified=read('qualified-private/run.json');late=read('late-qualified/run.json')
     assert original['actual_calls']==352 and original['failed']==304 and not original['source_changes']
     assert not read('first-private/run.json')['passed'] and not read('second-private/run.json')['passed']

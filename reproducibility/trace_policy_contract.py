@@ -15,12 +15,12 @@ def _read(path):return json.loads(path.read_text(encoding='utf-8'))
 def read(name):return _read((ARCHIVE/name).resolve())
 
 def check_identity():
-    from reproducibility.evidence_identity import verify_manifest
+    from reproducibility.evidence_identity import verify_manifest, verify_portable_reference
     from reproducibility import trace_dense_reference as dense,trace_carrier_reference as carriers
     verify_manifest(ARCHIVE,'source-files.json',MANIFEST_SHA256)
     for module,name in [(dense,'dense/original-1-freeze_dense_downward_trace_20261008.py'),
                         (carriers,'carriers/original-1-freeze_trace_carrier_and_domain_profiles_20261008_v2.py')]:
-        assert Path(module.__file__).read_bytes()==(ARCHIVE/name).read_bytes()
+        verify_portable_reference(module.__file__, ARCHIVE / name)
     for group,count in [('dense',180),('carriers',111)]:
         before=read(group+'/before.json')
         assert before['actual_calls']==count and not before['failed'] and not before['source_changes']

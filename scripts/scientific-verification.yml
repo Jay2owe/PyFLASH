@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install package and verification dependencies
-        run: python -m pip install -e '.[ui,classification]' -r reproducibility/requirements.txt -r scripts/contracts-requirements.txt pytest
+        run: python -m pip install -e '.[ui,classification,dev,ai]' -r reproducibility/requirements.txt -r scripts/contracts-requirements.txt pytest
       - name: Check independently frozen answers and interruption recovery
         env:
           MPLBACKEND: Agg

@@ -32,13 +32,12 @@ def modules():
 
 
 def check_identity():
-    from reproducibility.evidence_identity import verify_manifest
+    from reproducibility.evidence_identity import verify_manifest, verify_portable_reference
     from reproducibility import image_table_reference, image_table_edge_reference, image_table_import_reference
     verify_manifest(ARCHIVE, 'source-files.json', MANIFEST_SHA256)
     assert Path(image_table_reference.__file__).read_bytes() == (
         ARCHIVE / 'original/original-2-image_table_whole_reference_20261008_v2.py').read_bytes()
-    assert Path(image_table_import_reference.__file__).read_bytes() == (
-        ARCHIVE / 'real-import/original-2-image_table_real_import_reference_20261008_v2.py').read_bytes()
+    verify_portable_reference(image_table_import_reference.__file__, ARCHIVE / 'real-import/original-2-image_table_real_import_reference_20261008_v2.py')
     edge = (ARCHIVE / 'identity-edges/original-3-image_table_identity_edges_20261008.py').read_text(encoding='utf-8')
     portable = edge.replace("SOURCE = Path('.runtime/image_table_whole_reference_20261008_v2.py')",
         'from reproducibility import image_table_reference as retained_reference\nSOURCE = Path(retained_reference.__file__)')

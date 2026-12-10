@@ -17,10 +17,10 @@ def _read(path):return json.loads(path.read_text(encoding='utf-8'))
 def read(name):return _read((ARCHIVE/name).resolve())
 
 def check_identity():
-    from reproducibility.evidence_identity import verify_manifest
+    from reproducibility.evidence_identity import verify_manifest, verify_portable_reference
     from reproducibility import axis_bound_reference as reference
     verify_manifest(ARCHIVE,'source-files.json',MANIFEST_SHA256)
-    assert Path(reference.__file__).read_bytes()==(ARCHIVE/'qualified/original-1-freeze_axis_bound_whole_policy_20261008_v3.py').read_bytes()
+    verify_portable_reference(reference.__file__, ARCHIVE / 'qualified/original-1-freeze_axis_bound_whole_policy_20261008_v3.py')
     before=read('original/before.json');qualified=read('qualified/before.json')
     assert before['actual_calls']==211 and before['failed']==1 and not before['source_changes']
     assert qualified['actual_calls']==211 and not qualified['failed'] and not qualified['source_changes']

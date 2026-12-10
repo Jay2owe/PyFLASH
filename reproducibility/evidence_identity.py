@@ -8,6 +8,7 @@ from pathlib import Path
 import base64
 import hashlib
 import json
+import re
 
 CARRIER_NAME = 'retained-runtime-cache.json'
 
@@ -95,6 +96,19 @@ def verify_manifest(archive, manifest_name, expected_sha256, *, cache_carrier_sh
             raise ValueError('Retained evidence missing: ' + name)
         if actual != digest:
             raise ValueError('Retained evidence changed: ' + name)
+
+
+def verify_portable_reference(installed, archived):
+    """Compare an installed producer to authenticated archive bytes after path relocation."""
+    original = Path(archived).read_bytes()
+    portable, replacements = re.subn(
+        rb"Path\('[A-Za-z]:/Users/[^/'\r\n]+/AppData/Local/PyFLASH'\)",
+        b"Path.home()/'AppData/Local/PyFLASH'",
+        original,
+    )
+    actual = Path(installed).read_bytes()
+    if replacements != 1 or actual.replace(b"\r\n", b"\n") != portable.replace(b"\r\n", b"\n"):
+        raise ValueError(f"Portable reference differs from archived producer: {Path(installed).name}")
 
 
 def verify_sources(root, fixture):
