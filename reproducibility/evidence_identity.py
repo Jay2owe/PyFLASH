@@ -98,16 +98,22 @@ def verify_manifest(archive, manifest_name, expected_sha256, *, cache_carrier_sh
             raise ValueError('Retained evidence changed: ' + name)
 
 
-def verify_portable_reference(installed, archived):
-    """Compare an installed producer to authenticated archive bytes after path relocation."""
+def portable_reference_bytes(archived):
+    """Relocate the one historical scratch path in an authenticated producer."""
     original = Path(archived).read_bytes()
     portable, replacements = re.subn(
         rb"Path\('[A-Za-z]:/Users/[^/'\r\n]+/AppData/Local/PyFLASH'\)",
         b"Path.home()/'AppData/Local/PyFLASH'",
         original,
     )
-    actual = Path(installed).read_bytes()
-    if replacements != 1 or actual.replace(b"\r\n", b"\n") != portable.replace(b"\r\n", b"\n"):
+    if replacements != 1:
+        raise ValueError(f"Expected one historical scratch path: {Path(archived).name}")
+    return portable.replace(b"\r\n", b"\n")
+
+
+def verify_portable_reference(installed, archived):
+    actual = Path(installed).read_bytes().replace(b"\r\n", b"\n")
+    if actual != portable_reference_bytes(archived):
         raise ValueError(f"Portable reference differs from archived producer: {Path(installed).name}")
 
 
