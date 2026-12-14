@@ -11,6 +11,135 @@ Use the standalone functions for quick visual checks. Use the
 inferential tests, multiple-testing correction, manifests, and structured
 results.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Condition key
+
+![plot_condition_key](../gallery/images/plot_condition_key.svg)
+
+```python
+P.plot_condition_key(exp, save=False)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `save` | `bool` | `True` | Save the key to disk. When `False`, return the figure. |
+| `save_path` | Path-like or `None` | `None` | Exact output path. Overrides `fig_path/filename.png`. |
+| `filename` | `str` | `"condition_key"` | Base file name used when `save_path` is omitted. |
+| `auto_style` | `bool` or `None` | `None` | Apply PyFLASH's style-collision rules for crossed designs. `None` uses the active style default. |
+
+[All inputs and options for `plot_condition_key`](../functions/plot_condition_key.md)
+
+
+### Effect forest
+
+![plot_effect_forest](../gallery/images/plot_effect_forest.svg)
+
+```python
+P.plot_effect_forest(
+    exp,
+    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
+    control="A",
+    effect_ci=False,
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `data_cols` | list-like or `None` | `None` | Exact data columns to analyze. Alias: `filtered_columns`. |
+| `by` | `str` | `"conditions"` | Grouping mode. |
+| `split_by` | `str` or `None` | `None` | Group by a factor column instead of main condition groups. Alias: `factor`. |
+| `filter_by` | dict, tuple, queue, or `None` | `None` | Row filter before grouping. Alias: `specificity`. |
+
+[All inputs and options for `plot_effect_forest`](../functions/plot_effect_forest.md)
+
+
+### Group matrix
+
+![plot_group_matrix](../gallery/images/plot_group_matrix.svg)
+
+```python
+P.plot_group_matrix(
+    exp,
+    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
+    control="A",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `data_cols` | list-like or `None` | `None` | Exact data columns to analyze. Alias: `filtered_columns`. |
+| `by` | `str` | `"conditions"` | Grouping mode. |
+| `split_by` | `str` or `None` | `None` | Group by a factor column instead of main condition groups. Alias: `factor`. |
+| `filter_by` | dict, tuple, queue, or `None` | `None` | Row filter before grouping. Alias: `specificity`. |
+
+[All inputs and options for `plot_group_matrix`](../functions/plot_group_matrix.md)
+
+
+### Radar
+
+![plot_radar](../gallery/images/plot_radar.svg)
+
+```python
+P.plot_radar(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+    ],
+    combine=True,
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `data_cols` | list-like or `None` | `None` | Exact columns for radar axes. Alias: `filtered_columns`. |
+| `data_col_contains` | `str`, list-like, or `None` | `None` | Include columns containing text. Alias: `column_strings`. |
+| `data_col_regex` | `str`, list-like, or `None` | `None` | Include columns matching regex. Alias: `regex_string`. |
+| `data_col_exclude` | `str`, list-like, or `None` | `None` | Exclude matching columns. Alias: `exclude`. |
+
+[All inputs and options for `plot_radar`](../functions/plot_radar.md)
+
+
+### Superplot
+
+![plot_superplot](../gallery/images/plot_superplot.svg)
+
+```python
+P.plot_superplot(
+    exp,
+    filtered_columns=["Marker1_IntDenMean"],
+    by="conditions",
+    roi="ROIa",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `data_cols` | list-like or `None` | `None` | Exact data columns to analyze. Alias: `filtered_columns`. |
+| `by` | `str` | `"conditions"` | Grouping mode. |
+| `split_by` | `str` or `None` | `None` | Group by a factor column instead of the main condition groups. Alias: `factor`. |
+| `filter_by` | dict, tuple, queue, or `None` | `None` | Row filter before grouping. Alias: `specificity`. |
+
+[All inputs and options for `plot_superplot`](../functions/plot_superplot.md)
+
 ## Input Data
 
 `plot_effect_forest` and `plot_group_matrix` use subject-level summary columns.

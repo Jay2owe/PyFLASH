@@ -29,18 +29,4 @@ Windows cannot find that command, use:
 python -c "from PyFLASH.ui import main; main()"
 ```
 
-## Use PyFLASH in Python
-
-For a script or notebook, use the following import:
-
-```python
-import PyFLASH
-```
-
-Opening the app requires only the launch command above.
-
-## Next
-
-- [Installation and Python versions](installation.md)
-- [First batch](first-batch.md)
-- [First plot spec](first-plot-spec.md)
+[Try the simulated example](../app.md).

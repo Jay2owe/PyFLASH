@@ -12,6 +12,36 @@ read. For a distribution-first view, use [distribution plots](distribution-plots
 For effect-size summaries across many markers, use
 [group comparison plots](group-comparison-plots.md).
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Mean bars
+
+![plot_mean_bars](../gallery/images/plot_mean_bars.svg)
+
+```python
+P.plot_mean_bars(exp, filtered_columns=["Marker1_Count"], save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `data_cols` | list-like or `None` | `None` | Exact data columns to plot. Alias: `filtered_columns`. |
+| `data_col_contains` | list-like, `str`, or `None` | `None` | Include columns whose names contain these strings. Alias: `column_strings`. |
+| `data_col_regex` | `str` or list-like | `None` | Include columns matching one or more regular expressions. Alias: `regex_string`. |
+| `data_col_exclude` | `str` or list-like | `None` | Exclude columns whose names contain these strings. Alias: `exclude`, whose legacy default is `""`. |
+
+[All inputs and options for `plot_mean_bars`](../functions/plot_mean_bars.md)
+
 ## Input Data
 
 Mean bars use summary-table data: one row per subject/animal and one numeric

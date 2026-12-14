@@ -11,6 +11,120 @@ Matrix plots are exploratory relationship views. For a full correlation run
 with tables, significance gates, selected regression plots, manifests, and
 montages, use the correlation pipelines linked below.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Correlation pipeline
+
+![plot_correlation_pipeline](../gallery/images/plot_correlation_pipeline.svg)
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+P.plot_correlation_pipeline(
+    exp, data_cols=["x1", "Signal", "Marker1_Count"],
+    gate="p", max_regressions=1, save=True)
+```
+
+[All inputs and options for `plot_correlation_pipeline`](../functions/plot_correlation_pipeline.md)
+
+
+### Matrices
+
+![plot_matrices](../gallery/images/plot_matrices.svg)
+
+```python
+P.plot_matrices(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+        "Marker2_IntDenMean",
+        "Marker3_IntDenMean",
+    ],
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `data_cols` | list-like or `None` | `None` | Exact numeric columns for the matrix. Alias: `filtered_columns`. |
+| `data_col_contains`, `data_col_regex`, `data_col_exclude` | string/list filters | `None`, `None`, `None` | Discover columns by substring, regular expression, and exclusion token. Aliases: `column_strings`, `regex_string`, `exclude`. |
+| `split_by` | string | `'conditions'` | Panel by conditions or by a factor-style column. Alias: `by`. |
+| `factor` | string or `None` | `None` | Explicit factor column for factor-level panels. |
+
+[All inputs and options for `plot_matrices`](../functions/plot_matrices.md)
+
+
+### Matrix differences
+
+![plot_matrix_differences](../gallery/images/plot_matrix_differences.svg)
+
+```python
+P.plot_matrix_differences(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+        "Marker2_IntDenMean",
+        "Marker3_IntDenMean",
+    ],
+    comparisons=[("A", "C")],
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `data_cols` | list-like or `None` | `None` | Row-side columns. In square mode these also form the column side. Alias: `filtered_columns`. |
+| `against_data_cols` | list-like or `None` | `None` | Optional column-side set for rectangular matrix differences. Alias: `against_columns`. |
+| `split_by` | string | `'conditions'` | Grouping source used to build matrices. Alias: `by`. |
+| `factor` | string or `None` | `None` | Explicit factor column for group matrices. |
+
+[All inputs and options for `plot_matrix_differences`](../functions/plot_matrix_differences.md)
+
+
+### Rect matrices
+
+![plot_rect_matrices](../gallery/images/plot_rect_matrices.svg)
+
+```python
+P.plot_rect_matrices(
+    exp,
+    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
+    against_columns=["x1", "x2", "Signal"],
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `data_cols` | list-like or `None` | `None` | Y-axis columns. Alias: `filtered_columns`. |
+| `against_data_cols` | list-like or `None` | `None` | X-axis columns. Alias: `against_columns`. |
+| `data_col_contains`, `data_col_regex`, `data_col_exclude` | string/list filters | `None`, `None`, `None` | Discover Y-axis columns. Aliases: `column_strings`, `regex_string`, `exclude`. |
+| `against_data_col_contains`, `against_data_col_regex`, `against_data_col_exclude` | string/list filters | `None`, `None`, `None` | Discover X-axis columns. Aliases: `against_column_strings`, `against_regex_string`, `against_exclude`. |
+
+[All inputs and options for `plot_rect_matrices`](../functions/plot_rect_matrices.md)
+
 ## Input Data
 
 Matrix plots read numeric columns from the subject-level summary table by

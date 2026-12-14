@@ -9,6 +9,70 @@ representative examples.
 
 These plots are visual checks and figure panels, not statistical tests.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Images
+
+![plot_images](../gallery/images/plot_images.svg)
+
+```python
+from image_examples import build_images
+from PyFLASH.plotting import plot_images
+
+batch = build_images("practice")
+plot_images(
+    batch, markers=["DAPI"], image_backend="pil",
+    save=True, show=False, fast_loading=True, preview_max_dim=240,
+    progress=False,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `markers` | `str`, list-like, or `None` | `None` | Marker image names to show. `None` uses available markers. |
+| `subject_filter` | `str`, list-like, or `None` | `None` | Subject filter. Matches `AnimalName` by string. Alias: `animal_filter`. |
+| `roi_filter` | `str`, list-like, or `None` | `None` | Filter image rows by `ROI`. |
+| `save` | `bool` | `True` | Save the figure under the object's image figure folder. |
+
+[All inputs and options for `plot_images`](../functions/plot_images.md)
+
+
+### Representative images
+
+![plot_representative_images](../gallery/images/plot_representative_images.svg)
+
+```python
+from image_examples import build_images
+from PyFLASH.plotting import plot_representative_images
+
+batch = build_images("practice")
+plot_representative_images(
+    batch, markers=["DAPI"], image_backend="pil",
+    save=True, show=False, fast_loading=True, preview_max_dim=240,
+    progress=False, block_by="all",
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `markers` | `str`, list-like, or `None` | `None` | Representative marker set to plot. |
+| `subject_filter` | `str`, list-like, or `None` | `None` | Subject filter. Alias: `animal_filter`. |
+| `fast_loading` | `bool` | `False` | Use lower-resolution loading when possible. |
+| `preview_max_dim` | `int` or `None` | `None` | Downsample previews to this longest-side pixel size. |
+
+[All inputs and options for `plot_representative_images`](../functions/plot_representative_images.md)
+
 ## Input Data
 
 Image panels need an image table on the input object. A `Batch` or `Experiment`

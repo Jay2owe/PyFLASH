@@ -12,6 +12,68 @@ acrophase or activity onset, on a clock.
 For full rhythm pipelines that write parameter tables and run-folder manifests,
 use the `rhythm` pipeline page rather than these standalone plot pages.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Acrophase clock
+
+![plot_acrophase_clock](../gallery/images/plot_acrophase_clock.svg)
+
+```python
+P.plot_acrophase_clock(
+    exp,
+    phase_col="Acrophase (h)",
+    group_col="Condition",
+    period=24,
+    radius_col="Amplitude",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `phase_col` | `str` | `"Acrophase (h)"` | Circular time column in the same units as `period`. |
+| `group_col` | `str` or `None` | `None` | Group column used for colour and circular group tests. |
+| `period` | number | `24.0` | Cycle length. Use `24` for hours on a daily clock or `12` for months. |
+| `radius_col` | `str` or `None` | `None` | Optional numeric radius, such as amplitude. Without it, radius is visual jitter only. |
+
+[All inputs and options for `plot_acrophase_clock`](../functions/plot_acrophase_clock.md)
+
+
+### Cosinor
+
+![plot_cosinor](../gallery/images/plot_cosinor.svg)
+
+```python
+P.plot_cosinor(
+    ex.cosinor,
+    column="Response",
+    time_col="ZT",
+    group_col="Condition",
+    period=24,
+    save=False,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `column` | `str` | required | Numeric measurement to fit. |
+| `time_col` | `str` | `"Time"` | Time column. Numeric values, mapped labels, and trailing digits are supported. |
+| `group_col` | `str` or `None` | `None` | Group column. If omitted or missing, all rows are fit as one group. |
+| `period` | number | `24.0` | Cycle length in the same units as `time_col`. |
+
+[All inputs and options for `plot_cosinor`](../functions/plot_cosinor.md)
+
 ## Input Data
 
 Both standalone rhythm plots read a subject-level `summary` table from a

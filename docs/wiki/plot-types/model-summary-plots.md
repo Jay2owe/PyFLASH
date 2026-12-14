@@ -10,6 +10,160 @@ curves, and precomputed model-result matrices. They help summarize design
 strength, multicolumn structure, group-vs-control marker changes, longitudinal
 trends, or already-fitted model screens.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Marker pca
+
+![plot_marker_pca](../gallery/images/plot_marker_pca.svg)
+
+```python
+P.plot_marker_pca(
+    exp,
+    columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+        "Marker2_IntDenMean",
+        "Marker3_IntDenMean",
+    ],
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `batch` | `Batch`, experiment-like object, or `DataFrame` | required | Data source containing a summary table. |
+| `data_cols` | list-like or `None` | `None` | Numeric feature columns for PCA. Alias: `columns`. |
+| `data_col_contains`, `data_col_regex`, `data_col_exclude` | string/list filters | `None`, `None`, `None` | Discover feature columns. Aliases: `column_strings`, `regex_string`, `exclude`. |
+| `hue_column` | string | `'Condition'` | Summary column used to color points. If missing, all points use one level. |
+
+[All inputs and options for `plot_marker_pca`](../functions/plot_marker_pca.md)
+
+
+### Model result matrix
+
+![plot_model_result_matrix](../gallery/images/plot_model_result_matrix.svg)
+
+```python
+import pandas as pd
+
+model_results = pd.DataFrame(
+    [
+        {"outcome": "Signal", "label": "Signal", "group": "A", "profile": "x1 + x2", "r2": 0.82, "p": 0.001, "q": 0.006},
+        {"outcome": "Signal", "label": "Signal", "group": "B", "profile": "x1 + x2", "r2": 0.61, "p": 0.012, "q": 0.036},
+        {"outcome": "Signal", "label": "Signal", "group": "C", "profile": "x1 + x2", "r2": 0.44, "p": 0.080, "q": 0.160},
+        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "A", "profile": "x1 + x2", "r2": 0.18, "p": 0.330, "q": 0.500},
+        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "B", "profile": "x1 + x2", "r2": 0.24, "p": 0.220, "q": 0.410},
+        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "C", "profile": "x1 + x2", "r2": 0.39, "p": 0.041, "q": 0.090},
+    ]
+)
+P.plot_model_result_matrix(
+    exp,
+    model_table=model_results,
+    row_label_col="label",
+    group_col="group",
+    profile_col="profile",
+    value_col="r2",
+    title="Model result matrix",
+    palette="Greens",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `path` | path-like or `None` | `None` | CSV file containing model-result rows. |
+| `table_attr` | string or `None` | `None` | Attribute/table name to read from a PyFLASH object. |
+| `row_col` | string | `'outcome'` | Column containing the outcome or metric key. |
+| `row_label_col` | string or `None` | inferred | Display label for each row. |
+
+[All inputs and options for `plot_model_result_matrix`](../functions/plot_model_result_matrix.md)
+
+
+### Power curve
+
+![plot_power_curve](../gallery/images/plot_power_curve.svg)
+
+```python
+P.plot_power_curve(effect_sizes=(0.2, 0.5, 0.8), n_range=(2, 20), save=False)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `batch` | object or `None` | `None` | Optional object used for save-path resolution. |
+| `effect_sizes` | sequence of floats | `(0.2, 0.5, 0.8)` | Standardized effects to plot. |
+| `n_range` | `(int, int)` | `(2, 30)` | Inclusive per-group sample-size range. |
+| `alpha` | float | `0.05` | Significance threshold used in power calculations. |
+
+[All inputs and options for `plot_power_curve`](../functions/plot_power_curve.md)
+
+
+### Timecourse
+
+![plot_timecourse](../gallery/images/plot_timecourse.svg)
+
+```python
+P.plot_timecourse(
+    ex.timecourse,
+    column="Response",
+    time_col="Timepoint",
+    group_col="Condition",
+    time_map={"T1": 1, "T2": 2, "T3": 4, "T4": 8},
+    save=False,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `batch` | `Batch`, experiment-like object, or `DataFrame` | required | Data source containing a summary table. |
+| `column` | string | required | Numeric response column to fit and plot. |
+| `time_col` | string | `'Time'` | Column containing time labels or values. |
+| `group_col` | string | `'Genotype'` | Column whose levels get separate curves. |
+
+[All inputs and options for `plot_timecourse`](../functions/plot_timecourse.md)
+
+
+### Volcano
+
+![plot_volcano](../gallery/images/plot_volcano.svg)
+
+```python
+P.plot_volcano(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+        "Marker2_IntDenMean",
+        "Marker3_IntDenMean",
+    ],
+    control="A",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `data_cols` | list-like or `None` | `None` | Numeric columns to screen. Alias: `filtered_columns`. |
+| `data_col_contains`, `data_col_regex`, `data_col_exclude` | string/list filters | `None`, `None`, `None` | Discover screened columns. Aliases: `column_strings`, `regex_string`, `exclude`. |
+| `split_by` | string | `'conditions'` | Group by conditions or by a factor-style column. Alias: `by`. |
+| `factor` | string or `None` | `None` | Explicit factor column for group-vs-control panels. |
+
+[All inputs and options for `plot_volcano`](../functions/plot_volcano.md)
+
 ## Input Data
 
 `plot_volcano`, `plot_marker_pca`, and `plot_timecourse` read a subject-level

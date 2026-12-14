@@ -1,5 +1,25 @@
 # plot_images
 
+## Example figure
+
+![Inspect the two generated fields before picking a panel](../gallery/images/plot_images.svg)
+
+Inspect the two generated fields before picking a panel. Change preview_max_dim to control preview detail.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from image_examples import build_images
+from PyFLASH.plotting import plot_images
+
+batch = build_images("practice")
+plot_images(
+    batch, markers=["DAPI"], image_backend="pil",
+    save=True, show=False, fast_loading=True, preview_max_dim=240,
+    progress=False,
+)
+```
+
 ## Summary
 
 `plot_images` draws a grid of imported microscopy images from a `Batch` or

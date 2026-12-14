@@ -1,5 +1,26 @@
 # plot_correlation_pipeline
 
+## Example figure
+
+![The Pearson matrix is one output of the pipeline](../gallery/images/plot_correlation_pipeline.svg)
+
+The Pearson matrix is one output of the pipeline. Change data_cols to choose the measurements. The colour encodes correlation, not significance.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+P.plot_correlation_pipeline(
+    exp, data_cols=["x1", "Signal", "Marker1_Count"],
+    gate="p", max_regressions=1, save=True)
+```
+
 ## Summary
 
 `plot_correlation_pipeline` is the plotting-module compatibility wrapper for

@@ -1,6 +1,7 @@
 nav:
   - Home: README.md
-  - Getting Started: getting-started
+  - Use the app: app.md
+  - Start with Python: getting-started
   - API Reference: api-reference.md
   - Object Model: object-model.md
   - Object Types: object-types

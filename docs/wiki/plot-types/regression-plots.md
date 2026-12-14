@@ -26,6 +26,128 @@ groups, with association-specific covariates and an overall joint bootstrap
 test. Its fixed statistics panel distinguishes group estimates, selected
 reference comparisons and the overall result without resizing the image.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Association coefficients
+
+![plot_association_coefficients](../gallery/images/plot_association_coefficients.svg)
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+associations = {"Intensity": {"x": "x1", "y": "Signal"},
+                "Count": {"x": "x1", "y": "Marker1_Count"}}
+fig = P.plot_association_coefficients(
+    exp, associations=associations, factor="Condition", reference="A",
+    bootstrap_resamples=100, random_state=17, save=False)
+```
+
+[All inputs and options for `plot_association_coefficients`](../functions/plot_association_coefficients.md)
+
+
+### Coefficient contrast
+
+![plot_coefficient_contrast](../gallery/images/plot_coefficient_contrast.svg)
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+fig = P.plot_coefficient_contrast(
+    exp, x="x1", y=["Signal", "Marker1_Count"], factor="Condition",
+    reference="A", save=False)
+```
+
+[All inputs and options for `plot_coefficient_contrast`](../functions/plot_coefficient_contrast.md)
+
+
+### Correlation contrast
+
+![plot_correlation_contrast](../gallery/images/plot_correlation_contrast.svg)
+
+```python
+P.plot_correlation_contrast(
+    exp,
+    x="x1",
+    y=["Signal", "Marker1_Count", "Marker2_Count"],
+    factor="Condition",
+    reference="A",
+    significance="omnibus",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `x` | `str` | required | Anchor column correlated against every measure (one column). |
+| `y` | `str`, list-like, or `None` | `None` | Measure column(s). If `None`, measures are discovered from `filtered_columns` / `column_strings` / `regex_string`. |
+| `factor` | `str` or `None` | `None` | Grouping factor whose ordered levels form the x-axis (e.g. `"Diagnosis"`). Without it, conditions are used. Alias: `split_by`. |
+| `reference` | `str` or `None` | `None` | Baseline group every other group is contrasted against. Defaults to the first group. Alias: `control`. |
+
+[All inputs and options for `plot_correlation_contrast`](../functions/plot_correlation_contrast.md)
+
+
+### Multivariable regression matrix
+
+![plot_multivariable_regression_matrix](../gallery/images/plot_multivariable_regression_matrix.svg)
+
+```python
+P.plot_multivariable_regression_matrix(
+    exp,
+    filtered_columns=["Signal"],
+    predictors={"Predictors": ["x1", "x2"]},
+    by="all",
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `data_cols` | list-like or `None` | `None` | Outcome columns. If discovered broadly, predictor columns are removed from the outcome list. Alias: `filtered_columns`. |
+| `predictors` | mapping or iterable | required | Predictor-set definitions, usually `{"label": ["col1", "col2"]}`. |
+| `split_by` | string | `'conditions'` | Panel by conditions, by `"all"`, or by a factor. Alias: `by`. |
+| `factor` | string or `None` | `None` | Explicit factor column for panels. |
+
+[All inputs and options for `plot_multivariable_regression_matrix`](../functions/plot_multivariable_regression_matrix.md)
+
+
+### Regressions
+
+![plot_regressions](../gallery/images/plot_regressions.svg)
+
+```python
+P.plot_regressions(exp, x="x1", y="Signal", combine=True, save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `x`, `y` | string or sequence | required | Columns to plot. If either is a list, PyFLASH runs all requested combinations. |
+| `split_by` | string | `'conditions'` | Plot by conditions, by `"all"`, or by a factor mode. Alias: `by`. |
+| `factor` | string or `None` | `None` | Explicit factor column for grouping. |
+| `test` | string | `'pearsonr'` | Correlation annotation method: Pearson, Spearman, Kendall, or aliases `p`, `s`, `k`. |
+
+[All inputs and options for `plot_regressions`](../functions/plot_regressions.md)
+
 ## Input Data
 
 Regression plots read subject-level numeric columns from `.summary`. They accept

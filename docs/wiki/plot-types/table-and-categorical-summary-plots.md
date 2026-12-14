@@ -79,6 +79,127 @@ plot_category_counts(
 )
 ```
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Baseline characteristics
+
+![plot_baseline_characteristics](../gallery/images/plot_baseline_characteristics.svg)
+
+```python
+import numpy as np
+from PyFLASH import from_dataframe
+
+summary = ex.summary.copy()
+summary["AgeYears"] = 70 + 3 * summary["x1"]
+summary["Sex"] = np.where(np.arange(len(summary)) % 2, "Female", "Male")
+summary["SleepTreatment"] = np.where(summary["Condition"].eq("C"), "Yes", "No")
+baseline_exp = from_dataframe(
+    summary,
+    group_col="Condition",
+    subject_col="AnimalName",
+    fig_path=TMP,
+)
+P.plot_baseline_characteristics(
+    baseline_exp,
+    columns={
+        "age": "AgeYears",
+        "sex": "Sex",
+        "sleep_treatment": "SleepTreatment",
+    },
+    factor="Condition",
+    save=True,
+)
+```
+
+| Parameter | Meaning |
+|---|---|
+| `columns` | Explicit baseline field mapping, such as age, sex, and treatment columns. |
+| `factor` | Summary-table column used to split the table into groups. |
+| `groups` | Optional group order/subset. |
+| `filter_by` / `specificity` | Optional row filter before summarising. |
+
+[All inputs and options for `plot_baseline_characteristics`](../functions/plot_baseline_characteristics.md)
+
+
+### Category counts
+
+![plot_category_counts](../gallery/images/plot_category_counts.svg)
+
+```python
+P.plot_category_counts(
+    exp,
+    category="Cohort",
+    factor="Condition",
+    kind="stacked",
+    normalize=True,
+    save=True,
+)
+```
+
+| Parameter | Meaning |
+|---|---|
+| `category` | Categorical summary column to count. |
+| `by` / `factor` | Grouping mode or factor column for the x-axis. |
+| `kind` | `"grouped"` for side-by-side bars or `"stacked"` for stacked bars. |
+| `normalize` | Plot proportions instead of raw counts. |
+
+[All inputs and options for `plot_category_counts`](../functions/plot_category_counts.md)
+
+
+### Significance audit table
+
+![plot_significance_audit_table](../gallery/images/plot_significance_audit_table.svg)
+
+```python
+import pandas as pd
+
+audit = pd.DataFrame({
+    "metric": [
+        "Marker1 Count",
+        "Marker2 Count",
+        "Marker3 Intensity",
+        "Signal",
+    ],
+    "p_group": [0.018, 0.42, 0.073, 0.004],
+    "p_cohort": [0.31, 0.026, 0.58, 0.14],
+    "p_interaction": [0.049, 0.66, 0.009, 0.21],
+})
+P.plot_significance_audit_table(
+    exp,
+    audit_table=audit,
+    row_label_col="metric",
+    pvalue_cols=["p_group", "p_cohort", "p_interaction"],
+    column_labels={
+        "p_group": "Group",
+        "p_cohort": "Cohort",
+        "p_interaction": "Interaction",
+    },
+    aesthetic="table",
+    title="Significance audit",
+    save=True,
+)
+```
+
+| Parameter | Meaning |
+|---|---|
+| `audit_table` | DataFrame or table-like object containing precomputed p-values. |
+| `path` | CSV/Excel file path used when `audit_table` is not supplied. |
+| `row_label_col` | Column to use as the row label. If omitted, PyFLASH chooses a likely text label column. |
+| `pvalue_cols` | Exact p-value columns. If omitted, numeric columns in the 0-1 range are inferred. |
+
+[All inputs and options for `plot_significance_audit_table`](../functions/plot_significance_audit_table.md)
+
 ## See Also
 
 - [Mean bars](mean-bars.md)

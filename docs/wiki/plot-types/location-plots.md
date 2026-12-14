@@ -9,6 +9,92 @@ compare three summary measurements at subject level.
 Location plots are spatial quality-control and spatial-pattern plots. 3D scatter
 plots are exploratory summary plots.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Locations
+
+![plot_locations](../gallery/images/plot_locations.svg)
+
+```python
+import numpy as np
+import pandas as pd
+from PyFLASH import from_dataframe
+
+r = np.random.default_rng(7)
+n = 110
+cluster = r.integers(0, 2, n)
+x = np.where(cluster == 0, r.normal(180, 45, n), r.normal(330, 50, n))
+y = np.where(cluster == 0, r.normal(300, 55, n), r.normal(520, 60, n))
+marker_table = pd.DataFrame(
+    {
+        "AnimalName": ["A1"] * n,
+        "Condition": ["A"] * n,
+        "Region": ["ROIa1"] * n,
+        "ROI": ["ROIa"] * n,
+        "Marker1_XM": np.clip(x, 20, 480),
+        "Marker1_YM": -np.clip(y, 20, 780),
+        "Marker1_IntDen": np.clip(r.normal(100, 25, n), 0, None),
+        "Marker1_Volume": np.clip(r.normal(12, 3, n), 1, None),
+    }
+)
+summary = pd.DataFrame(
+    {"AnimalName": ["A1"], "Condition": ["A"], "Marker1_Count": [float(n)]}
+)
+spatial_exp = from_dataframe(
+    summary,
+    group_col="Condition",
+    subject_col="AnimalName",
+    data={"Marker1": marker_table},
+    fig_path=TMP,
+)
+P.plot_locations(
+    spatial_exp,
+    objects=["Marker1"],
+    roi="ROIa",
+    black_background=True,
+    marker_colors={"Marker1": "#19e6ff"},
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `objects` | marker spec | required | Marker panels to plot as object coordinates. Strings make one panel; tuples merge markers into one panel. |
+| `separate_by` | `str` | `"groups"` | Outer figure grouping. Aliases: `"conditions"` for groups, `"animals"` for subjects. |
+| `join_by` | `str` | `"subjects"` | Rows within a figure. Alias: `"animals"` for subjects. |
+| `merge` | `bool` | `True` | Merge marker panels where marker specs request combined panels. |
+
+[All inputs and options for `plot_locations`](../functions/plot_locations.md)
+
+
+### Scatter 3d
+
+![plot_scatter_3d](../gallery/images/plot_scatter_3d.svg)
+
+```python
+P.plot_scatter_3d(exp, x="x1", y="x2", z="Signal", combine=True, save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `x`, `y`, `z` | `str` or list-like | required | Summary columns for the 3D axes. List-like values queue all combinations. |
+| `by` | `str` | `"conditions"` | Iteration level when `factor` is not set. |
+| `factor` | `str` or `None` | `None` | Factor column to group by instead of full condition. |
+| `filter_by` | dict, tuple, list, or `None` | `None` | Row filter. Lists run queue mode. Alias: `specificity`. |
+
+[All inputs and options for `plot_scatter_3d`](../functions/plot_scatter_3d.md)
+
 ## Input Data
 
 `plot_locations` needs marker-level object tables with coordinate columns such

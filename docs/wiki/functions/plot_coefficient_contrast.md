@@ -1,5 +1,26 @@
 # plot_coefficient_contrast
 
+## Example figure
+
+![Compare how the slope for each response changes by group](../gallery/images/plot_coefficient_contrast.svg)
+
+Compare how the slope for each response changes by group. Choose the predictor with x and the responses with y.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+fig = P.plot_coefficient_contrast(
+    exp, x="x1", y=["Signal", "Marker1_Count"], factor="Condition",
+    reference="A", save=False)
+```
+
 ## Summary
 
 `plot_coefficient_contrast` contrasts how the **regression coefficient** of an

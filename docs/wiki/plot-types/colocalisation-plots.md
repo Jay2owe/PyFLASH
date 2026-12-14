@@ -10,6 +10,96 @@ Pie and stacked-bar plots are best for compact summaries. UpSet plots are best
 when several binary colocalisation indicators overlap. Sankey plots are best
 when you want to show a conditional branch through several indicators.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Coloc sankey
+
+![plot_coloc_sankey](../gallery/images/plot_coloc_sankey.svg)
+
+```python
+P.plot_coloc_sankey(exp, "Marker1", save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Base marker. A list queues one Sankey plot per marker. |
+| `df` | `pandas.DataFrame` or `None` | `None` | Optional pre-filtered marker table override for one marker. |
+| `filter_by` | dict, tuple, list, or `None` | `None` | Row filter. Lists run queue mode. Alias: `specificity`. |
+| `roi` | `str`, list-like, or `None` | `None` | ROI-base selector. Multiple ROI bases run queue mode. |
+
+[All inputs and options for `plot_coloc_sankey`](../functions/plot_coloc_sankey.md)
+
+
+### Coloc upset
+
+![plot_coloc_upset](../gallery/images/plot_coloc_upset.svg)
+
+```python
+P.plot_coloc_upset(exp, "Marker1", save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Base marker. A list queues one UpSet plot per marker. |
+| `filter_by` | dict, tuple, list, or `None` | `None` | Row filter. Lists run queue mode. Alias: `specificity`. |
+| `roi` | `str`, list-like, or `None` | `None` | ROI-base selector. Multiple ROI bases run queue mode. |
+| `by` | `str` or `None` | `None` | Group panels. `None` auto-groups by condition only when multiple conditions remain. |
+
+[All inputs and options for `plot_coloc_upset`](../functions/plot_coloc_upset.md)
+
+
+### Combo pies
+
+![plot_combo_pies](../gallery/images/plot_combo_pies.svg)
+
+```python
+P.plot_combo_pies(exp, marker="Marker1", family="comboany", save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Marker table to inspect. List-like values queue all markers. |
+| `family` | `str` or list-like | `"comboany"` | Combo family to count. List-like values queue all families. |
+| `by` | `str` | `"conditions"` | Grouping mode when `factor` is not set. |
+| `factor` | `str` or `None` | `None` | Factor column to group by instead of full condition. |
+
+[All inputs and options for `plot_combo_pies`](../functions/plot_combo_pies.md)
+
+
+### Pie charts
+
+![plot_pie_charts](../gallery/images/plot_pie_charts.svg)
+
+```python
+P.plot_pie_charts(
+    exp,
+    marker="Marker1",
+    x_attr="Volume",
+    threshold=12.0,
+    save=True,
+)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Marker table to count. List-like values queue all markers. |
+| `x_attr` | `str` or list-like | required | Attribute suffix or column resolved in the marker table. List-like values queue all attributes. |
+| `by` | `str` | `"conditions"` | Grouping mode when `factor` is not set. |
+| `factor` | `str` or `None` | `None` | Factor column to group by instead of full condition. |
+
+[All inputs and options for `plot_pie_charts`](../functions/plot_pie_charts.md)
+
 ## Input Data
 
 These plots use marker-level data tables, usually `source.data[marker].df`.

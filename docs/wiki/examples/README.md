@@ -1,15 +1,11 @@
 # Example Dataset
 
 `example_data.py` builds one small, **seeded, domain-neutral** synthetic study
-used to render the gallery example graphs. It is rich enough to drive 26 of the
-28 `PyFLASH.plotting` functions (the two image plots need real image files and
-are out of scope).
+used to render the gallery example graphs. The [image example](https://github.com/Jay2owe/PyFLASH/blob/master/docs/wiki/examples/image_examples.py) generates two artificial microscopy fields. The [model examples](https://github.com/Jay2owe/PyFLASH/blob/master/docs/wiki/examples/model_examples.py) reuse the synthetic study for coefficient and correlation plots. Download the [source archive](https://github.com/Jay2owe/PyFLASH/archive/refs/heads/master.zip), extract it and start Python in the `docs/wiki/examples` folder.
 
 ## Build it
 
 ```python
-import sys
-sys.path.insert(0, "docs/wiki/examples")   # or add the folder to PYTHONPATH
 from example_data import build_example_data
 
 ex = build_example_data()          # or build_example_data(fig_path="out") to save figures
@@ -36,40 +32,3 @@ exp = ex.experiment                # DataFrameExperiment (summary + .data["Marke
   and amplitude.
 - **Longitudinal growth curve** with group-specific slopes.
 - **Colocalisation / combo** rates that rise across groups (0.28 → 0.55 → 0.80).
-
-## Regenerating the gallery figures
-
-`render_gallery.py` renders one curated SVG per plot into
-`../gallery/images/` (embedded by each `functions/plot_*.md` page and the
-[Plot Gallery](../gallery/plot-gallery.md)). Run it from the repo root:
-
-```bash
-python docs/wiki/examples/render_gallery.py <tmp-dir> --save
-```
-
-`render_gallery.py` clears `<tmp-dir>` before rendering, so use a disposable
-folder.
-
-Without `--save` it runs a diagnostic pass (reports what each plot emits and
-may write temporary files below the supplied output directory, but does not
-update `../gallery/images/`). Set `QC_DIR=<dir>` to also dump PNG previews. It taps
-`PyFLASH.utils.save_fig` to capture each figure, picks one representative per
-plot, and handles the Sankey (plotly) and `plot_locations` (needs an
-image-pixel canvas) specially.
-
-The render calls live in `gallery_examples.py`. The function pages show those
-same calls above each example figure. After changing a gallery example, refresh
-the visible snippets with:
-
-```bash
-python docs/wiki/examples/update_gallery_snippets.py
-```
-
-## Coverage notes
-
-- `plot_coloc_upset` needs `upsetplot`; `plot_coloc_sankey` needs `plotly`
-  (`kaleido` for static SVG/PNG export).
-- `plot_images` and `plot_representative_images` are **not** covered — they
-  require real image files on disk.
-- `plot_superplot` and `plot_locations` are called with `roi="ROIa"` (the
-  dataset's neutral ROI family name).

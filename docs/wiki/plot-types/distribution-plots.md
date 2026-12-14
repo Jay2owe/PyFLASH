@@ -10,6 +10,72 @@ subpopulations.
 These plots are descriptive. They help you decide what is happening in the raw
 marker or ROI-level data before summarising it with mean bars or formal tests.
 
+## Illustrated examples
+
+Use the [practice data](../examples/README.md). For examples using `P` and `exp`, start with this Python setup.
+
+```python
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+ex = build_example_data(fig_path="figures")
+exp = ex.experiment
+```
+
+
+### Ecdf
+
+![plot_ecdf](../gallery/images/plot_ecdf.svg)
+
+```python
+P.plot_ecdf(exp, marker="Marker1", x_attr="Volume", save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Marker table key. List-like values queue plots. |
+| `x_attr` | `str` or list-like | required | Attribute to plot. May be a full marker-table column or marker suffix. List-like values queue plots. |
+| `by` | `str` | `"conditions"` | Iteration level. |
+| `factor` | `str` or `None` | `None` | Group by factor values instead of conditions. |
+
+[All inputs and options for `plot_ecdf`](../functions/plot_ecdf.md)
+
+
+### Histograms
+
+![plot_histograms](../gallery/images/plot_histograms.svg)
+
+```python
+P.plot_histograms(exp, marker="Marker1", x_attr="Volume", combine=True, save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Marker table key. Tolerant matching accepts exact keys, case-insensitive keys, or one unambiguous prefix. List-like values queue plots. |
+| `x_attr` | `str` or list-like | required | Attribute to plot. May be a full marker-table column or a marker suffix such as `"Volume"`. List-like values queue plots. |
+| `by` | `str` | `"conditions"` | Iteration level. |
+| `factor` | `str` or `None` | `None` | Group by factor values instead of conditions. |
+
+[All inputs and options for `plot_histograms`](../functions/plot_histograms.md)
+
+
+### Ridgeline
+
+![plot_ridgeline](../gallery/images/plot_ridgeline.svg)
+
+```python
+P.plot_ridgeline(exp, marker="Marker1", x_attr="Volume", save=True)
+```
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `marker` | `str` or list-like | required | Marker table key. List-like values queue plots. |
+| `x_attr` | `str` or list-like | required | Attribute to plot. May be a full marker-table column or marker suffix. List-like values queue plots. |
+| `by` | `str` | `"conditions"` | Iteration level. |
+| `factor` | `str` or `None` | `None` | Group by factor values instead of conditions. |
+
+[All inputs and options for `plot_ridgeline`](../functions/plot_ridgeline.md)
+
 ## Input Data
 
 Distribution plots read marker tables, not just `batch.summary`. The input

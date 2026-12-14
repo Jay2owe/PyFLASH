@@ -6,6 +6,29 @@ statistics panel separately explains slope comparisons and the overall test.
 
 Registered plot name: `association_coefficients`.
 
+## Example figure
+
+![Each interval describes uncertainty in a group slope](../gallery/images/plot_association_coefficients.svg)
+
+Each interval describes uncertainty in a group slope. Choose the baseline with reference. The low resampling count keeps this example quick.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+associations = {"Intensity": {"x": "x1", "y": "Signal"},
+                "Count": {"x": "x1", "y": "Marker1_Count"}}
+fig = P.plot_association_coefficients(
+    exp, associations=associations, factor="Condition", reference="A",
+    bootstrap_resamples=100, random_state=17, save=False)
+```
+
 ## Inputs and models
 
 Accepts `Batch`, `Experiment`, `MiniExperiment`, `DataFrameExperiment`,

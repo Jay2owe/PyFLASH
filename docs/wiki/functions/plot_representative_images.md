@@ -1,5 +1,25 @@
 # plot_representative_images
 
+## Example figure
+
+![Compare the selected fields by group](../gallery/images/plot_representative_images.svg)
+
+Compare the selected fields by group. The selection table determines which images appear.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from image_examples import build_images
+from PyFLASH.plotting import plot_representative_images
+
+batch = build_images("practice")
+plot_representative_images(
+    batch, markers=["DAPI"], image_backend="pil",
+    save=True, show=False, fast_loading=True, preview_max_dim=240,
+    progress=False, block_by="all",
+)
+```
+
 ## Summary
 
 `plot_representative_images` draws a panel from stored representative image
