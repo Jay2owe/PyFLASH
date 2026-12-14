@@ -13,6 +13,20 @@ import re
 CARRIER_NAME = 'retained-runtime-cache.json'
 
 
+def archive_path(path):
+    """Keep long manifest members readable on Windows without a global policy change."""
+    import os
+    path = Path(path)
+    if os.name != 'nt':
+        return path
+    absolute = str(path.resolve())
+    if absolute.startswith('\\\\?\\'):
+        return Path(absolute)
+    if absolute.startswith('\\\\'):
+        return Path('\\\\?\\UNC\\' + absolute[2:])
+    return Path('\\\\?\\' + absolute)
+
+
 def _digest(path):
     value = hashlib.sha256()
     with path.open('rb') as stream:

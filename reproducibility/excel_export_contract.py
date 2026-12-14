@@ -3,9 +3,10 @@ import ast
 import hashlib
 import json
 from pathlib import Path
+from reproducibility.evidence_identity import archive_path
 
-ARCHIVE = Path(__file__).with_name('reference-sources') / 'excel-index'
-TYPED_ARCHIVE = Path(__file__).with_name('reference-sources') / 'excel-typed-filters'
+ARCHIVE = archive_path(Path(__file__).with_name('reference-sources') / 'excel-index')
+TYPED_ARCHIVE = archive_path(Path(__file__).with_name('reference-sources') / 'excel-typed-filters')
 TYPED_MANIFEST_SHA256 = '585b53223a0fa9dedc81e0ec41cf2f1778e18bc29fd5ee0301f07891adb3275b'
 MANIFEST_SHA256 = '63fb57b9debd675431c1b871eeb174a26859d9360689592a4cc85b516524a04f'
 BEFORE = 'excel-index-functional-before-20261007-v1'
@@ -113,7 +114,7 @@ def production(row, output):
                  'pd': pd, 'load_workbook': load_workbook, 'Batch': Batch,
                  'condition': condition, 'conditionList': conditionList}
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(filename), 'exec'), namespace)
-    return namespace['production'](row, Path(output) / row['key'])
+    return namespace['production'](row, archive_path(output) / row['key'])
 
 
 def agrees(row, actual):

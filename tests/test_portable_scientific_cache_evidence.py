@@ -10,7 +10,8 @@ from reproducibility import ordinal_constant_contract, scientific_utility_contra
 @pytest.fixture(params=['science', 'ordinal'])
 def portable(request, tmp_path):
     original = scientific_utility_contract if request.param == 'science' else ordinal_constant_contract
-    target = tmp_path / 'unrelated-checkout-name' / 'reproducibility'
+    from reproducibility.evidence_identity import archive_path
+    target = archive_path(tmp_path) / 'unrelated-checkout-name' / 'reproducibility'
     target.mkdir(parents=True)
     archive = target / 'reference-sources' / ('scientific-utilities' if request.param == 'science' else 'ordinal-constant')
     source_archive = original.ARCHIVE if request.param == 'science' else Path(original.__file__).parent / 'reference-sources/ordinal-constant'

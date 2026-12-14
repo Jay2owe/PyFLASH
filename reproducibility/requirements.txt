@@ -1,6 +1,8 @@
 # Exact reference versions executed for the frozen fixtures. Optional test tools;
 # these are not runtime dependencies of the BSD-licensed scientific package.
 pytest>=8.4
+# Retained SVG masters were rendered with this version.
+matplotlib==3.9.2
 numpy==2.1.0
 pandas==2.2.2
 scipy==1.14.1

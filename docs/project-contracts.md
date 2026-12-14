@@ -76,10 +76,17 @@ Before tagging a release, create a clean checkout of the exact candidate commit
 in a trusted lab environment. Make the frozen input directories available at
 `reproducibility/evidence`, `reproducibility/fixtures` and
 `reproducibility/reference-sources`. The normal public checkout does not need
-these directories. Install the release test environment, then run:
+these directories. Preserve every file listed in their manifests, including
+authenticated historical cache entries. Use a short local temporary directory.
+The reference machine used the Haswell OpenBLAS kernel. On compatible AVX2
+hosts, select that kernel for the verification process before importing NumPy.
+Other kernels can change residuals at machine precision and shift bootstrap
+intervals for tied samples. This setting applies only to reference verification.
+Install the release test environment, then run:
 
 ```powershell
 python -m pip install -e ".[ui,classification]" -r reproducibility/requirements.txt -r scripts/contracts-requirements.txt
+$env:OPENBLAS_CORETYPE = "Haswell"
 python scripts/verify_private_release.py --receipt ../verified-release.json
 ```
 

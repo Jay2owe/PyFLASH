@@ -6,7 +6,18 @@ def test_each_cleaner_requires_every_owning_case_without_promoting_parents():
     from reproducibility.run import _inventory_metadata,_inventory_execution_status,inventory
     from reproducibility import marker_cleaning_options_contract as options,marker_cleaning_edges_contract as edges,marker_calibration_contract as calibration
     metadata=_inventory_metadata();before=copy.deepcopy(metadata)
-    assert len(metadata['rows'])==292
+    # Keep the original inventory intact and account for the new public
+    # exports separately. An export does not validate its parent analysis.
+    exports = {
+        f"PyFLASH.{owner}.{method}"
+        for owner in ("experiment.Experiment", "experiment.MiniExperiment",
+                      "dataframe.DataFrameTable", "dataframe.DataFrameExperiment")
+        for method in ("to_dataframe", "to_csv")
+    } | {"PyFLASH.dataframe.run_group_summary_pipeline"}
+    names = {row["capability"] for row in metadata["rows"]}
+    assert len(names) == len(metadata["rows"])
+    assert exports <= names
+    assert len(names - exports) == 292
     from reproducibility import dataframe_whole_contract as dataframe
     constructor_contracts={'PyFLASH.dataframe.from_dataframe','PyFLASH.dataframe.coerce_dataframe_input'}
     assert dataframe.COMPLETE_CAPABILITIES==constructor_contracts

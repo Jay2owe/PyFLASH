@@ -1,10 +1,11 @@
 """Actual selected-region curves with unchanged native R and SciPy references."""
 from pathlib import Path
+from reproducibility.evidence_identity import archive_path
 import ast
 import hashlib
 import json
 
-ARCHIVE = Path(__file__).with_name('reference-sources') / 'marker-regions'
+ARCHIVE = archive_path(Path(__file__).with_name('reference-sources') / 'marker-regions')
 MANIFEST_SHA256 = '75121540a5f3011c4941750bf8798ba913da0d1f55a83e177cd7da246684f062'
 CAPABILITY_PREFIXES = {'ecdf': ('ecdf-regions.',)}
 COMPLETE_CAPABILITIES = frozenset()

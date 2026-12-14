@@ -21,7 +21,7 @@ def test_actual_spreadsheet_rows_preserve_supplied_group_order_and_input(row, tm
 def test_changed_original_spreadsheet_evidence_refuses_before_export(tmp_path, monkeypatch, name):
     spec = importlib.util.spec_from_file_location('isolated_excel_evidence', contract.__file__)
     isolated = importlib.util.module_from_spec(spec); spec.loader.exec_module(isolated)
-    archive = tmp_path / 'archive'; shutil.copytree(contract.ARCHIVE, archive)
+    archive = contract.archive_path(tmp_path) / 'archive'; shutil.copytree(contract.ARCHIVE, archive)
     target = archive / name; target.write_bytes(target.read_bytes() + b'\n')
     isolated.ARCHIVE = archive
     monkeypatch.setattr(isolated, 'production', lambda *_: pytest.fail('Changed evidence reached export'))

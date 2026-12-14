@@ -22,7 +22,7 @@ def test_actual_public_selected_regions_groups_and_full_curves(item, tmp_path):
     contract.ORIGINAL + '/native-r/marker-region-distributions-results.json',
     contract.SCIPY + '/native-scipy-original-selected-inputs.json'])
 def test_changed_original_evidence_is_rejected(resource, tmp_path, monkeypatch):
-    copied = tmp_path / 'evidence';shutil.copytree(contract.ARCHIVE, copied)
+    copied = contract.archive_path(tmp_path) / 'evidence';shutil.copytree(contract.ARCHIVE, copied)
     path = copied / resource;path.write_bytes(path.read_bytes() + b' ')
     monkeypatch.setattr(contract, 'ARCHIVE', copied)
     with pytest.raises(ValueError, match='evidence'): contract.check_identity()
