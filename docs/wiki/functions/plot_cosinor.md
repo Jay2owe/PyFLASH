@@ -1,6 +1,9 @@
 # plot_cosinor
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_cosinor` fits and draws a single-component cosinor rhythm for one value
 column over cyclic time. It plots per-timepoint mean plus SEM points and one
@@ -8,30 +11,31 @@ fitted cosine curve per group.
 
 Registry name: `cosinor`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_cosinor(
-    ex.cosinor,
-    column="Response",
+from PyFLASH.plotting import plot_cosinor
+
+fig, fits = plot_cosinor(
+    batch,
+    column="GFAP_IntDen",
     time_col="ZT",
-    group_col="Condition",
+    group_col="Diagnosis",
     period=24,
     save=False,
+    return_data=True,
 )
+
+print(fits["Control"]["acrophase"])
 ```
-<!-- gallery-example-code:end -->
 
-![plot_cosinor example figure](../gallery/images/plot_cosinor.svg)
+<a id="signature"></a>
 
-*24 h cosinor fits for three groups with distinct acrophase and amplitude. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_cosinor(
     experiment,
     column,
@@ -55,15 +59,6 @@ plot_cosinor(
     return_data=False,
 )
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Uses `batch.summary`. |
-| `Experiment` | Yes | Uses `experiment.summary`. |
-| `MiniExperiment` | Yes | Works when its summary contains the needed time and value columns. |
-| `pandas.DataFrame` | Yes | Used directly as the subject-level frame. |
 
 ## Parameters
 
@@ -89,6 +84,13 @@ plot_cosinor(
 | `dpi` | `int` | `600` | Save DPI. |
 | `return_data` | `bool` | `False` | Return fit dictionaries with the figure. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Uses `batch.summary`. |
+| `Experiment` | Yes | Uses `experiment.summary`. |
+| `MiniExperiment` | Yes | Works when its summary contains the needed time and value columns. |
+| `pandas.DataFrame` | Yes | Used directly as the subject-level frame. |
+
 ## Returns
 
 | Return value | Type | Meaning |
@@ -101,38 +103,20 @@ Each successful fit dictionary comes from `fit_cosinor` and includes `period`,
 `mesor`, `amplitude`, `acrophase`, `r_squared`, `p`, `p_rhythm`, `n`, and a
 `predict` callable.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, the figure is saved through `save_fig()` to either
-`save_path` or the source object's standard figure folder. The default file stem
-is:
-
-```text
-<column>_cosinor
-```
-
-The function also emits a structured rhythm record through the describe/report
-layer when that layer is active.
-
-## Examples
-
-### Fit a 24-hour rhythm from a Batch
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_cosinor
-
-fig, fits = plot_cosinor(
-    batch,
-    column="GFAP_IntDen",
-    time_col="ZT",
-    group_col="Diagnosis",
-    period=24,
-    save=False,
-    return_data=True,
-)
-
-print(fits["Control"]["acrophase"])
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Use explicit time mapping
 
@@ -161,7 +145,47 @@ figures = plot_cosinor(
 print(figures.keys())
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_cosinor(
+    ex.cosinor,
+    column="Response",
+    time_col="ZT",
+    group_col="Condition",
+    period=24,
+    save=False,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_cosinor example figure](../gallery/images/plot_cosinor.svg)
+
+*24 h cosinor fits for three groups with distinct acrophase and amplitude. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, the figure is saved through `save_fig()` to either
+`save_path` or the source object's standard figure folder. The default file stem
+is:
+
+```text
+<column>_cosinor
+```
+
+The function also emits a structured rhythm record through the describe/report
+layer when that layer is active.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - The function raises `ValueError` when `column` or `time_col` is missing, or
   when no numeric time/value rows remain.
@@ -174,7 +198,9 @@ print(figures.keys())
 - Clock labels such as `ZT0` are converted with `time_map` first, then numeric
   conversion, then trailing digits.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Rhythm plots](../plot-types/rhythm-plots.md)
 - [Rhythm statistics](../statistics/rhythm.md)

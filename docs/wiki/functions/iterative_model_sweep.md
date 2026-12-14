@@ -1,6 +1,9 @@
 # iterative_model_sweep
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `iterative_model_sweep` searches for classifier models that predict a
 categorical target, such as diagnosis group, from candidate summary columns.
@@ -11,9 +14,34 @@ fitted estimator.
 
 Registry name: `iterative_model_sweep`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import iterative_model_sweep
+
+result = iterative_model_sweep(
+    data=batch,
+    target="Diagnosis",
+    data_cols=[
+        "GFAP Volume",
+        "Iba1 Volume",
+        "DAPI Count",
+    ],
+    max_features=2,
+)
+
+print(result["best_family"])
+print(result["best_features"])
+print(result["best_metrics"])
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 iterative_model_sweep(
     batch_or_df=None,
     target=None,
@@ -63,15 +91,6 @@ iterative_model_sweep(
 Common public arguments are shown. `batch_or_df` is the current source argument
 for the input table/object; `data` remains as a trailing compatibility alias.
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Uses `batch.summary` and `batch.fig_path`. |
-| Batch-like object | Yes | Must expose a non-empty `.summary` table. |
-| `pandas.DataFrame` | Yes | Use when you already have a prepared table. |
-| `Experiment` | Only if batch-like | Must expose `.summary`. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -110,7 +129,16 @@ for the input table/object; `data` remains as a trailing compatibility alias.
 | `parallel_backend` | `str` | `"threads"` | Parallel backend. |
 | `return_details` | `bool` | `True` | Return full result dictionary. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Uses `batch.summary` and `batch.fig_path`. |
+| Batch-like object | Yes | Must expose a non-empty `.summary` table. |
+| `pandas.DataFrame` | Yes | Use when you already have a prepared table. |
+| `Experiment` | Only if batch-like | Must expose `.summary`. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `model_preset` options
 
@@ -149,8 +177,6 @@ for the input table/object; `data` remains as a trailing compatibility alias.
 |---|---|
 | `"threads"` (default) | Shares cached numeric matrices and has lower startup overhead. |
 | `"processes"` | Uses separate processes, which can help some large sweeps but costs more startup time. |
-
-## Model Families
 
 The default local configuration includes these families:
 
@@ -195,65 +221,17 @@ With `return_details=False`, returns the legacy tuple
 `(model_config, best_features)`, where `model_config` is the winning model
 configuration name and `best_features` is a tuple of selected feature names.
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, files are written below:
-
-```text
-<output_dir>/
-```
-
-If `output_dir` is not supplied, PyFLASH uses:
-
-```text
-<batch.fig_path>/Modelling/Model Sweep/<run_label>/
-```
-
-For plain DataFrames without a `fig_path`, it falls back to:
-
-```text
-<current working directory>/Modelling/Model Sweep/<run_label>/
-```
-
-The run folder contains:
-
-| File | Meaning |
-|---|---|
-| `iterative_model_sweep_scores.csv` | All valid model scores. |
-| `top_iterative_model_sweep_scores.csv` | Top-ranked score rows. |
-| `top_feature_recurrence.csv` | Features that recur among top models. |
-| `top_model_predictions.csv` | Fold-level predictions for the best model. |
-| `top_model_permutation_test.csv` | Permutation-test summary for the selected top model. |
-| `iterative_model_sweep_scores_partial.csv` | Partial-score checkpoint written during saved runs so interrupted/resumed runs can recover progress. |
-| `iterative_model_sweep_scores_partial.meta.json` | Checkpoint compatibility metadata written with the partial-score checkpoint. |
-| `manifest.json` | Run settings and key results. |
-| `README.md` | Human-readable run summary and reproducibility notes. |
-| `top_iterative_model_sweep.png` | Summary plot of top models. |
-| `family_by_subset_size_heatmap.png` | Family performance by subset size. |
-| `top_feature_recurrence.png` | Feature recurrence plot. |
-
-## Examples
-
-### Small default sweep
+Use return_details=True and assign the returned dictionary to result.
 
 ```python
-from PyFLASH import iterative_model_sweep
-
-result = iterative_model_sweep(
-    data=batch,
-    target="Diagnosis",
-    data_cols=[
-        "GFAP Volume",
-        "Iba1 Volume",
-        "DAPI Count",
-    ],
-    max_features=2,
-)
-
 print(result["best_family"])
-print(result["best_features"])
-print(result["best_metrics"])
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Limit the model families
 
@@ -298,7 +276,48 @@ predicted_codes = estimator.predict(batch.summary[best_features])
 predicted_labels = [result["class_labels"][int(code)] for code in predicted_codes]
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, files are written below:
+
+```text
+<output_dir>/
+```
+
+If `output_dir` is not supplied, PyFLASH uses:
+
+```text
+<batch.fig_path>/Modelling/Model Sweep/<run_label>/
+```
+
+For plain DataFrames without a `fig_path`, it falls back to:
+
+```text
+<current working directory>/Modelling/Model Sweep/<run_label>/
+```
+
+The run folder contains:
+
+| File | Meaning |
+|---|---|
+| `iterative_model_sweep_scores.csv` | All valid model scores. |
+| `top_iterative_model_sweep_scores.csv` | Top-ranked score rows. |
+| `top_feature_recurrence.csv` | Features that recur among top models. |
+| `top_model_predictions.csv` | Fold-level predictions for the best model. |
+| `top_model_permutation_test.csv` | Permutation-test summary for the selected top model. |
+| `iterative_model_sweep_scores_partial.csv` | Partial-score checkpoint written during saved runs so interrupted/resumed runs can recover progress. |
+| `iterative_model_sweep_scores_partial.meta.json` | Checkpoint compatibility metadata written with the partial-score checkpoint. |
+| `manifest.json` | Run settings and key results. |
+| `README.md` | Human-readable run summary and reproducibility notes. |
+| `top_iterative_model_sweep.png` | Summary plot of top models. |
+| `family_by_subset_size_heatmap.png` | Family performance by subset size. |
+| `top_feature_recurrence.png` | Feature recurrence plot. |
+
+<a id="notes"></a>
+
+## Interpretation
 
 - This is a discovery screen, not proof of biological causality.
 - Use `balanced_accuracy` when class sizes are uneven.
@@ -309,7 +328,9 @@ predicted_labels = [result["class_labels"][int(code)] for code in predicted_code
 - Numeric predictors are imputed and scaled inside each cross-validation fold.
   Categorical predictors are imputed and one-hot encoded inside each fold.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Object model](../object-model.md)
 - [iterative_best_fit](iterative_best_fit.md)

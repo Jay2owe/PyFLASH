@@ -32,6 +32,12 @@ print(len(result["correlations"]))
 print(result["correlations"][0].keys())
 ```
 
+## Example to inspect
+
+![Matrices with synthetic data](images/plot_matrices.svg){ loading=lazy }
+
+**Matrices.** Look for pairs that vary together and check the direction of each relationship. [See the example and settings](../functions/plot_matrices.md).
+
 ## Result
 
 The result dictionary contains one correlation dictionary per diagnosis panel.

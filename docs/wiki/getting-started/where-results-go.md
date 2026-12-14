@@ -33,6 +33,12 @@ Common output locations:
 | Excel exports from `batch.export_all_excel()` | The batch export folder, usually below `Exports`. |
 | Pipeline runs | A named folder below `batch.fig_path`, with figures, CSVs, `manifest.json`, and an index file. |
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Open a saved plot and check the group labels against your table. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Check It Worked
 
 After saving a plot, check the figure folder:

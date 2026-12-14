@@ -132,6 +132,12 @@ cached = correlation(
 print(cached["reused"])
 ```
 
+## Example to inspect
+
+![Correlation pipeline with synthetic data](../gallery/images/plot_correlation_pipeline.svg){ loading=lazy }
+
+**Correlation pipeline.** Compare the sign and size of associations across pairs of measurements. [See the example and settings](../functions/plot_correlation_pipeline.md).
+
 ## Outputs
 
 With `save=True`, the run folder is:

@@ -1,6 +1,9 @@
 # plot_correlation_contrast
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_correlation_contrast` contrasts how the correlation between an anchor
 variable `x` and each of several measures `y` changes across an ordered grouping
@@ -15,33 +18,30 @@ as `correlation_contrast` in `PyFLASH.spec.PLOT_REGISTRY`.
 Use it to show a coupling that is present in one group and lost in others (e.g.
 brain-region volume vs activity coupling that weakens across a disease spectrum).
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_correlation_contrast(
-    exp,
-    x="x1",
-    y=["Signal", "Marker1_Count", "Marker2_Count"],
-    factor="Condition",
-    reference="A",
+from PyFLASH.plotting import plot_correlation_contrast
+
+fig = plot_correlation_contrast(
+    batch,
+    x="HippocampalVolume",
+    y=["Totalcounts", "Amplitude", "M10"],
+    factor="Diagnosis",
+    reference="Control",
+    test="spearmanr",
     significance="omnibus",
-    save=True,
+    save=False,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_correlation_contrast example figure](../gallery/images/plot_correlation_contrast.svg)
+<a id="signature"></a>
 
-*Correlation of `x1` with three measures across conditions A/B/C, contrasted vs
-reference A with ACAT omnibus brackets (`significance="omnibus"`). Rendered from
-the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_correlation_contrast(
     experiment,
     x,
@@ -89,15 +89,6 @@ plot_correlation_contrast(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses `summary`, `condition_list`, and `fig_path`. |
-| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
-| `MiniExperiment` | Usually | Works for summary-style data when required columns exist. |
-| `pandas.DataFrame` | Yes | Provide `group_col` and `subject_col`, or a `groupList`/`groups`. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -128,6 +119,13 @@ plot_correlation_contrast(
 | `subject_col` | `str` or `None` | `None` | Subject/sample ID column for raw DataFrame input. Alias: `animal_col`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced `from_dataframe` options. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses `summary`, `condition_list`, and `fig_path`. |
+| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
+| `MiniExperiment` | Usually | Works for summary-style data when required columns exist. |
+| `pandas.DataFrame` | Yes | Provide `group_col` and `subject_col`, or a `groupList`/`groups`. |
+
 ## Returns
 
 | Return value | Type | Meaning |
@@ -135,65 +133,20 @@ plot_correlation_contrast(
 | fig | `matplotlib.figure.Figure` | The correlation-contrast slopegraph. |
 | queued result | `dict` | When `roi` or `filter_by` is queued, returns nested dictionaries keyed by ROI base or filter. |
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, one SVG is written below `experiment.fig_path`, normally in a
-`Correlation Contrast` subfolder:
-
-```text
-Correlation Contrast <x>.svg
-```
-
-Factor and row-filter contexts are encoded into filename suffixes. When several
-ROI bases are queued, the ROI base is prepended as a top-level folder.
-
-A slopegraph carries one node per group, so the plotted data region is
-deliberately narrower than most PyFLASH plots — the figure canvas is unchanged,
-but the axes box is sized from the x-span so the gap between group ticks stays
-the same whether there are two groups or five. The legend and stats block sit in
-the space this frees on the right. Use `x_axis_width_scale` to tune that plotted
-x-axis width without changing the total figure size.
-
-By default, each node also carries a confidence interval for the plotted
-correlation. The interval is drawn vertically in the measure colour with short
-horizontal caps so it stays readable without widening the slopegraph. Set
-`show_ci=False` for a cleaner node-only graph.
-
-## Statistics
-
-- Per group × measure, the correlation is computed with the chosen `test`. With
-  `covariates`, both `x` and the measure are residualised on the covariates
-  within the group first (partial correlation).
-- Per-node confidence intervals are computed on the Fisher-z scale, transformed
-  back to correlation units, and clipped to `[-1, 1]`.
-- Each non-reference group is compared to `reference` per measure with a **Fisher
-  r-to-z** test for two independent correlations
-  (`stats.fisher_z_correlation_difference`). Spearman uses the Bonett & Wright
-  (2000) variance; Pearson/Kendall use the classic `1/(n-3)`.
-- `significance="omnibus"` combines the per-measure p-values for a group into one
-  value with the **Cauchy combination test** (`stats.cauchy_combination_test`),
-  which is valid under dependence among the (correlated) measures.
-- The related `stats.zou_correlation_difference_ci` returns a Zou (2007)
-  confidence interval for the difference of two correlations.
-
-## Examples
-
-### Coupling contrast across a diagnosis factor
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_correlation_contrast
-
-fig = plot_correlation_contrast(
-    batch,
-    x="HippocampalVolume",
-    y=["Totalcounts", "Amplitude", "M10"],
-    factor="Diagnosis",
-    reference="Control",
-    test="spearmanr",
-    significance="omnibus",
-    save=False,
-)
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Age/sex-adjusted (partial) correlations
 
@@ -221,7 +174,61 @@ fig = plot_correlation_contrast(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_correlation_contrast(
+    exp,
+    x="x1",
+    y=["Signal", "Marker1_Count", "Marker2_Count"],
+    factor="Condition",
+    reference="A",
+    significance="omnibus",
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_correlation_contrast example figure](../gallery/images/plot_correlation_contrast.svg)
+
+*Correlation of `x1` with three measures across conditions A/B/C, contrasted vs
+reference A with ACAT omnibus brackets (`significance="omnibus"`). Rendered from
+the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, one SVG is written below `experiment.fig_path`, normally in a
+`Correlation Contrast` subfolder:
+
+```text
+Correlation Contrast <x>.svg
+```
+
+Factor and row-filter contexts are encoded into filename suffixes. When several
+ROI bases are queued, the ROI base is prepended as a top-level folder.
+
+A slopegraph carries one node per group, so the plotted data region is
+deliberately narrower than most PyFLASH plots — the figure canvas is unchanged,
+but the axes box is sized from the x-span so the gap between group ticks stays
+the same whether there are two groups or five. The legend and stats block sit in
+the space this frees on the right. Use `x_axis_width_scale` to tune that plotted
+x-axis width without changing the total figure size.
+
+By default, each node also carries a confidence interval for the plotted
+correlation. The interval is drawn vertically in the measure colour with short
+horizontal caps so it stays readable without widening the slopegraph. Set
+`show_ci=False` for a cleaner node-only graph.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `x` is a single anchor column; `y` (or the discovered columns) are the measures,
   one line each. `x` and any `covariates` are removed from the measure set
@@ -231,7 +238,26 @@ fig = plot_correlation_contrast(
 - `correlation_contrast` is describe-layer **covered**: it emits one correlation
   record per group × measure into `PyFLASH.report` when the collector is armed.
 
-## See Also
+## Statistics
+
+- Per group × measure, the correlation is computed with the chosen `test`. With
+  `covariates`, both `x` and the measure are residualised on the covariates
+  within the group first (partial correlation).
+- Per-node confidence intervals are computed on the Fisher-z scale, transformed
+  back to correlation units, and clipped to `[-1, 1]`.
+- Each non-reference group is compared to `reference` per measure with a **Fisher
+  r-to-z** test for two independent correlations
+  (`stats.fisher_z_correlation_difference`). Spearman uses the Bonett & Wright
+  (2000) variance; Pearson/Kendall use the classic `1/(n-3)`.
+- `significance="omnibus"` combines the per-measure p-values for a group into one
+  value with the **Cauchy combination test** (`stats.cauchy_combination_test`),
+  which is valid under dependence among the (correlated) measures.
+- The related `stats.zou_correlation_difference_ci` returns a Zou (2007)
+  confidence interval for the difference of two correlations.
+
+<a id="see-also"></a>
+
+## Related functions
 
 - [Regression and correlation plots](../plot-types/regression-plots.md)
 - [`plot_regressions`](plot_regressions.md)

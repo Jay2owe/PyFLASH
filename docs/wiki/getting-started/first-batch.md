@@ -51,6 +51,12 @@ batch = create_batch(
 )
 ```
 
+## Example to inspect
+
+![Category counts with synthetic data](../gallery/images/plot_category_counts.svg){ loading=lazy }
+
+**Category counts.** Check that each group contains the expected samples. [See the example and settings](../functions/plot_category_counts.md).
+
 ## Check It Worked
 
 - `batch` is a `Batch` object.

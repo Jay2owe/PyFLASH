@@ -1,6 +1,9 @@
 # run_linear_model_pipeline
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `run_linear_model_pipeline` is the compatibility wrapper for the original
 table-only linear-model workflow. It fits the same adjusted linear-model backend
@@ -11,9 +14,28 @@ New saved analyses should generally use [linear_model](linear_model.md), which
 also writes pipeline run folders, adjusted means, figures, run indexes, and
 montages.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import run_linear_model_pipeline
+
+result = run_linear_model_pipeline(
+    batch,
+    dependent_variables=["Total counts", "Amplitude"],
+    predictors=["Age", "Sex", "sleep treatment"],
+    categorical=["Sex"],
+    reference_levels={"Sex": "F"},
+    run_label="linear_models_age_sex",
+)
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import run_linear_model_pipeline
 
 run_linear_model_pipeline(
@@ -43,14 +65,6 @@ run_linear_model_pipeline(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. |
-| Batch-like object | Yes | Must expose a non-empty `.summary` DataFrame and, when saving without `output_dir`, a usable `data_path`. |
-| `pandas.DataFrame` | No | Use `linear_model` if you need raw DataFrame adapter support. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -78,7 +92,15 @@ run_linear_model_pipeline(
 | `return_fits` | `bool` | `False` | Include fitted statsmodels objects in the return dictionary. These are not saved to disk. |
 | `verbose` | `bool` | `True` | Print progress messages. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. |
+| Batch-like object | Yes | Must expose a non-empty `.summary` DataFrame and, when saving without `output_dir`, a usable `data_path`. |
+| `pandas.DataFrame` | No | Use `linear_model` if you need raw DataFrame adapter support. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `categorical` options
 
@@ -143,25 +165,19 @@ dictionary keyed by each filter value, with each value containing that filter's
 normal return object. Prefer [`linear_model`](linear_model.md) with `filter_by`
 for new analyses.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, files are written below:
+Assign the return value to `result` before running this block.
 
-```text
-<output_dir or batch.data_path>/Modelling/Linear Models/<run_label>/
+```python
+print(result.keys())
+if "coefficients" in result:
+    print(result["coefficients"].head())
 ```
 
-| Output | Meaning |
-|---|---|
-| `linear_model_coefficients.csv` | Coefficient table. |
-| `linear_model_summaries.csv` | Model-level summaries. |
-| `linear_model_metadata.csv` | Formulas, resolved terms, and fit metadata. |
-| `manifest.json` | Legacy run settings and model metadata. |
+<a id="examples"></a>
 
-This wrapper does not write adjusted-mean tables, figures, `_runs_index.csv`, or
-`! Overview Montage.png`.
-
-## Examples
+## Worked examples
 
 Table-only legacy run:
 
@@ -193,7 +209,29 @@ fit = result["fits"]["Amplitude"]
 print(fit.summary())
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, files are written below:
+
+```text
+<output_dir or batch.data_path>/Modelling/Linear Models/<run_label>/
+```
+
+| Output | Meaning |
+|---|---|
+| `linear_model_coefficients.csv` | Coefficient table. |
+| `linear_model_summaries.csv` | Model-level summaries. |
+| `linear_model_metadata.csv` | Formulas, resolved terms, and fit metadata. |
+| `manifest.json` | Legacy run settings and model metadata. |
+
+This wrapper does not write adjusted-mean tables, figures, `_runs_index.csv`, or
+`! Overview Montage.png`.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - This wrapper exists for backward compatibility with notebooks that expect
   `Modelling/Linear Models` outputs.
@@ -203,7 +241,9 @@ print(fit.summary())
 - `return_fits=True` is for Python-side inspection. Fit objects are not part of
   the stable saved-output contract.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [linear_model](linear_model.md)
 - [iterative_best_fit](iterative_best_fit.md)

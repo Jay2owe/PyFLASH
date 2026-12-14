@@ -1,6 +1,9 @@
 # plot_pie_charts
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_pie_charts` counts a marker-level attribute and displays the distribution
 as pies or a combined stacked bar chart. It is useful for categorical marker
@@ -8,29 +11,29 @@ fields such as region, class, or manually binned numeric values.
 
 Registry name: `pie_charts`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_pie_charts(
-    exp,
-    marker="Marker1",
-    x_attr="Volume",
-    threshold=12.0,
-    save=True,
+from PyFLASH.plotting import plot_pie_charts
+
+result = plot_pie_charts(
+    batch,
+    marker="GFAP",
+    x_attr="Region",
+    save=False,
 )
+
+print(result["pie_labels"])
+print(result["pie_counts"])
 ```
-<!-- gallery-example-code:end -->
 
-![plot_pie_charts example figure](../gallery/images/plot_pie_charts.svg)
+<a id="signature"></a>
 
-*`Marker1` volume split at a threshold of 12 (group B). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_pie_charts(
     experiment,
     marker,
@@ -59,15 +62,6 @@ plot_pie_charts(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Reads `experiment.data[marker].df`. |
-| `Experiment` | Yes | Works when marker tables and conditions are present. |
-| `MiniExperiment` | Sometimes | Works only if the processed object exposes a marker table under `data[marker]`. |
-| `pandas.DataFrame` | No | This wrapper does not accept raw tables directly. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -92,7 +86,16 @@ plot_pie_charts(
 | `bottom_ticks`, `bottom_tick_labels` | `bool` | `False` | Tick visibility in stacked-bar mode. |
 | `auto_style`, `style_cycle` | style controls | `None`, `None` | Apply hatch/fill styles for groups sharing colours. `None` uses the active style default. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Reads `experiment.data[marker].df`. |
+| `Experiment` | Yes | Works when marker tables and conditions are present. |
+| `MiniExperiment` | Sometimes | Works only if the processed object exposes a marker table under `data[marker]`. |
+| `pandas.DataFrame` | No | This wrapper does not accept raw tables directly. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `plot_format` options
 
@@ -108,40 +111,19 @@ plot_pie_charts(
 | `result` | `dict` | Standard PyFLASH iterator result. Includes `pie_labels`, `pie_raw_labels`, `pie_counts`, `pie_percentages`, `group`, and `n_animals`. |
 | `result` | `dict` | Queue mode returns dictionaries keyed by ROI, row filter, or `(marker, x_attr)` tuple. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, pie figures are saved under a `PieCharts` plot folder using
-names like:
-
-```text
-<resolved_column> Pie <group> <unit_tag>
-```
-
-Bar mode saves one combined stacked-bar figure:
-
-```text
-<resolved_column> Bar (Combined) <unit_tag>
-```
-
-The suffix includes row-filter and ROI context when relevant.
-
-## Examples
-
-### Plot one categorical attribute
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_pie_charts
-
-result = plot_pie_charts(
-    batch,
-    marker="GFAP",
-    x_attr="Region",
-    save=False,
-)
-
-print(result["pie_labels"])
-print(result["pie_counts"])
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Use stacked bars and show counts
 
@@ -170,7 +152,50 @@ plot_pie_charts(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_pie_charts(
+    exp,
+    marker="Marker1",
+    x_attr="Volume",
+    threshold=12.0,
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_pie_charts example figure](../gallery/images/plot_pie_charts.svg)
+
+*`Marker1` volume split at a threshold of 12 (group B). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, pie figures are saved under a `PieCharts` plot folder using
+names like:
+
+```text
+<resolved_column> Pie <group> <unit_tag>
+```
+
+Bar mode saves one combined stacked-bar figure:
+
+```text
+<resolved_column> Bar (Combined) <unit_tag>
+```
+
+The suffix includes row-filter and ROI context when relevant.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - The function resolves `x_attr` against the selected marker table. If the
   resolved column is missing, it raises `ValueError`.
@@ -183,7 +208,9 @@ plot_pie_charts(
 - The plot is describe-layer exempt because it reports descriptive
   proportions, not an inferential test.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Colocalisation and composition plots](../plot-types/colocalisation-plots.md)
 - [Marker tables](../data-structures/marker-tables.md)

@@ -1,6 +1,9 @@
 # plot_superplot
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_superplot` draws ROI-level points, subject means, and group means for each
 selected marker column. It is registered as `superplot` in
@@ -9,29 +12,27 @@ selected marker column. It is registered as `superplot` in
 Use it to show technical spread within subjects while keeping the subject as the
 biological unit.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_superplot(
-    exp,
-    filtered_columns=["Marker1_IntDenMean"],
-    by="conditions",
-    roi="ROIa",
-    save=True,
+from PyFLASH.plotting import plot_superplot
+
+figures = plot_superplot(
+    batch,
+    data_cols=["GFAP_VolumeMean"],
+    save=False,
 )
+
+print(figures.keys())
 ```
-<!-- gallery-example-code:end -->
 
-![plot_superplot example figure](../gallery/images/plot_superplot.svg)
+<a id="signature"></a>
 
-*`Marker1_IntDenMean` per subject: ROI-level points plus subject means, across groups. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_superplot(
     experiment,
     filtered_columns=None,
@@ -62,15 +63,6 @@ plot_superplot(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Needs both summary columns and matching ROI-level marker data. |
-| `Experiment` | Yes | Works when it exposes `summary`, `data`, `condition_list`, and figure paths. |
-| `MiniExperiment` | Only if ROI data exist | A summary-only mini experiment will usually return no figures. |
-| `pandas.DataFrame` | Conditionally | The adapter can wrap a raw table, but superplots need ROI-level `data`; a summary-only DataFrame has no ROI points to draw. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -92,7 +84,16 @@ plot_superplot(
 | `data_col_exclude` | `str`, list-like, or `None` | `None` | Exclude matching data columns after selection. Alias: `exclude`, whose legacy default is `""`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced `from_dataframe` options. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Needs both summary columns and matching ROI-level marker data. |
+| `Experiment` | Yes | Works when it exposes `summary`, `data`, `condition_list`, and figure paths. |
+| `MiniExperiment` | Only if ROI data exist | A summary-only mini experiment will usually return no figures. |
+| `pandas.DataFrame` | Conditionally | The adapter can wrap a raw table, but superplots need ROI-level `data`; a summary-only DataFrame has no ROI points to draw. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -111,35 +112,20 @@ plot_superplot(
 If no selected column can be resolved to ROI-level data, the function returns an
 empty dictionary.
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, one SVG is written for each plotted column below
-`experiment.fig_path`, normally in a `SuperPlot` subfolder.
-
-Common filename:
-
-```text
-SuperPlot <column>.svg
-```
-
-Factor and row-filter contexts are encoded into filename suffixes. When several
-ROI bases are queued, the ROI base is prepended as a top-level folder.
-
-## Examples
-
-### Plot one marker summary column
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_superplot
-
-figures = plot_superplot(
-    batch,
-    data_cols=["GFAP_VolumeMean"],
-    save=False,
-)
-
-print(figures.keys())
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Save superplots for several columns
 
@@ -172,7 +158,47 @@ for column, fig in figures.items():
     fig.axes[0].set_title(f"{column} ROI spread")
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_superplot(
+    exp,
+    filtered_columns=["Marker1_IntDenMean"],
+    by="conditions",
+    roi="ROIa",
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_superplot example figure](../gallery/images/plot_superplot.svg)
+
+*`Marker1_IntDenMean` per subject: ROI-level points plus subject means, across groups. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, one SVG is written for each plotted column below
+`experiment.fig_path`, normally in a `SuperPlot` subfolder.
+
+Common filename:
+
+```text
+SuperPlot <column>.svg
+```
+
+Factor and row-filter contexts are encoded into filename suffixes. When several
+ROI bases are queued, the ROI base is prepended as a top-level folder.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - SuperPlot lookup is best-effort. A selected summary column is matched to a
   marker table column or to a column with a common aggregation suffix removed.
@@ -181,7 +207,9 @@ for column, fig in figures.items():
 - `superplot` is describe-layer exempt. It is a descriptive standalone plot; the
   inferential capture path lives in [`group_comparison`](group_comparison.md).
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Group comparison plots](../plot-types/group-comparison-plots.md)
 - [`plot_effect_forest`](plot_effect_forest.md)

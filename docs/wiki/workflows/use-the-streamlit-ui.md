@@ -58,6 +58,12 @@ the UI.
 9. Export Excel workbooks or save the current batch pickle from the export/save
    controls.
 
+## Example to inspect
+
+![Superplot with synthetic data](../gallery/images/plot_superplot.svg){ loading=lazy }
+
+**Superplot.** Distinguish individual observations from the summaries of independent samples. [See the example and settings](../functions/plot_superplot.md).
+
 ## Outputs
 
 UI actions write the same outputs as their Python equivalents:

@@ -1,6 +1,9 @@
 # plot_scatter_3d
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_scatter_3d` draws three numeric summary columns on a 3D scatter plot. It
 can save one figure per condition or factor level, overlay all groups on one
@@ -9,23 +12,29 @@ limits across queued sibling plots.
 
 Registry name: `scatter_3d`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_scatter_3d(exp, x="x1", y="x2", z="Signal", combine=True, save=True)
+from PyFLASH.plotting import plot_scatter_3d
+
+result = plot_scatter_3d(
+    batch,
+    x="GFAP_Count",
+    y="Iba1_Count",
+    z="DAPI_Volume",
+    save=False,
+)
+
+print(result["group"])
 ```
-<!-- gallery-example-code:end -->
 
-![plot_scatter_3d example figure](../gallery/images/plot_scatter_3d.svg)
+<a id="signature"></a>
 
-*`x1`×`x2`×`Signal` in 3D, coloured by group. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_scatter_3d(
     experiment,
     x,
@@ -65,15 +74,6 @@ plot_scatter_3d(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses summary tables, condition metadata, and figure paths. |
-| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
-| `MiniExperiment` | Usually | Works after processing into a PyFLASH-like object with summary columns and conditions. |
-| `pandas.DataFrame` | No | This wrapper does not call the raw DataFrame adapter. Use `from_dataframe` first if needed. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -98,7 +98,16 @@ plot_scatter_3d(
 | `share_axes` | `bool` | `True` | Share ranges across queued sibling combinations when the same column repeats. |
 | `interactive` | `bool` | `False` | Add movable Plotly figures and, when saving, self-contained HTML files. Requires the `interactive` extra. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses summary tables, condition metadata, and figure paths. |
+| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
+| `MiniExperiment` | Usually | Works after processing into a PyFLASH-like object with summary columns and conditions. |
+| `pandas.DataFrame` | No | This wrapper does not call the raw DataFrame adapter. Use `from_dataframe` first if needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -114,7 +123,70 @@ plot_scatter_3d(
 | `result` | `dict` | Standard PyFLASH iterator result. Includes plotted `scatter` axes and group labels where data exist. |
 | `result` | `dict` | Queue mode returns dictionaries keyed by ROI, row filter, or `(x, y, z)` tuple. |
 
-## Saved Outputs
+## Accessing results
+
+Assign the default single-call return value to `result` before running this block.
+
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
+```
+
+<a id="examples"></a>
+
+## Worked examples
+
+### Overlay all groups and scale by another metric
+
+```python
+plot_scatter_3d(
+    batch,
+    x="GFAP_Count",
+    y="Iba1_Count",
+    z="DAPI_Volume",
+    size_by="GFAP_IntDen",
+    combine=True,
+    elevation=25,
+    azimuth=130,
+    save=True,
+)
+```
+
+### Queue several column combinations
+
+```python
+queued = plot_scatter_3d(
+    batch,
+    x=["GFAP_Count", "Iba1_Count"],
+    y="DAPI_Volume",
+    z=["GFAP_IntDen", "Iba1_IntDen"],
+    share_axes=True,
+    save=False,
+)
+
+print(queued.keys())
+```
+
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_scatter_3d(exp, x="x1", y="x2", z="Signal", combine=True, save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_scatter_3d example figure](../gallery/images/plot_scatter_3d.svg)
+
+*`x1`×`x2`×`Signal` in 3D, coloured by group. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
 
 With `save=True`, figures are saved under a `Scatter3D` plot folder. Combined
 figures include `(Combined)` in the file name. Separate figures include the
@@ -150,56 +222,9 @@ group colours, marker sizes, labels and ranges. ROI and filter queues work in
 both modes. The accepted input object types are unchanged; adapt raw tables
 through `from_dataframe`.
 
-## Examples
+<a id="notes"></a>
 
-### Plot one 3D relationship without saving
-
-```python
-from PyFLASH.plotting import plot_scatter_3d
-
-result = plot_scatter_3d(
-    batch,
-    x="GFAP_Count",
-    y="Iba1_Count",
-    z="DAPI_Volume",
-    save=False,
-)
-
-print(result["group"])
-```
-
-### Overlay all groups and scale by another metric
-
-```python
-plot_scatter_3d(
-    batch,
-    x="GFAP_Count",
-    y="Iba1_Count",
-    z="DAPI_Volume",
-    size_by="GFAP_IntDen",
-    combine=True,
-    elevation=25,
-    azimuth=130,
-    save=True,
-)
-```
-
-### Queue several column combinations
-
-```python
-queued = plot_scatter_3d(
-    batch,
-    x=["GFAP_Count", "Iba1_Count"],
-    y="DAPI_Volume",
-    z=["GFAP_IntDen", "Iba1_IntDen"],
-    share_axes=True,
-    save=False,
-)
-
-print(queued.keys())
-```
-
-## Notes
+## Interpretation
 
 - All three axis columns are converted to numeric and rows with missing x/y/z
   values are dropped.
@@ -211,7 +236,9 @@ print(queued.keys())
 - The plot is describe-layer exempt because it is exploratory and does not
   compute an inferential statistic.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Location and 3D plots](../plot-types/location-plots.md)
 - [Summary table](../data-structures/summary-table.md)

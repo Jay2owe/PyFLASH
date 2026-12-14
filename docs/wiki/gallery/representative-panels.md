@@ -76,6 +76,12 @@ with TemporaryDirectory() as tmp:
     print(fig.PyFLASH_image_df[["Condition", "AnimalName", "ROI"]])
 ```
 
+## Example to inspect
+
+![Representative images with synthetic data](images/plot_representative_images.svg){ loading=lazy }
+
+**Representative images.** Compare the chosen fields with the source images at the same scale. [See the example and settings](../functions/plot_representative_images.md).
+
 ## Result
 
 The function returns a representative image figure with matched image rows in

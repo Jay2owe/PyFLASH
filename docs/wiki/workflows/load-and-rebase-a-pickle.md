@@ -88,6 +88,12 @@ plot_mean_bars(
 )
 ```
 
+## Example to inspect
+
+![Images with synthetic data](../gallery/images/plot_images.svg){ loading=lazy }
+
+**Images.** Confirm that saved image paths resolve to the expected samples after the move. [See the example and settings](../functions/plot_images.md).
+
 ## Outputs
 
 `load_state` returns the saved object in Python, usually a `Batch`. It records

@@ -1,18 +1,19 @@
 # plot_association_coefficients
 
+
+<a id="summary"></a>
+
+## Overview
+
 Plot several fitted relationships across the same groups. Each marker is a
 group's slope; its bracket is a confidence interval for that slope. The
 statistics panel separately explains slope comparisons and the overall test.
 
 Registered plot name: `association_coefficients`.
 
-## Example figure
+## Quick example
 
-![Each interval describes uncertainty in a group slope](../gallery/images/plot_association_coefficients.svg)
-
-Each interval describes uncertainty in a group slope. Choose the baseline with reference. The low resampling count keeps this example quick.
-
-Start in the [practice examples folder](../examples/README.md).
+Use the [practice example data](../examples/README.md) for the gallery call.
 
 ```python
 from pathlib import Path
@@ -29,7 +30,52 @@ fig = P.plot_association_coefficients(
     bootstrap_resamples=100, random_state=17, save=False)
 ```
 
-## Inputs and models
+<a id="signature"></a>
+
+## Syntax
+
+```text
+plot_association_coefficients(
+    experiment,
+    associations,
+    by="conditions",
+    factor=None,
+    group_order=None,
+    reference=None,
+    value="beta",
+    ci_method="bootstrap",
+    ci_alpha=0.05,
+    bootstrap_resamples=5000,
+    random_state=0,
+    min_n=4,
+    palette=None,
+    column_labels=None,
+    show_values=True,
+    show_stats_summary=True,
+    stats_summary_max_items=10,
+    title=None,
+    subtitle=None,
+    specificity=None,
+    split_by=None,
+    filter_by=None,
+    roi=None,
+    save=True,
+    return_data=False,
+    condition_col="Condition",
+    factor_cols=None,
+    animal_col="AnimalName",
+    group_list=None,
+    groups=None,
+    group_col=None,
+    group_cols=None,
+    subject_col=None,
+    dataframe_kwargs=None,
+    comparison_test="bootstrap_wald",
+    comparison_tail="two",
+)
+```
+
+## Parameters
 
 Accepts `Batch`, `Experiment`, `MiniExperiment`, `DataFrameExperiment`,
 or a raw `pandas.DataFrame`. Experiment objects supply their summary tables;
@@ -49,7 +95,43 @@ predictor, outcome or covariate are excluded from every model.
 `group_order` controls the displayed groups; `reference` defaults to the
 first group. `min_n=4` is the minimum complete observations per group.
 
-## Example
+## Returns
+
+`specificity`/`filter_by` filter rows; lists run a filter queue.
+`roi` selects region-of-interest summaries; a list runs a region queue.
+`by`/`split_by` and `factor` use the normal grouping aliases.
+The plot inherently combines group levels, so there is no `combine` parameter.
+
+With `save=True` (default), exports go through the shared PyFLASH exporter
+under `Association Coefficients/`. With `return_data=False` (default), the
+function returns the figure; queue calls return dictionaries of results.
+`return_data=True` returns:
+
+- `figure`: the rendered figure.
+- `coefficients`: plotted slopes, intervals, sample sizes and interval method.
+- `interactions`: the original pooled bootstrap interaction table.
+- `comparisons`: the selected reference-comparison table, with method, tail,
+  model scope and group/reference counts.
+- `joint_test`: the overall bootstrap Wald result.
+- `bootstrap`: requested/valid resample counts and seed.
+
+When the report collector is active, group estimates, pooled interactions,
+selected comparisons and the overall test are captured as structured results.
+
+## Accessing results
+
+Assign the default single-call return value to `result` before running this block.
+
+```python
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
+```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ```python
 from PyFLASH.plotting import plot_association_coefficients
@@ -72,6 +154,31 @@ result = plot_association_coefficients(
     save=False,
     return_data=True,
 )
+```
+
+<a id="example-figure"></a>
+
+## Visualisation
+
+![Each interval describes uncertainty in a group slope](../gallery/images/plot_association_coefficients.svg)
+
+Each interval describes uncertainty in a group slope. Choose the baseline with reference. The low resampling count keeps this example quick.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+associations = {"Intensity": {"x": "x1", "y": "Signal"},
+                "Count": {"x": "x1", "y": "Marker1_Count"}}
+fig = P.plot_association_coefficients(
+    exp, associations=associations, factor="Condition", reference="A",
+    bootstrap_resamples=100, random_state=17, save=False)
 ```
 
 ## Estimates and intervals
@@ -148,30 +255,9 @@ save setting requests a tight bounding box.
 `show_values=False` hides the compact coefficient labels near the markers.
 `column_labels` changes displayed column names without changing data identity.
 
-## Filtering, saving and returned results
+<a id="see-also"></a>
 
-`specificity`/`filter_by` filter rows; lists run a filter queue.
-`roi` selects region-of-interest summaries; a list runs a region queue.
-`by`/`split_by` and `factor` use the normal grouping aliases.
-The plot inherently combines group levels, so there is no `combine` parameter.
-
-With `save=True` (default), exports go through the shared PyFLASH exporter
-under `Association Coefficients/`. With `return_data=False` (default), the
-function returns the figure; queue calls return dictionaries of results.
-`return_data=True` returns:
-
-- `figure`: the rendered figure.
-- `coefficients`: plotted slopes, intervals, sample sizes and interval method.
-- `interactions`: the original pooled bootstrap interaction table.
-- `comparisons`: the selected reference-comparison table, with method, tail,
-  model scope and group/reference counts.
-- `joint_test`: the overall bootstrap Wald result.
-- `bootstrap`: requested/valid resample counts and seed.
-
-When the report collector is active, group estimates, pooled interactions,
-selected comparisons and the overall test are captured as structured results.
-
-## See also
+## Related functions
 
 - [Regression plots](../plot-types/regression-plots.md)
 - [Coefficient contrasts](plot_coefficient_contrast.md)

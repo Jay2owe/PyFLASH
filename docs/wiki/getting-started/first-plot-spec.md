@@ -54,6 +54,12 @@ plots:
 results = run_spec({"cohort_1": batch}, r"C:\path\to\plots.yaml")
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Check the selected measurement and group order. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Check It Worked
 
 - `run_spec` returns a list with one result per plot entry.

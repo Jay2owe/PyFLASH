@@ -1,6 +1,9 @@
 # from_dataframe
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `from_dataframe` wraps already-tabular data in a PyFLASH-compatible object. It
 lets users provide their own summary table, optional groups, output paths,
@@ -11,24 +14,49 @@ functions without importing a FLASH/ImageJ folder. For one-off plots and
 pipelines, several functions can now accept a raw DataFrame directly with
 `group_col=...`, `group_cols=...`, and `subject_col=...`.
 
-## Signature
+## Quick example
 
 ```python
+import pandas as pd
+from PyFLASH import GroupBuilder, from_dataframe
+from PyFLASH.plotting import plot_mean_bars
+
+df = pd.DataFrame({
+    "Subject ID": ["C1", "C2", "A1", "A2"],
+    "Diagnosis": ["Control", "Control", "AD", "AD"],
+    "GFAP Volume": [1.0, 1.1, 2.0, 2.2],
+})
+
+groups = (
+    GroupBuilder("Diagnosis")
+    .add("Control", short="Control", color="grey")
+    .add("AD", short="AD", color="red")
+    .compare("Control", "AD")
+    .build()
+)
+
+exp = from_dataframe(
+    df,
+    group_list=groups,
+    group_col="Diagnosis",
+    subject_col="Subject ID",
+    fig_path="Results/Python Figures",
+)
+
+plot_mean_bars(exp, data_cols=["GFAP Volume"])
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from_dataframe(summary, conditions=None, **kwargs)
 ```
 
 `from_dataframe` is a thin wrapper around `DataFrameExperiment(summary,
 conditions, **kwargs)`. The detailed keyword options below are forwarded through
 `**kwargs`.
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `pandas.DataFrame` | Yes | Required as `summary`. Optional marker tables in `data` must also be DataFrames or objects with `.df`. |
-| `groupList` | Yes | Optional as `group_list`. Alias object name: `conditionList`; build it with `GroupBuilder` or the legacy `ConditionBuilder` name. |
-| `Batch` | No | Use `Batch` directly; no wrapping needed. |
-| `Experiment` | No | Use `Experiment` directly; no wrapping needed. |
 
 ## Parameters
 
@@ -62,7 +90,16 @@ conditions, **kwargs)`. The detailed keyword options below are forwarded through
 Aliases also work: `conditions`, `condition_col`, `factor_cols`, `animal_col`,
 and the older `condition_*` style options.
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `pandas.DataFrame` | Yes | Required as `summary`. Optional marker tables in `data` must also be DataFrames or objects with `.df`. |
+| `groupList` | Yes | Optional as `group_list`. Alias object name: `conditionList`; build it with `GroupBuilder` or the legacy `ConditionBuilder` name. |
+| `Batch` | No | Use `Batch` directly; no wrapping needed. |
+| `Experiment` | No | Use `Experiment` directly; no wrapping needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `group_comparison_mode` options
 
@@ -79,57 +116,18 @@ and the older `condition_*` style options.
 |---|---|---|
 | `obj` | `DataFrameExperiment` | PyFLASH-compatible object with `summary`, `condition_list`, `fig_path`, `data_path`, `summaries`, optional `data`, and `getRegionDict()`. |
 
-## Saved Outputs
+## Accessing results
 
-No files or folders are written by `from_dataframe` itself. The returned object
-stores output path attributes such as `fig_path`, `data_path`, and
-`export_path`; later plotting, pipeline, export, `createSavePaths()`, or
-[`save_state`](save_state.md) calls may create directories or files.
-
-## Supported Workflows
-
-| Workflow | Status | Notes |
-|---|---:|---|
-| Summary plots | Supported | Examples: `plot_mean_bars`, `plot_matrices`, `plot_regressions`, `plot_volcano`, `plot_radar`. |
-| Summary pipelines | Supported | Examples: `correlation`, `data_overview`, `group_comparison`, `linear_model` when required columns are present. |
-| Modelling | Supported | Use the wrapped object, or pass a DataFrame directly to functions that explicitly support it. |
-| Marker distribution plots | Partly supported | Pass marker tables through `data={"Marker": df}`. |
-| Image/location plots | Advanced | Require image metadata, ROI geometry, and coordinate conventions. |
-| Excel exports | Not the first target | Export code assumes more of the full Batch/Experiment import structure. |
-
-## Examples
-
-### Summary table with one grouping column
+Assign the return value to `exp` before running this block.
 
 ```python
-import pandas as pd
-from PyFLASH import GroupBuilder, from_dataframe
-from PyFLASH.plotting import plot_mean_bars
-
-df = pd.DataFrame({
-    "Subject ID": ["C1", "C2", "A1", "A2"],
-    "Diagnosis": ["Control", "Control", "AD", "AD"],
-    "GFAP Volume": [1.0, 1.1, 2.0, 2.2],
-})
-
-groups = (
-    GroupBuilder("Diagnosis")
-    .add("Control", short="Control", color="grey")
-    .add("AD", short="AD", color="red")
-    .compare("Control", "AD")
-    .build()
-)
-
-exp = from_dataframe(
-    df,
-    group_list=groups,
-    group_col="Diagnosis",
-    subject_col="Subject ID",
-    fig_path="Results/Python Figures",
-)
-
-plot_mean_bars(exp, data_cols=["GFAP Volume"])
+print(exp.to_dataframe().head())
+print(list(exp.summaries))
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Direct one-off plotting call
 
@@ -220,7 +218,18 @@ plot_histograms(exp, marker="Cells", x_attr="Area")
 Marker tables are enriched from the summary table by the subject IDs, so they
 do not need to repeat group labels if the IDs match.
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+No files or folders are written by `from_dataframe` itself. The returned object
+stores output path attributes such as `fig_path`, `data_path`, and
+`export_path`; later plotting, pipeline, export, `createSavePaths()`, or
+[`save_state`](save_state.md) calls may create directories or files.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `from_dataframe` does not import raw ImageJ files. It only adapts already
   tabular data.
@@ -234,7 +243,20 @@ do not need to repeat group labels if the IDs match.
   present as columns so the internal group column can be derived.
 - If `subject_col` is absent, the row index is used as the internal subject ID.
 
-## See Also
+## Supported Workflows
+
+| Workflow | Status | Notes |
+|---|---:|---|
+| Summary plots | Supported | Examples: `plot_mean_bars`, `plot_matrices`, `plot_regressions`, `plot_volcano`, `plot_radar`. |
+| Summary pipelines | Supported | Examples: `correlation`, `data_overview`, `group_comparison`, `linear_model` when required columns are present. |
+| Modelling | Supported | Use the wrapped object, or pass a DataFrame directly to functions that explicitly support it. |
+| Marker distribution plots | Partly supported | Pass marker tables through `data={"Marker": df}`. |
+| Image/location plots | Advanced | Require image metadata, ROI geometry, and coordinate conventions. |
+| Excel exports | Not the first target | Export code assumes more of the full Batch/Experiment import structure. |
+
+<a id="see-also"></a>
+
+## Related functions
 
 - [Object model](../object-model.md)
 - [create_batch](create_batch.md)

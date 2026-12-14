@@ -17,3 +17,9 @@
 
 To start from your own experiments instead, open **Workspace** and select your own data. The **Tutorials**
 button beside **Help** walks through each of these steps with the controls outlined.
+
+## Example to inspect
+
+![Superplot with synthetic data](gallery/images/plot_superplot.svg){ loading=lazy }
+
+**Superplot.** Compare the individual measurements with the sample summaries. [See the example and settings](functions/plot_superplot.md).

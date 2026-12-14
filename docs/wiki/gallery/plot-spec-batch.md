@@ -49,6 +49,12 @@ with TemporaryDirectory() as tmp:
 print([type(item).__name__ if item is not None else None for item in results])
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Check the selected column and groups on each saved plot. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Result
 
 `run_spec` returns a list with one item per `plots` entry. The first item is the

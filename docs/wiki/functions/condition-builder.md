@@ -1,6 +1,9 @@
 # GroupBuilder
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `GroupBuilder` builds the group metadata PyFLASH uses for condition order,
 labels, colors, styles, factors, and planned comparisons. It is the preferred
@@ -19,9 +22,27 @@ condition-name aliases:
 The group names and classic condition names are aliases to the same underlying
 objects.
 
-## Signature
+## Quick example
 
 ```python
+from PyFLASH import GroupBuilder
+
+groups = (
+    GroupBuilder("Diagnosis")
+    .add("Control", short="Control", color="grey")
+    .add("AD", short="AD", color="red")
+    .compare("Control", "AD")
+    .build()
+)
+
+print(groups.comparisons)
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import (
     GroupBuilder,
     group,
@@ -61,16 +82,6 @@ crossed = (
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `groupList` | Yes | Used as builder input for crossed designs and as output for downstream functions. Alias object name: `conditionList`. |
-| `group` | Yes | Manual low-level objects can be wrapped in `groupList`. Alias object name: `condition`. |
-| `Batch` | No | Builders create metadata before a batch exists. |
-| `Experiment` | No | Builders do not read measurements. |
-| `pandas.DataFrame` | No | Use [`from_dataframe`](from_dataframe.md) to infer groups from `group_col` or `group_cols`. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -90,7 +101,17 @@ crossed = (
 | `within_factor` | `str` or `None` | `None` | Run all-pair or control comparisons within each level of another factor. |
 | `newColors` | list-like or `None` | `None` | Classic `zipConditionLists` argument for explicit crossed-condition colors; values are passed through directly. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `groupList` | Yes | Used as builder input for crossed designs and as output for downstream functions. Alias object name: `conditionList`. |
+| `group` | Yes | Manual low-level objects can be wrapped in `groupList`. Alias object name: `condition`. |
+| `Batch` | No | Builders create metadata before a batch exists. |
+| `Experiment` | No | Builders do not read measurements. |
+| `pandas.DataFrame` | No | Use [`from_dataframe`](from_dataframe.md) to infer groups from `group_col` or `group_cols`. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `style` options
 
@@ -108,27 +129,17 @@ crossed = (
 | `group_obj` | `group` / `condition` | Low-level single group object from `group(...)` or `condition(...)`. |
 | `crossed_tuple` | `tuple[multiGroup]` / `tuple[multiCondition]` | Output of `zipGroupLists` / `zipConditionLists`; usually wrap it in `groupList(...)`. |
 
-## Saved Outputs
+## Accessing results
 
-No files are written.
-
-## Examples
-
-### Minimal two-group design
+Assign the return value to `groups` before running this block.
 
 ```python
-from PyFLASH import GroupBuilder
-
-groups = (
-    GroupBuilder("Diagnosis")
-    .add("Control", short="Control", color="grey")
-    .add("AD", short="AD", color="red")
-    .compare("Control", "AD")
-    .build()
-)
-
-print(groups.comparisons)
+print(type(groups))
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Use the result to build a batch
 
@@ -201,7 +212,15 @@ sex = conditionList([male, female])
 crossed = conditionList(list(zipConditionLists(diagnosis, sex)))
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+No files are written.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `GroupBuilder` and `ConditionBuilder` are the same class. `groupList` and
   `conditionList` are the same class.
@@ -220,7 +239,9 @@ crossed = conditionList(list(zipConditionLists(diagnosis, sex)))
 - `conditionList` is iterable, indexable, and has a length, so users can unpack
   or inspect it with ordinary Python.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Groups object type](../object-types/conditions.md)
 - [Group and factor parameters](../parameters/conditions-and-factors.md)

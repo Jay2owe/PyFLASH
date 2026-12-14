@@ -1,27 +1,9 @@
 # plot_coefficient_contrast
 
-## Example figure
 
-![Compare how the slope for each response changes by group](../gallery/images/plot_coefficient_contrast.svg)
+<a id="summary"></a>
 
-Compare how the slope for each response changes by group. Choose the predictor with x and the responses with y.
-
-Start in the [practice examples folder](../examples/README.md).
-
-```python
-from pathlib import Path
-import PyFLASH.plotting as P
-from example_data import build_example_data
-
-folder = Path("model_examples").resolve()
-folder.mkdir(exist_ok=True)
-exp = build_example_data(fig_path=str(folder)).experiment
-fig = P.plot_coefficient_contrast(
-    exp, x="x1", y=["Signal", "Marker1_Count"], factor="Condition",
-    reference="A", save=False)
-```
-
-## Summary
+## Overview
 
 `plot_coefficient_contrast` contrasts how the **regression coefficient** of an
 anchor variable `x` on each of several measures `y` changes across an ordered
@@ -36,32 +18,25 @@ Use it when the claim you want to make is about **slopes** ("volume declines wit
 age more steeply in AD than in controls") rather than about **correlations**
 ("volume predicts activity in controls but not in AD").
 
-## Which contrast plot do I want?
-
-The two plots answer different questions and can legitimately disagree.
-
-| | `plot_correlation_contrast` | `plot_coefficient_contrast` |
-|---|---|---|
-| Node value | correlation (r / rho / tau) | coefficient (standardized beta or raw slope) |
-| Between-group test | Fisher r-to-z | OLS `x * group` interaction |
-| Estimated | within each group separately | one model over both groups |
-| Residual variance | per group | pooled across the two groups |
-| Covariates | residualised into a partial correlation | additive model terms |
-| Claim it supports | "the association is present here, absent there" | "the slope is steeper here than there" |
-
-They disagree when groups differ in spread: a correlation is scale-free, a slope
-is not. If one group has a compressed outcome range, its correlation can collapse
-while its slope barely moves (or vice versa). Report whichever matches the
-sentence you are writing, and say which one you used.
-
-With **no covariates**, `value="beta"` equals Pearson's r exactly, so the two
-plots put their nodes on the same axis and are directly comparable. Adding
-covariates separates them: a partial correlation divides by residual SDs, a
-standardized coefficient by total SDs.
-
-## Signature
+## Quick example
 
 ```python
+P.plot_coefficient_contrast(
+    exp,
+    x="Age",
+    y=["HypothalamicVolume"],
+    factor="Diagnosis",
+    reference="Control",
+    value="slope",
+    significance="lines",
+)
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 plot_coefficient_contrast(
     experiment,
     x,
@@ -99,7 +74,7 @@ plot_coefficient_contrast(
 )
 ```
 
-## Key parameters
+## Parameters
 
 | Parameter | Meaning |
 |---|---|
@@ -127,6 +102,99 @@ honest form; `"one"` simply halves the two-sided p-value in whichever direction
 was observed, and should only be used when you can state the prediction you made
 in advance. The chosen tail is recorded in the stats side-summary so the figure
 carries its own provenance.
+
+## Returns
+
+The Matplotlib figure for a single contrast, or a dictionary keyed by filter or region when queued.
+
+## Accessing results
+
+Assign the default single-call return value to `result` before running this block.
+
+```python
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
+```
+
+<a id="examples"></a>
+
+## Worked examples
+
+Slopes across a disease spectrum, contrasted against controls:
+
+```python
+P.plot_coefficient_contrast(
+    exp,
+    x="Age",
+    y=["HypothalamicVolume"],
+    factor="Diagnosis",
+    reference="Control",
+    value="slope",
+    significance="lines",
+)
+```
+
+Standardized, covariate-adjusted, with a pre-specified direction:
+
+```python
+P.plot_coefficient_contrast(
+    exp,
+    x="Age",
+    y=["HypothalamicVolume"],
+    factor="Diagnosis",
+    reference="Control",
+    covariates=["Sex"],
+    tail="less",           # predicted a priori: steeper decline in disease
+)
+```
+
+<a id="example-figure"></a>
+
+## Visualisation
+
+![Compare how the slope for each response changes by group](../gallery/images/plot_coefficient_contrast.svg)
+
+Compare how the slope for each response changes by group. Choose the predictor with x and the responses with y.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from pathlib import Path
+import PyFLASH.plotting as P
+from example_data import build_example_data
+
+folder = Path("model_examples").resolve()
+folder.mkdir(exist_ok=True)
+exp = build_example_data(fig_path=str(folder)).experiment
+fig = P.plot_coefficient_contrast(
+    exp, x="x1", y=["Signal", "Marker1_Count"], factor="Condition",
+    reference="A", save=False)
+```
+
+## Which contrast plot do I want?
+
+The two plots answer different questions and can legitimately disagree.
+
+| | `plot_correlation_contrast` | `plot_coefficient_contrast` |
+|---|---|---|
+| Node value | correlation (r / rho / tau) | coefficient (standardized beta or raw slope) |
+| Between-group test | Fisher r-to-z | OLS `x * group` interaction |
+| Estimated | within each group separately | one model over both groups |
+| Residual variance | per group | pooled across the two groups |
+| Covariates | residualised into a partial correlation | additive model terms |
+| Claim it supports | "the association is present here, absent there" | "the slope is steeper here than there" |
+
+They disagree when groups differ in spread: a correlation is scale-free, a slope
+is not. If one group has a compressed outcome range, its correlation can collapse
+while its slope barely moves (or vice versa). Report whichever matches the
+sentence you are writing, and say which one you used.
+
+With **no covariates**, `value="beta"` equals Pearson's r exactly, so the two
+plots put their nodes on the same axis and are directly comparable. Adding
+covariates separates them: a partial correlation divides by residual SDs, a
+standardized coefficient by total SDs.
 
 ## Stats side-summary
 
@@ -162,44 +230,9 @@ the same whether there are two groups or five. The legend and stats block sit in
 the space this frees on the right. Use `x_axis_width_scale` to tune that plotted
 x-axis width without changing the total figure size.
 
-## Examples
+<a id="see-also"></a>
 
-Slopes across a disease spectrum, contrasted against controls:
-
-```python
-P.plot_coefficient_contrast(
-    exp,
-    x="Age",
-    y=["HypothalamicVolume"],
-    factor="Diagnosis",
-    reference="Control",
-    value="slope",
-    significance="lines",
-)
-```
-
-Standardized, covariate-adjusted, with a pre-specified direction:
-
-```python
-P.plot_coefficient_contrast(
-    exp,
-    x="Age",
-    y=["HypothalamicVolume"],
-    factor="Diagnosis",
-    reference="Control",
-    covariates=["Sex"],
-    tail="less",           # predicted a priori: steeper decline in disease
-)
-```
-
-## Describe layer
-
-Registered as `DESCRIBE_COVERED`. Each finite per-group coefficient is emitted as
-a correlation record (`x`, `y`, `group`, `n`, `r`, `method`) when the
-`PyFLASH.report` collector is armed, so the numbers behind the figure are
-recoverable without re-reading the image.
-
-## Related
+## Related functions
 
 - [`plot_correlation_contrast`](plot_correlation_contrast.md) — the correlation counterpart.
 - [`plot_regressions`](plot_regressions.md) — the underlying per-group scatter and fit.

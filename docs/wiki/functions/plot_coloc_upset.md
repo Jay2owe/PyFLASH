@@ -1,6 +1,9 @@
 # plot_coloc_upset
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_coloc_upset` detects binary colocalisation indicator columns for a marker
 and plots their intersections as an UpSet plot. Use it when several
@@ -9,23 +12,26 @@ structure.
 
 Registry name: `coloc_upset`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_coloc_upset(exp, "Marker1", save=True)
+from PyFLASH.plotting import plot_coloc_upset
+
+fig = plot_coloc_upset(
+    batch,
+    marker="GFAP",
+    include_neither=False,
+    save=False,
+)
 ```
-<!-- gallery-example-code:end -->
 
-![plot_coloc_upset example figure](../gallery/images/plot_coloc_upset.svg)
+<a id="signature"></a>
 
-*UpSet plot of `Marker1`–`Marker2` colocalisation sets (group C). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_coloc_upset(
     source,
     marker,
@@ -47,15 +53,6 @@ plot_coloc_upset(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Reads `source.data[marker].df` and uses summary metadata for grouping. |
-| `Experiment` | Yes | Works with marker data and condition metadata. |
-| `MiniExperiment` | Sometimes | Works only if the marker table has colocalisation indicator columns. |
-| `pandas.DataFrame` | Yes | Used directly as the marker table. Pass `experiment` for save-path and grouping context when needed. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -76,7 +73,16 @@ plot_coloc_upset(
 | `experiment` | PyFLASH-like object or `None` | `None` | Legacy/context object for DataFrame input and saving. |
 | `dpi` | `int` | `110` | Figure DPI. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Reads `source.data[marker].df` and uses summary metadata for grouping. |
+| `Experiment` | Yes | Works with marker data and condition metadata. |
+| `MiniExperiment` | Sometimes | Works only if the marker table has colocalisation indicator columns. |
+| `pandas.DataFrame` | Yes | Used directly as the marker table. Pass `experiment` for save-path and grouping context when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `sort_by` options
 
@@ -92,32 +98,20 @@ plot_coloc_upset(
 | `fig` | `matplotlib.figure.Figure` | Returned for one combined panel. |
 | `outputs` | `dict` | Returned when grouped, queued, or run over several markers. Values are Matplotlib figures or nested dictionaries. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True` and an experiment context, figures are saved under an `UpSet`
-plot folder below `exp_obj.fig_path`. Saved names include:
-
-- `rawcounts` or `normalized`;
-- `withClosest` or `noClosest`;
-- condition or factor tags when grouped;
-- row-filter and ROI suffixes when relevant.
-
-The function requires the optional `upsetplot` package.
-
-## Examples
-
-### Plot one marker without saving
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_coloc_upset
-
-fig = plot_coloc_upset(
-    batch,
-    marker="GFAP",
-    include_neither=False,
-    save=False,
-)
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Group by condition and normalize to percent
 
@@ -148,7 +142,39 @@ fig = plot_coloc_upset(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_coloc_upset(exp, "Marker1", save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_coloc_upset example figure](../gallery/images/plot_coloc_upset.svg)
+
+*UpSet plot of `Marker1`–`Marker2` colocalisation sets (group C). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True` and an experiment context, figures are saved under an `UpSet`
+plot folder below `exp_obj.fig_path`. Saved names include:
+
+- `rawcounts` or `normalized`;
+- `withClosest` or `noClosest`;
+- condition or factor tags when grouped;
+- row-filter and ROI suffixes when relevant.
+
+The function requires the optional `upsetplot` package.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Detected indicator columns follow these patterns:
   `<marker>_ColocCount<other>`, `<marker>_ClosestTo_<other>`, and
@@ -161,7 +187,9 @@ fig = plot_coloc_upset(
 - The plot is describe-layer exempt because it is a descriptive
   colocalisation-count view.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Colocalisation and composition plots](../plot-types/colocalisation-plots.md)
 - [Marker tables](../data-structures/marker-tables.md)

@@ -1,6 +1,9 @@
 # plot_significance_audit_table
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_significance_audit_table` renders a generic precomputed p-value audit as
 either a baseline-style table or a compact matrix. Registry name:
@@ -10,49 +13,29 @@ It does not assume any fixed control columns, model names, marker names, or
 presentation paths. Use explicit column mappings for reproducible reports, or
 allow data-shape-based p-value column inference for quick audits.
 
-## Example figure
-
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+## Quick example
 
 ```python
-import pandas as pd
+from PyFLASH.plotting import plot_significance_audit_table
 
-audit = pd.DataFrame({
-    "metric": [
-        "Marker1 Count",
-        "Marker2 Count",
-        "Marker3 Intensity",
-        "Signal",
-    ],
-    "p_group": [0.018, 0.42, 0.073, 0.004],
-    "p_cohort": [0.31, 0.026, 0.58, 0.14],
-    "p_interaction": [0.049, 0.66, 0.009, 0.21],
-})
-P.plot_significance_audit_table(
-    exp,
-    audit_table=audit,
+plot_significance_audit_table(
+    audit_table=audit_df,
     row_label_col="metric",
-    pvalue_cols=["p_group", "p_cohort", "p_interaction"],
+    pvalue_cols=["p_age", "p_sex", "p_treatment"],
     column_labels={
-        "p_group": "Group",
-        "p_cohort": "Cohort",
-        "p_interaction": "Interaction",
+        "p_age": "Age",
+        "p_sex": "Sex",
+        "p_treatment": "Treatment",
     },
     aesthetic="table",
-    title="Significance audit",
-    save=True,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_significance_audit_table example figure](../gallery/images/plot_significance_audit_table.svg)
+<a id="signature"></a>
 
-*Generic p-value audit table with significant cells emphasized. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_significance_audit_table(
     experiment=None,
     audit_table=None,
@@ -95,7 +78,19 @@ plot_significance_audit_table(
 With `save=True`, returns the saved SVG path. With `save=False`, returns the
 Matplotlib figure. Specificity queue mode returns a dictionary keyed by filter.
 
-## Example
+## Accessing results
+
+Assign the default single-call return value to `result` before running this block.
+
+```python
+print(result)
+if hasattr(result, "axes"):
+    print(result.axes)
+```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ```python
 from PyFLASH.plotting import plot_significance_audit_table
@@ -123,12 +118,58 @@ plot_significance_audit_table(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+import pandas as pd
+
+audit = pd.DataFrame({
+    "metric": [
+        "Marker1 Count",
+        "Marker2 Count",
+        "Marker3 Intensity",
+        "Signal",
+    ],
+    "p_group": [0.018, 0.42, 0.073, 0.004],
+    "p_cohort": [0.31, 0.026, 0.58, 0.14],
+    "p_interaction": [0.049, 0.66, 0.009, 0.21],
+})
+P.plot_significance_audit_table(
+    exp,
+    audit_table=audit,
+    row_label_col="metric",
+    pvalue_cols=["p_group", "p_cohort", "p_interaction"],
+    column_labels={
+        "p_group": "Group",
+        "p_cohort": "Cohort",
+        "p_interaction": "Interaction",
+    },
+    aesthetic="table",
+    title="Significance audit",
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_significance_audit_table example figure](../gallery/images/plot_significance_audit_table.svg)
+
+*Generic p-value audit table with significant cells emphasized. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="notes"></a>
+
+## Interpretation
 
 This plot is describe-layer covered. When `PyFLASH.report` is active, each
 resolved p-value cell is emitted as a structured significance-audit record.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Table and categorical summary plots](../plot-types/table-and-categorical-summary-plots.md)
 - [Multiple testing](../statistics/multiple-testing.md)

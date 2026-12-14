@@ -1,6 +1,9 @@
 # run_spec
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `run_spec` loads a YAML, TOML, or JSON plot specification and executes each
 registered plot entry against one data object or a named dictionary of data
@@ -10,13 +13,31 @@ Use it when you want a repeatable batch of plots or pipeline calls without
 writing a full Python script. Each spec entry names a registry `type`, optional
 `batch`, and the parameters to pass to that registered callable.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import run_spec
+
+results = run_spec(batch, "plots.yaml")
+print(len(results))
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 run_spec(experiments, path)
 ```
 
-## Input Object Types
+## Parameters
+
+| Parameter | Type | Default | Meaning |
+|---|---|---:|---|
+| `experiments` | object or `dict[str, object]` | required | Data source for every entry, or name-to-source mapping for multi-source specs. |
+| `path` | Path-like | required | Spec file with extension `.yaml`, `.yml`, `.toml`, or `.json`. |
 
 | Object type | Accepted? | Notes |
 |---|---:|---|
@@ -27,33 +48,25 @@ run_spec(experiments, path)
 | `pandas.DataFrame` | Yes | Works only for registered callables that accept raw DataFrames or call `from_dataframe` internally. |
 | `dict[str, object]` | Yes | Maps names to data objects. Spec entries can select one with `batch: name`. |
 
-## Parameters
-
-| Parameter | Type | Default | Meaning |
-|---|---|---:|---|
-| `experiments` | object or `dict[str, object]` | required | Data source for every entry, or name-to-source mapping for multi-source specs. |
-| `path` | Path-like | required | Spec file with extension `.yaml`, `.yml`, `.toml`, or `.json`. |
-
 ## Returns
 
 | Return value | Type | Meaning |
 |---|---|---|
 | `results` | `list` | One item per `plots` entry. Each item is the target callable's return value, or `None` if that entry raised during execution. |
 
-## Saved Outputs
+## Accessing results
 
-`run_spec` itself does not write figures or tables. Saved outputs are controlled
-by the registered callable and the parameters in each spec entry.
+Assign the return value to `results` before running this block.
 
-Common patterns:
+```python
+print(len(results))
+if results:
+    print(results[0])
+```
 
-- plot entries with `save: true` write figures under the input object's figure
-  folder or a function-specific `save_path`;
-- pipeline entries can write run folders, CSV tables, manifests, and montages;
-- entries with `save: false` usually compute and return Python objects without
-  writing plot files.
+<a id="examples"></a>
 
-## Examples
+## Worked examples
 
 ### Minimal YAML spec
 
@@ -135,7 +148,24 @@ for index, result in enumerate(results):
         print(f"plots[{index}] returned {type(result).__name__}")
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+`run_spec` itself does not write figures or tables. Saved outputs are controlled
+by the registered callable and the parameters in each spec entry.
+
+Common patterns:
+
+- plot entries with `save: true` write figures under the input object's figure
+  folder or a function-specific `save_path`;
+- pipeline entries can write run folders, CSV tables, manifests, and montages;
+- entries with `save: false` usually compute and return Python objects without
+  writing plot files.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - The spec root must be a dictionary with a `plots` list. Each entry must be a
   dictionary with a registered `type`.
@@ -161,7 +191,9 @@ for index, result in enumerate(results):
 - YAML files require PyYAML. TOML files use `tomllib` on Python 3.11+ or
   `tomli` on older Python versions.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Plot spec files](../data-structures/plot-spec-files.md)
 - [Plot from spec workflow](../workflows/plot-from-spec.md)

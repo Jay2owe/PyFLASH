@@ -1,6 +1,9 @@
 # plot_effect_forest
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_effect_forest` computes subject-level Hedges g for each selected marker and
 each group-vs-control contrast, then draws a ranked forest plot. It is registered
@@ -8,29 +11,26 @@ as `effect_forest` in `PyFLASH.spec.PLOT_REGISTRY`.
 
 Use it to see which markers have the largest descriptive group differences.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_effect_forest(
-    exp,
-    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
-    control="A",
-    effect_ci=False,
-    save=True,
+from PyFLASH.plotting import plot_effect_forest
+
+fig = plot_effect_forest(
+    batch,
+    data_cols=["GFAP_Count", "Iba1_Count"],
+    control="Control",
+    save=False,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_effect_forest example figure](../gallery/images/plot_effect_forest.svg)
+<a id="signature"></a>
 
-*Hedges g effect sizes vs control A for three markers. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_effect_forest(
     experiment,
     filtered_columns=None,
@@ -67,15 +67,6 @@ plot_effect_forest(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses `summary`, `condition_list`, and `fig_path`. |
-| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
-| `MiniExperiment` | Usually | Works for summary-style data when required columns exist. |
-| `pandas.DataFrame` | Yes | Provide `group_col` and `subject_col`, or a `groupList`/`groups`. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -103,7 +94,16 @@ plot_effect_forest(
 | `data_col_exclude` | `str`, list-like, or `None` | `None` | Exclude matching data columns after selection. Alias: `exclude`, whose legacy default is `""`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced `from_dataframe` options. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses `summary`, `condition_list`, and `fig_path`. |
+| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
+| `MiniExperiment` | Usually | Works for summary-style data when required columns exist. |
+| `pandas.DataFrame` | Yes | Provide `group_col` and `subject_col`, or a `groupList`/`groups`. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -120,34 +120,20 @@ plot_effect_forest(
 | `None` | `None` | Returned when no finite effect sizes are available. |
 | queued result | `dict` | When `roi` or `filter_by` is queued, returns nested dictionaries keyed by ROI base or filter. |
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, one SVG is written below `experiment.fig_path`, normally in an
-`Effect Forest` subfolder.
-
-Common filename:
-
-```text
-Effect Size Forest.svg
-```
-
-Factor and row-filter contexts are encoded into filename suffixes. When several
-ROI bases are queued, the ROI base is prepended as a top-level folder.
-
-## Examples
-
-### Plot a forest from a processed batch
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_effect_forest
-
-fig = plot_effect_forest(
-    batch,
-    data_cols=["GFAP_Count", "Iba1_Count"],
-    control="Control",
-    save=False,
-)
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Use a raw summary DataFrame
 
@@ -184,7 +170,47 @@ if fig is not None:
     fig.axes[0].set_xlabel("Hedges g vs reference")
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_effect_forest(
+    exp,
+    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
+    control="A",
+    effect_ci=False,
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_effect_forest example figure](../gallery/images/plot_effect_forest.svg)
+
+*Hedges g effect sizes vs control A for three markers. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, one SVG is written below `experiment.fig_path`, normally in an
+`Effect Forest` subfolder.
+
+Common filename:
+
+```text
+Effect Size Forest.svg
+```
+
+Factor and row-filter contexts are encoded into filename suffixes. When several
+ROI bases are queued, the ROI base is prepended as a top-level folder.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Hedges g is computed as `comparison group - reference group`. Positive values
   mean the comparison group is higher than the control.
@@ -194,7 +220,9 @@ if fig is not None:
   The inferential, structured-results version lives in
   [`group_comparison`](group_comparison.md).
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Group comparison plots](../plot-types/group-comparison-plots.md)
 - [`plot_group_matrix`](plot_group_matrix.md)

@@ -95,6 +95,12 @@ for report in Path(batch.export_path).rglob("*_RegexFilters.txt"):
     print(report.read_text(encoding="utf-8").splitlines()[:8])
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Compare group means and individual observations with the rows you exported. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Outputs
 
 With `save_path=None`, the default root is:

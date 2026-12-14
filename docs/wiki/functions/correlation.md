@@ -1,6 +1,9 @@
 # correlation
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `correlation` runs the full correlation-discovery pipeline over numeric summary
 columns. It computes pairwise correlation tables, coefficient/p-value/q-value
@@ -9,9 +12,32 @@ between-group matrix differences, a JSON manifest, and an overview montage.
 
 Registry name: `correlation_pipeline`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import correlation
+
+result = correlation(
+    batch,
+    data_cols=["GFAP Mean", "IBA1 Mean", "CK1d Mean"],
+    tests=("pearsonr", "spearmanr"),
+    require="or",
+    gate="p",
+    max_regressions=0,
+    save=False,
+)
+
+print(result["n_selected"])
+print(result["selected"].head())
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import correlation
 
 correlation(
@@ -47,14 +73,6 @@ correlation(
 
 Common public arguments are shown. Internal underscore-prefixed queue arguments
 are reserved for PyFLASH.
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for saved PyFLASH analyses. Uses `batch.summary`, `fig_path`, and `data_path`. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
-| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when grouping or saving needs metadata. |
 
 ## Parameters
 
@@ -103,7 +121,15 @@ are reserved for PyFLASH.
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for saved PyFLASH analyses. Uses `batch.summary`, `fig_path`, and `data_path`. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
+| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when grouping or saving needs metadata. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -188,39 +214,19 @@ When `if_exists="skip"` reuses an existing run, the returned object is the cache
 manifest. It may not include in-memory DataFrames such as `pairwise` and
 `selected`.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, files are written below:
+Assign the return value to `result` before running this block.
 
-```text
-<fig_path>/Correlation Pipeline/<run_label>/
+```python
+print(result.keys())
+if "pairwise" in result:
+    print(result["pairwise"].head())
 ```
 
-The run folder is both `fig_dir` and `data_dir`.
+<a id="examples"></a>
 
-| Output | Meaning |
-|---|---|
-| `pairwise_correlations*.csv` | Long table of all tested pairs. |
-| `selected_pairs*.csv` | Pairs that pass the selected `gate` and `require` rule. |
-| `Matrices/coef_<Method>*.csv` | Correlation coefficient matrix for each method. |
-| `Matrices/pvalues_<Method>*.csv` | Raw p-value matrix for each method. |
-| `Matrices/qvalues_<Method>*.csv` | FDR q-value matrix for each method. |
-| `Matrices/gate_matrix*.csv` | Boolean matrix of pairs passing the configured gate. |
-| `Matrices/*Correlation Matrix*.svg` | Coefficient heatmaps. |
-| `Matrices/*PValue Matrix*.svg` | Raw p-value heatmaps when enabled. |
-| `Matrices/*FDR QValue Matrix*.svg` | Q-value heatmaps when enabled. |
-| `Matrices/*Gate Passing Matrix*.svg` | Gate summary heatmap. |
-| `Regressions/**/*.svg` | Optional regression figures for selected pairs. |
-| `Matrix Differences/*` | Optional difference tables and matrix figures when `plot_difference_matrices=True`. |
-| `manifest.json` | Stable run summary for reuse and reporting. |
-| `../_runs_index.csv` | One-row-per-run index for this pipeline family; reruns with the same run label replace the matching index row. |
-| `! Overview Montage.png` | Overview montage when `montage=True` and enough panels are captured. |
-
-For a filter queue, each child group writes tagged filenames such as
-`pairwise_correlations_Diagnosis.AD.csv` inside one shared run folder. The
-combined manifest records a `conditions` list and queue-level totals.
-
-## Examples
+## Worked examples
 
 Run a p-gated all-vs-all matrix without writing files:
 
@@ -266,7 +272,43 @@ result = correlation(
 )
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, files are written below:
+
+```text
+<fig_path>/Correlation Pipeline/<run_label>/
+```
+
+The run folder is both `fig_dir` and `data_dir`.
+
+| Output | Meaning |
+|---|---|
+| `pairwise_correlations*.csv` | Long table of all tested pairs. |
+| `selected_pairs*.csv` | Pairs that pass the selected `gate` and `require` rule. |
+| `Matrices/coef_<Method>*.csv` | Correlation coefficient matrix for each method. |
+| `Matrices/pvalues_<Method>*.csv` | Raw p-value matrix for each method. |
+| `Matrices/qvalues_<Method>*.csv` | FDR q-value matrix for each method. |
+| `Matrices/gate_matrix*.csv` | Boolean matrix of pairs passing the configured gate. |
+| `Matrices/*Correlation Matrix*.svg` | Coefficient heatmaps. |
+| `Matrices/*PValue Matrix*.svg` | Raw p-value heatmaps when enabled. |
+| `Matrices/*FDR QValue Matrix*.svg` | Q-value heatmaps when enabled. |
+| `Matrices/*Gate Passing Matrix*.svg` | Gate summary heatmap. |
+| `Regressions/**/*.svg` | Optional regression figures for selected pairs. |
+| `Matrix Differences/*` | Optional difference tables and matrix figures when `plot_difference_matrices=True`. |
+| `manifest.json` | Stable run summary for reuse and reporting. |
+| `../_runs_index.csv` | One-row-per-run index for this pipeline family; reruns with the same run label replace the matching index row. |
+| `! Overview Montage.png` | Overview montage when `montage=True` and enough panels are captured. |
+
+For a filter queue, each child group writes tagged filenames such as
+`pairwise_correlations_Diagnosis.AD.csv` inside one shared run folder. The
+combined manifest records a `conditions` list and queue-level totals.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `gate="p"` is the default. Use `gate="fdr"` when the selected pairs should be
   based on multiple-testing-corrected q-values.
@@ -277,7 +319,9 @@ result = correlation(
 - Pipeline outputs are designed to be reused through `manifest.json`, not by
   depending on private helper objects.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [adjusted_correlation](adjusted_correlation.md)
 - [plot_regressions](plot_regressions.md)

@@ -41,6 +41,12 @@ print(result["best_features"])
 print(result["best_metrics"])
 ```
 
+## Example to inspect
+
+![Model result matrix with synthetic data](images/plot_model_result_matrix.svg){ loading=lazy }
+
+**Model result matrix.** Check how the result changes with the fitted terms. [See the example and settings](../functions/plot_model_result_matrix.md).
+
 ## Result
 
 The result dictionary includes the best model family, selected feature tuple,

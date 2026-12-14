@@ -31,6 +31,12 @@ Rows with missing values in the dependent variable or required model terms are
 dropped for that model. Sentinel values are filtered before fitting and recorded
 in summary metadata.
 
+## Example to inspect
+
+![Association coefficients with synthetic data](../gallery/images/plot_association_coefficients.svg){ loading=lazy }
+
+**Association coefficients.** Check direction and uncertainty against the model reference level. [See the example and settings](../functions/plot_association_coefficients.md).
+
 ## Outputs
 
 Linear-model outputs include:

@@ -117,6 +117,12 @@ plot_mean_bars(
 )
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Compare the size of the group difference with the spread of the points. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Outputs
 
 Most plot functions return a plot-specific Python object, often a dictionary of

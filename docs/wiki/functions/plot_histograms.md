@@ -1,6 +1,9 @@
 # plot_histograms
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_histograms` draws histograms for marker-level values from
 `experiment.data[marker].df`. It is registered as `histograms` in
@@ -9,23 +12,29 @@
 Use it to inspect raw object, cell, ROI, or marker distributions before reducing
 the data to subject-level summaries.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_histograms(exp, marker="Marker1", x_attr="Volume", combine=True, save=True)
+from PyFLASH.plotting import plot_histograms
+
+result = plot_histograms(
+    batch,
+    marker="Cells",
+    x_attr="Area",
+    bins=30,
+    save=False,
+)
+
+print(result.keys())
 ```
-<!-- gallery-example-code:end -->
 
-![plot_histograms example figure](../gallery/images/plot_histograms.svg)
+<a id="signature"></a>
 
-*`Marker1` volume distribution, groups A/B/C overlaid. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_histograms(
     experiment,
     marker,
@@ -54,15 +63,6 @@ plot_histograms(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input when marker tables were imported. |
-| `Experiment` | Yes | Must expose `data[marker].df`, `condition_list`, `summary`, and `fig_path`. |
-| `MiniExperiment` | Only if marker tables exist | A summary-only mini experiment is not enough. |
-| `pandas.DataFrame` | No direct raw table mode | Wrap raw tables with `from_dataframe(..., data=...)` first so the marker table exists. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -89,7 +89,16 @@ plot_histograms(
 | `xmin`, `xmax` | number or `None` | `None` | Convenience aliases for lower/upper values in `bin_range`. |
 | `share_axes` | `bool` | `True` | Use registered axis limits when available and no explicit range is supplied. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input when marker tables were imported. |
+| `Experiment` | Yes | Must expose `data[marker].df`, `condition_list`, `summary`, and `fig_path`. |
+| `MiniExperiment` | Only if marker tables exist | A summary-only mini experiment is not enough. |
+| `pandas.DataFrame` | No direct raw table mode | Wrap raw tables with `from_dataframe(..., data=...)` first so the marker table exists. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -117,42 +126,19 @@ plot_histograms(
 The normal return value is an execution summary, not a persistent Matplotlib
 figure handle. Use saved SVG files for the rendered plots.
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, figures are written below `experiment.fig_path` under
-`<marker>/Histograms/`, for example `GFAP/Histograms`. Factor and row-filter
-contexts are encoded into filename suffixes. When several ROI bases are queued,
-the ROI base is prepended as a top-level folder.
-
-Common filenames are:
-
-```text
-<x column> Histogram <group>.svg
-<x column> Histogram (Combined).svg
-```
-
-If Altair is installed and interactive HTML export is enabled, PyFLASH attempts
-to write an optional `interactive_histogram.html` in the histogram output folder.
-This HTML export is controlled by the interactive-export configuration, not just
-by the `save` flag.
-
-## Examples
-
-### Plot one marker attribute
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_histograms
-
-result = plot_histograms(
-    batch,
-    marker="Cells",
-    x_attr="Area",
-    bins=30,
-    save=False,
-)
-
-print(result.keys())
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Overlay groups in one figure
 
@@ -190,7 +176,46 @@ for group in result.get("group", []):
     print(group)
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_histograms(exp, marker="Marker1", x_attr="Volume", combine=True, save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_histograms example figure](../gallery/images/plot_histograms.svg)
+
+*`Marker1` volume distribution, groups A/B/C overlaid. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, figures are written below `experiment.fig_path` under
+`<marker>/Histograms/`, for example `GFAP/Histograms`. Factor and row-filter
+contexts are encoded into filename suffixes. When several ROI bases are queued,
+the ROI base is prepended as a top-level folder.
+
+Common filenames are:
+
+```text
+<x column> Histogram <group>.svg
+<x column> Histogram (Combined).svg
+```
+
+If Altair is installed and interactive HTML export is enabled, PyFLASH attempts
+to write an optional `interactive_histogram.html` in the histogram output folder.
+This HTML export is controlled by the interactive-export configuration, not just
+by the `save` flag.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `marker` resolves against `experiment.data` and raises if the match is missing
   or ambiguous.
@@ -201,7 +226,9 @@ for group in result.get("group", []):
 - `histograms` is describe-layer exempt: it is a descriptive distribution plot
   and does not emit structured inferential report records.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Distribution plots](../plot-types/distribution-plots.md)
 - [`plot_ridgeline`](plot_ridgeline.md)

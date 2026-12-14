@@ -1,29 +1,37 @@
 # plot_ecdf
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_ecdf` draws empirical cumulative distribution curves for marker-level
 values. It is registered as `ecdf` in `PyFLASH.spec.PLOT_REGISTRY`.
 
 Use it when you want to compare distributions without choosing histogram bins.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_ecdf(exp, marker="Marker1", x_attr="Volume", save=True)
+from PyFLASH.plotting import plot_ecdf
+
+result = plot_ecdf(
+    batch,
+    marker="GFAP",
+    x_attr="Volume",
+    save=False,
+)
+
+print(result.get("group"))
 ```
-<!-- gallery-example-code:end -->
 
-![plot_ecdf example figure](../gallery/images/plot_ecdf.svg)
+<a id="signature"></a>
 
-*`Marker1` volume empirical CDF (group A). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_ecdf(
     experiment,
     marker,
@@ -47,15 +55,6 @@ plot_ecdf(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input when marker tables were imported. |
-| `Experiment` | Yes | Must expose `data[marker].df`, `condition_list`, `summary`, and `fig_path`. |
-| `MiniExperiment` | Only if marker tables exist | A summary-only mini experiment is not enough. |
-| `pandas.DataFrame` | No direct raw table mode | Wrap raw tables with `from_dataframe(..., data=...)` first so the marker table exists. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -78,7 +77,16 @@ plot_ecdf(
 | `xmin`, `xmax` | number or `None` | `None` | Convenience aliases for lower/upper values in `x_range`. |
 | `share_axes` | `bool` | `True` | Use registered axis limits when available and no explicit range is supplied. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input when marker tables were imported. |
+| `Experiment` | Yes | Must expose `data[marker].df`, `condition_list`, `summary`, and `fig_path`. |
+| `MiniExperiment` | Only if marker tables exist | A summary-only mini experiment is not enough. |
+| `pandas.DataFrame` | No direct raw table mode | Wrap raw tables with `from_dataframe(..., data=...)` first so the marker table exists. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -103,35 +111,19 @@ plot_ecdf(
 The return value records processed groups and row counts. It is not a persistent
 figure handle.
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, figures are written below `experiment.fig_path` under
-`<marker>/ECDFs/`, for example `GFAP/ECDFs`. Factor and row-filter contexts are
-encoded into filename suffixes. When several ROI bases are queued, the ROI base
-is prepended as a top-level folder.
-
-Common filename:
-
-```text
-<x column> ECDF <group>.svg
-```
-
-## Examples
-
-### Plot an ECDF by condition
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_ecdf
-
-result = plot_ecdf(
-    batch,
-    marker="GFAP",
-    x_attr="Volume",
-    save=False,
-)
-
-print(result.get("group"))
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Plot counts instead of proportions
 
@@ -170,14 +162,49 @@ for key, value in queued.items():
     print(key, value.get("n"))
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_ecdf(exp, marker="Marker1", x_attr="Volume", save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_ecdf example figure](../gallery/images/plot_ecdf.svg)
+
+*`Marker1` volume empirical CDF (group A). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, figures are written below `experiment.fig_path` under
+`<marker>/ECDFs/`, for example `GFAP/ECDFs`. Factor and row-filter contexts are
+encoded into filename suffixes. When several ROI bases are queued, the ROI base
+is prepended as a top-level folder.
+
+Common filename:
+
+```text
+<x column> ECDF <group>.svg
+```
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `stat` is validated and must be `"proportion"` or `"count"`.
 - Empty groups draw a "No data available" placeholder for that group.
 - `ecdf` is describe-layer exempt: it is a descriptive distribution plot and
   does not emit structured inferential report records.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Distribution plots](../plot-types/distribution-plots.md)
 - [`plot_histograms`](plot_histograms.md)

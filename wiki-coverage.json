@@ -1,0 +1,410 @@
+{
+  "api-reference.md": [],
+  "app.md": [
+    "image"
+  ],
+  "data-structures/condition-specs.md": [],
+  "data-structures/exclusion-ledgers.md": [],
+  "data-structures/image-table.md": [],
+  "data-structures/marker-tables.md": [],
+  "data-structures/pipeline-manifests.md": [],
+  "data-structures/plot-spec-files.md": [],
+  "data-structures/README.md": [],
+  "data-structures/roi-tables.md": [],
+  "data-structures/summary-table.md": [],
+  "examples/README.md": [],
+  "functions/adjusted_correlation.md": [
+    "function"
+  ],
+  "functions/axis-limits.md": [
+    "function"
+  ],
+  "functions/condition-builder.md": [
+    "function"
+  ],
+  "functions/correlation.md": [
+    "function"
+  ],
+  "functions/create_batch.md": [
+    "function"
+  ],
+  "functions/data_overview.md": [
+    "function"
+  ],
+  "functions/exclusions.md": [
+    "function"
+  ],
+  "functions/format_summary_for_display.md": [
+    "function"
+  ],
+  "functions/from_dataframe.md": [
+    "function"
+  ],
+  "functions/group_comparison.md": [
+    "function"
+  ],
+  "functions/iterative_best_fit.md": [
+    "function"
+  ],
+  "functions/iterative_model_sweep.md": [
+    "function"
+  ],
+  "functions/linear_model.md": [
+    "function"
+  ],
+  "functions/load_state.md": [
+    "function"
+  ],
+  "functions/normalize_paths.md": [
+    "function"
+  ],
+  "functions/plot_acrophase_clock.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_association_coefficients.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_baseline_characteristics.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_category_counts.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_coefficient_contrast.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_coloc_sankey.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_coloc_upset.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_combo_pies.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_condition_key.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_correlation_contrast.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_correlation_pipeline.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_cosinor.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_ecdf.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_effect_forest.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_group_matrix.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_histograms.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_images.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_locations.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_marker_pca.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_matrices.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_matrix_differences.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_mean_bars.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_model_result_matrix.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_multivariable_regression_matrix.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_pie_charts.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_power_curve.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_radar.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_rect_matrices.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_regressions.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_representative_images.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_ridgeline.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_scatter_3d.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_significance_audit_table.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_superplot.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_timecourse.md": [
+    "function",
+    "image"
+  ],
+  "functions/plot_volcano.md": [
+    "function",
+    "image"
+  ],
+  "functions/README.md": [],
+  "functions/rhythm.md": [
+    "function"
+  ],
+  "functions/run_linear_model_pipeline.md": [
+    "function"
+  ],
+  "functions/run_spec.md": [
+    "function"
+  ],
+  "functions/save_state.md": [
+    "function"
+  ],
+  "gallery/correlation-matrix.md": [
+    "image"
+  ],
+  "gallery/grouped-mean-bars.md": [
+    "image"
+  ],
+  "gallery/image-grid.md": [
+    "image"
+  ],
+  "gallery/load-table-with-from-dataframe.md": [
+    "image"
+  ],
+  "gallery/mean-bars-basic.md": [
+    "image"
+  ],
+  "gallery/model-sweep-small.md": [
+    "image"
+  ],
+  "gallery/plot-gallery.md": [
+    "image"
+  ],
+  "gallery/plot-spec-batch.md": [
+    "image"
+  ],
+  "gallery/README.md": [],
+  "gallery/representative-panels.md": [
+    "image"
+  ],
+  "getting-started/first-batch.md": [
+    "image"
+  ],
+  "getting-started/first-plot-spec.md": [
+    "image"
+  ],
+  "getting-started/first-plot.md": [
+    "image"
+  ],
+  "getting-started/first-table-batch.md": [
+    "image"
+  ],
+  "getting-started/installation.md": [],
+  "getting-started/launch-the-ui.md": [
+    "image"
+  ],
+  "getting-started/README.md": [],
+  "getting-started/where-results-go.md": [
+    "image"
+  ],
+  "glossary/data.md": [],
+  "glossary/microscopy.md": [],
+  "glossary/objects.md": [],
+  "glossary/parameters.md": [],
+  "glossary/plots.md": [],
+  "glossary/README.md": [],
+  "glossary/statistics.md": [],
+  "object-model.md": [
+    "image"
+  ],
+  "object-types/batch.md": [],
+  "object-types/conditions.md": [],
+  "object-types/config.md": [],
+  "object-types/dataframe-experiment.md": [],
+  "object-types/experiment.md": [],
+  "object-types/markers.md": [],
+  "object-types/mini-experiment.md": [],
+  "object-types/README.md": [],
+  "outputs/excel-workbooks.md": [],
+  "outputs/figure-folders.md": [],
+  "outputs/model-sweep-outputs.md": [],
+  "outputs/normality-outputs.md": [],
+  "outputs/pickle-files.md": [],
+  "outputs/pipeline-run-folders.md": [],
+  "outputs/README.md": [],
+  "outputs/report-records.md": [],
+  "outputs/reprofig.md": [],
+  "parameter-naming-audit.md": [],
+  "parameters/column-labels.md": [],
+  "parameters/column-selection.md": [],
+  "parameters/conditions-and-factors.md": [],
+  "parameters/input-objects.md": [],
+  "parameters/model-options.md": [],
+  "parameters/README.md": [],
+  "parameters/roi.md": [],
+  "parameters/saving.md": [],
+  "parameters/specificity.md": [],
+  "parameters/statistics-options.md": [],
+  "plot-types/colocalisation-plots.md": [
+    "image"
+  ],
+  "plot-types/distribution-plots.md": [
+    "image"
+  ],
+  "plot-types/group-comparison-plots.md": [
+    "image"
+  ],
+  "plot-types/image-panels.md": [
+    "image"
+  ],
+  "plot-types/location-plots.md": [
+    "image"
+  ],
+  "plot-types/matrix-plots.md": [
+    "image"
+  ],
+  "plot-types/mean-bars.md": [
+    "image"
+  ],
+  "plot-types/model-summary-plots.md": [
+    "image"
+  ],
+  "plot-types/README.md": [],
+  "plot-types/regression-plots.md": [
+    "image"
+  ],
+  "plot-types/rhythm-plots.md": [
+    "image"
+  ],
+  "plot-types/table-and-categorical-summary-plots.md": [
+    "image"
+  ],
+  "practice.md": [
+    "function",
+    "image"
+  ],
+  "README.md": [],
+  "reproducibility.md": [],
+  "statistics/classification.md": [],
+  "statistics/correlation.md": [
+    "image"
+  ],
+  "statistics/effect-sizes.md": [
+    "image"
+  ],
+  "statistics/group-comparisons.md": [
+    "image"
+  ],
+  "statistics/linear-models.md": [
+    "image"
+  ],
+  "statistics/multiple-testing.md": [],
+  "statistics/power.md": [
+    "image"
+  ],
+  "statistics/README.md": [],
+  "statistics/rhythm.md": [
+    "image"
+  ],
+  "statistics/structured-results.md": [],
+  "troubleshooting/conditions-do-not-match.md": [],
+  "troubleshooting/image-loading.md": [],
+  "troubleshooting/import-errors.md": [],
+  "troubleshooting/invalid-plot-spec.md": [],
+  "troubleshooting/missing-columns.md": [],
+  "troubleshooting/moved-pickles.md": [],
+  "troubleshooting/no-plots-saved.md": [],
+  "troubleshooting/README.md": [],
+  "troubleshooting/slow-model-sweeps.md": [],
+  "troubleshooting/statistics-look-wrong.md": [],
+  "troubleshooting/ui-problems.md": [],
+  "workflows/build-conditions.md": [
+    "image"
+  ],
+  "workflows/create-a-batch.md": [
+    "image"
+  ],
+  "workflows/export-excel-workbooks.md": [
+    "image"
+  ],
+  "workflows/load-and-rebase-a-pickle.md": [
+    "image"
+  ],
+  "workflows/plot-from-python.md": [
+    "image"
+  ],
+  "workflows/plot-from-spec.md": [
+    "image"
+  ],
+  "workflows/README.md": [
+    "image"
+  ],
+  "workflows/run-adjusted-linear-model.md": [
+    "image"
+  ],
+  "workflows/run-correlation-pipeline.md": [
+    "image"
+  ],
+  "workflows/run-model-sweep.md": [
+    "image"
+  ],
+  "workflows/use-the-streamlit-ui.md": [
+    "image"
+  ]
+}

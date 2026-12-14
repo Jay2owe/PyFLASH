@@ -1,6 +1,9 @@
 # plot_ridgeline
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_ridgeline` draws stacked density curves for a marker-level attribute,
 grouped by condition or factor. It is registered as `ridgeline` in
@@ -9,23 +12,28 @@ grouped by condition or factor. It is registered as `ridgeline` in
 Use it when you want to compare the shapes of several distributions in one
 compact figure.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_ridgeline(exp, marker="Marker1", x_attr="Volume", save=True)
+from PyFLASH.plotting import plot_ridgeline
+
+result = plot_ridgeline(
+    batch,
+    marker="GFAP",
+    x_attr="Volume",
+    save=False,
+)
+
+print(result.get("n"))
 ```
-<!-- gallery-example-code:end -->
 
-![plot_ridgeline example figure](../gallery/images/plot_ridgeline.svg)
+<a id="signature"></a>
 
-*`Marker1` volume density ridges per group. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_ridgeline(
     experiment,
     marker,
@@ -49,15 +57,6 @@ plot_ridgeline(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input when marker tables were imported. |
-| `Experiment` | Yes | Must expose `data[marker].df`, `condition_list`, `summary`, and `fig_path`. |
-| `MiniExperiment` | Only if marker tables exist | A summary-only mini experiment is not enough. |
-| `pandas.DataFrame` | No direct raw table mode | Wrap raw tables with `from_dataframe(..., data=...)` first so the marker table exists. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -80,7 +79,16 @@ plot_ridgeline(
 | `xmin`, `xmax` | number or `None` | `None` | Convenience aliases for lower/upper values in `x_range`. |
 | `share_axes` | `bool` | `True` | Use registered axis limits when available and no explicit range is supplied. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input when marker tables were imported. |
+| `Experiment` | Yes | Must expose `data[marker].df`, `condition_list`, `summary`, and `fig_path`. |
+| `MiniExperiment` | Only if marker tables exist | A summary-only mini experiment is not enough. |
+| `pandas.DataFrame` | No direct raw table mode | Wrap raw tables with `from_dataframe(..., data=...)` first so the marker table exists. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -98,35 +106,19 @@ plot_ridgeline(
 The return value records processed groups and row counts. It is not a persistent
 figure handle.
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, one SVG figure is written below `experiment.fig_path` under
-`<marker>/Ridgelines/`, for example `GFAP/Ridgelines`. Factor and row-filter
-contexts are encoded into filename suffixes. When several ROI bases are queued,
-the ROI base is prepended as a top-level folder.
-
-Common filename:
-
-```text
-<x column> Ridgeline.svg
-```
-
-## Examples
-
-### Plot one ridgeline figure
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_ridgeline
-
-result = plot_ridgeline(
-    batch,
-    marker="GFAP",
-    x_attr="Volume",
-    save=False,
-)
-
-print(result.get("n"))
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Adjust smoothing and range
 
@@ -166,7 +158,40 @@ for key, value in queued.items():
     print(key, value.get("group"))
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_ridgeline(exp, marker="Marker1", x_attr="Volume", save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_ridgeline example figure](../gallery/images/plot_ridgeline.svg)
+
+*`Marker1` volume density ridges per group. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, one SVG figure is written below `experiment.fig_path` under
+`<marker>/Ridgelines/`, for example `GFAP/Ridgelines`. Factor and row-filter
+contexts are encoded into filename suffixes. When several ROI bases are queued,
+the ROI base is prepended as a top-level folder.
+
+Common filename:
+
+```text
+<x column> Ridgeline.svg
+```
+
+<a id="notes"></a>
+
+## Interpretation
 
 - A ridgeline requires at least one finite numeric value after filtering.
 - Increase `bw_adjust` for smoother curves and decrease it to reveal sharper
@@ -174,7 +199,9 @@ for key, value in queued.items():
 - `ridgeline` is describe-layer exempt: it is a descriptive distribution plot
   and does not emit structured inferential report records.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Distribution plots](../plot-types/distribution-plots.md)
 - [`plot_histograms`](plot_histograms.md)

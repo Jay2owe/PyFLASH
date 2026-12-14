@@ -1,6 +1,9 @@
 # data_overview
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `data_overview` creates a descriptive and quality-control run for a summary
 table. It can classify columns, count groups, summarize numeric markers, test
@@ -11,9 +14,32 @@ write a run manifest.
 
 Registry name: `data_overview_pipeline`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import data_overview
+
+result = data_overview(
+    batch,
+    data_cols=["GFAP Mean", "IBA1 Mean", "CK1d Mean"],
+    by="conditions",
+    include_significance_audit=False,
+    include_scorecard=False,
+    include_readiness=False,
+    save=False,
+)
+
+print(result["column_inventory"].head())
+print(result["inventory_counts"])
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import data_overview
 
 data_overview(
@@ -53,14 +79,6 @@ data_overview(
 
 Common public arguments are shown. Internal underscore-prefixed queue arguments
 are reserved for PyFLASH.
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for saved PyFLASH analyses. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
-| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when the table does not already carry PyFLASH metadata. |
 
 ## Parameters
 
@@ -126,7 +144,15 @@ are reserved for PyFLASH.
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for saved PyFLASH analyses. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
+| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when the table does not already carry PyFLASH metadata. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -254,44 +280,19 @@ structured report records. These are report side effects, not keys in the
 returned dictionary. Depending on enabled sections, record kinds can include
 `audit_transitions`, `power_mde`, `marker_readiness`, and `dataset_health`.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, files are written below:
+Assign the return value to `result` before running this block.
 
-```text
-<fig_path>/Data Overview Pipeline/<run_label>/
+```python
+print(result.keys())
+if "column_inventory" in result:
+    print(result["column_inventory"].head())
 ```
 
-The run folder is both `fig_dir` and `data_dir`.
+<a id="examples"></a>
 
-| Output | Meaning |
-|---|---|
-| `column_inventory*.csv` | Column role and availability table. |
-| `group_counts*.csv` | Group/sample counts. |
-| `availability_by_condition*.csv` | Availability by group/condition when generated. |
-| `descriptive_stats*.csv` | Numeric descriptive statistics. |
-| `normality*.csv` | Normality results. |
-| `outliers*.csv`, `outlier_animals*.csv` | Value-level and animal/subject-level outlier summaries. |
-| `covariation_pairs*.csv`, `covariation_matrix*.csv` | High-covariation pair list and matrix. |
-| `condition_distribution_stats*.csv` | Condition/factor distribution summaries. |
-| `condition_fingerprint*.csv`, `condition_variability*.csv` | Heatmap source tables. |
-| `effect_sizes*.csv` | Control-vs-group effect-size table. |
-| `significance_audit*.csv` | Statistical audit table. |
-| `significance_audit_transitions*.csv` | Audit transition table when generated. |
-| `scorecard*.csv` | Dataset-health scorecard. |
-| `mde_by_marker*.csv`, `marker_readiness*.csv` | Power/readiness summaries. |
-| `provenance.json` | Package, source, and parameter provenance. |
-| `sig_audit/` | Reproducibility bundle for the significance audit when assembled. |
-| `*.svg` | Overview figures such as missingness, group counts, descriptives, normality, outliers, covariation, condition distributions, effect sizes, audit, scorecard, MDE, and readiness plots. |
-| `manifest.json` | Stable run summary for reuse and reporting. |
-| `../_runs_index.csv` | One-row-per-run index for data-overview runs; reruns with the same run label replace the matching index row. |
-| `! Overview Montage.png` | Overview montage when `montage=True`. |
-
-For a filter queue, child files receive tags such as
-`_Diagnosis.Control`, and the combined manifest records each condition in a
-`conditions` list.
-
-## Examples
+## Worked examples
 
 Fast, in-memory overview of selected markers:
 
@@ -338,7 +339,48 @@ result = data_overview(
 )
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, files are written below:
+
+```text
+<fig_path>/Data Overview Pipeline/<run_label>/
+```
+
+The run folder is both `fig_dir` and `data_dir`.
+
+| Output | Meaning |
+|---|---|
+| `column_inventory*.csv` | Column role and availability table. |
+| `group_counts*.csv` | Group/sample counts. |
+| `availability_by_condition*.csv` | Availability by group/condition when generated. |
+| `descriptive_stats*.csv` | Numeric descriptive statistics. |
+| `normality*.csv` | Normality results. |
+| `outliers*.csv`, `outlier_animals*.csv` | Value-level and animal/subject-level outlier summaries. |
+| `covariation_pairs*.csv`, `covariation_matrix*.csv` | High-covariation pair list and matrix. |
+| `condition_distribution_stats*.csv` | Condition/factor distribution summaries. |
+| `condition_fingerprint*.csv`, `condition_variability*.csv` | Heatmap source tables. |
+| `effect_sizes*.csv` | Control-vs-group effect-size table. |
+| `significance_audit*.csv` | Statistical audit table. |
+| `significance_audit_transitions*.csv` | Audit transition table when generated. |
+| `scorecard*.csv` | Dataset-health scorecard. |
+| `mde_by_marker*.csv`, `marker_readiness*.csv` | Power/readiness summaries. |
+| `provenance.json` | Package, source, and parameter provenance. |
+| `sig_audit/` | Reproducibility bundle for the significance audit when assembled. |
+| `*.svg` | Overview figures such as missingness, group counts, descriptives, normality, outliers, covariation, condition distributions, effect sizes, audit, scorecard, MDE, and readiness plots. |
+| `manifest.json` | Stable run summary for reuse and reporting. |
+| `../_runs_index.csv` | One-row-per-run index for data-overview runs; reruns with the same run label replace the matching index row. |
+| `! Overview Montage.png` | Overview montage when `montage=True`. |
+
+For a filter queue, child files receive tags such as
+`_Diagnosis.Control`, and the combined manifest records each condition in a
+`conditions` list.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `include_*` flags control computation and tables. `plot_*` flags only control
   saved figures for computed sections.
@@ -349,7 +391,9 @@ result = data_overview(
 - The scorecard and readiness sections are descriptive aids. They should guide
   review, not replace study-specific statistical decisions.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [group_comparison](group_comparison.md)
 - [Pipeline manifests](../data-structures/pipeline-manifests.md)

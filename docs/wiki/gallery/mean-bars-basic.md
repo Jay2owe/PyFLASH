@@ -29,6 +29,12 @@ result = plot_mean_bars(
 print(result.keys())
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Look at the individual points as well as the group averages. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Result
 
 PyFLASH wraps the DataFrame internally, draws one bar chart, and returns a

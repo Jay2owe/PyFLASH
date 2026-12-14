@@ -1,6 +1,9 @@
 # plot_matrix_differences
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_matrix_differences` compares correlation matrices between groups. It is
 registered as `matrix_differences`.
@@ -10,46 +13,29 @@ then summarizes `left - right` and `abs(left - right)` for every cell. Pearson
 matrices can also receive Fisher r-to-z p-values, FDR q-values, and gate
 matrices.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_matrix_differences(
-    exp,
-    filtered_columns=[
-        "Marker1_Count",
-        "Marker2_Count",
-        "Marker3_Count",
-        "Marker1_IntDenMean",
-        "Marker2_IntDenMean",
-        "Marker3_IntDenMean",
-    ],
-    comparisons=[("A", "C")],
-    save=True,
+from PyFLASH.plotting import plot_matrix_differences
+
+result = plot_matrix_differences(
+    batch,
+    data_cols=["GFAP_Count", "Iba1_Count", "NeuN_Count"],
+    factor="Diagnosis",
+    comparisons=["1-2"],
+    run_label="diagnosis_matrix_difference",
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_matrix_differences example figure](../gallery/images/plot_matrix_differences.svg)
+<a id="signature"></a>
 
-*Signed correlation-matrix difference between groups A and C (Fisher z). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_matrix_differences(experiment, filtered_columns=None, data_cols=None, against_columns=None, against_data_cols=None, by='conditions', factor=None, comparisons=None, specificity=None, split_by=None, filter_by=None, roi=None, save=True, column_strings=None, regex_string=None, exclude='', data_col_contains=None, data_col_regex=None, data_col_exclude=None, against_column_strings=None, against_regex_string=None, against_exclude='', against_data_col_contains=None, against_data_col_regex=None, against_data_col_exclude=None, correlation='pearsonr', alpha=0.05, min_n=3, difference_gate='p', difference_test='fisher_z', plot_signed=True, plot_absolute=True, value_matrices='p', plot_pvalue_matrices=None, plot_qvalue_matrices=None, plot_gate_matrix=True, tick_label_size=20, run_label=None, condition_col='Condition', factor_cols=None, animal_col='AnimalName', group_list=None, groups=None, group_col=None, group_cols=None, subject_col=None, dataframe_kwargs=None)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. |
-| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
-| `MiniExperiment` | Yes | Works for summary-style data. |
-| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
 
 ## Parameters
 
@@ -74,6 +60,13 @@ plot_matrix_differences(experiment, filtered_columns=None, data_cols=None, again
 | `roi` | string or `None` | `None` | Select an ROI summary. |
 | `save` | bool | `True` | Write figures, CSVs, and manifest. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. |
+| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
+| `MiniExperiment` | Yes | Works for summary-style data. |
+| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
+
 ## Returns
 
 | Return value | Type | Meaning |
@@ -83,31 +76,19 @@ plot_matrix_differences(experiment, filtered_columns=None, data_cols=None, again
 | `result["comparisons"]` | `list[dict]` | Per-comparison summaries including method names and significant counts. |
 | `result["fig_dir"]`, `result["data_dir"]` | strings | Intended output folder. They are the same folder for this standalone plot. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, PyFLASH writes to:
+Assign the default single-call return value to `result` before running this block.
 
-```text
-<experiment.fig_path>/Matrix Differences/<run_label>/
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
 
-Saved files can include:
+<a id="examples"></a>
 
-- `manifest.json`
-- `matrix_differences_all.csv`
-- per-comparison long CSVs such as `matrix_differences_<comparison>.csv`
-- signed delta CSVs and SVGs
-- absolute delta CSVs and SVGs
-- Pearson-only p-value, q-value, and gate CSVs whenever saved inferential
-  differences are available; `value_matrices`, `plot_pvalue_matrices`,
-  `plot_qvalue_matrices`, and `plot_gate_matrix` control the corresponding SVG
-  heatmaps
-
-Spearman and Kendall difference matrices are saved as descriptive signed and
-absolute differences, but they do not get p/q/gate files in the current
-implementation.
-
-## Examples
+## Worked examples
 
 Minimal group comparison:
 
@@ -145,7 +126,63 @@ top = diffs.sort_values("absolute_delta", ascending=False).head(10)
 print(top[["comparison", "method", "x", "y", "signed_delta", "p", "q"]])
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_matrix_differences(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+        "Marker2_IntDenMean",
+        "Marker3_IntDenMean",
+    ],
+    comparisons=[("A", "C")],
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_matrix_differences example figure](../gallery/images/plot_matrix_differences.svg)
+
+*Signed correlation-matrix difference between groups A and C (Fisher z). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, PyFLASH writes to:
+
+```text
+<experiment.fig_path>/Matrix Differences/<run_label>/
+```
+
+Saved files can include:
+
+- `manifest.json`
+- `matrix_differences_all.csv`
+- per-comparison long CSVs such as `matrix_differences_<comparison>.csv`
+- signed delta CSVs and SVGs
+- absolute delta CSVs and SVGs
+- Pearson-only p-value, q-value, and gate CSVs whenever saved inferential
+  differences are available; `value_matrices`, `plot_pvalue_matrices`,
+  `plot_qvalue_matrices`, and `plot_gate_matrix` control the corresponding SVG
+  heatmaps
+
+Spearman and Kendall difference matrices are saved as descriptive signed and
+absolute differences, but they do not get p/q/gate files in the current
+implementation.
+
+<a id="notes"></a>
+
+## Interpretation
 
 The sign is `left_group - right_group`, where left and right come from the
 resolved comparison order. A positive signed delta means the correlation is
@@ -163,7 +200,9 @@ selected regression outputs, use [`correlation`](correlation.md) or
 The registry entry is describe-layer `unreviewed`; use the returned
 `differences` table for machine-readable values.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Matrix Plots](../plot-types/matrix-plots.md)
 - [`plot_matrices`](plot_matrices.md)

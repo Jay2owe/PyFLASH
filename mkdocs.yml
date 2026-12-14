@@ -76,3 +76,6 @@ extra:
       link: https://github.com/Jay2owe/PyFLASH
     - icon: fontawesome/brands/python
       link: https://pypi.org/project/PyFLASH-analysis/
+
+extra_css:
+  - figures.css

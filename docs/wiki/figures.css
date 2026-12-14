@@ -1,0 +1,17 @@
+/* Scientific exports often use dark labels on a transparent canvas. */
+.md-typeset img[src*="images/"], .md-typeset img[src$=".svg"] {
+  background-color: white;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Stack thumbnail cards so long callable names stay together on phones. */
+@media (max-width: 600px) {
+  .md-typeset table:has(img[src*="plot_"]) :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  .md-typeset table:has(img[src*="plot_"]) td img {
+    width: min(100%, 240px);
+  }
+}

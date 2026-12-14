@@ -55,6 +55,12 @@ plot_mean_bars(
 )
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Check that measurements are grouped by the condition column. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Check It Worked
 
 - `exp` is a `DataFrameExperiment`.

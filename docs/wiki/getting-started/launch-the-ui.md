@@ -30,3 +30,9 @@ python -c "from PyFLASH.ui import main; main()"
 ```
 
 [Try the simulated example](../app.md).
+
+## Example to inspect
+
+![Superplot with synthetic data](../gallery/images/plot_superplot.svg){ loading=lazy }
+
+**Superplot.** Compare individual observations with their sample summaries. [See the example and settings](../functions/plot_superplot.md).

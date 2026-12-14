@@ -1,6 +1,9 @@
 # Exclusion Helpers
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 Exclusion helpers create auditable cleaned copies of PyFLASH objects. They can
 detect outlier cells, record manual exclusions, exclude whole subjects, or mark
@@ -21,9 +24,29 @@ Subjects are identified by `AnimalName`; repeated table row labels are supported
 and remain unchanged in the returned summaries. Set `roi` explicitly when a
 particular region is required.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import exclude_outliers
+
+cleaned = exclude_outliers(
+    batch,
+    data_cols=["GFAP Volume", "Iba1 Volume"],
+    methods=("mad",),
+    scope="cell",
+    verbose=False,
+)
+
+print(cleaned.exclusions[["AnimalName", "column", "reason"]])
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 exclude_outliers(
     experiment,
     *,
@@ -101,16 +124,6 @@ exclude_animals(experiment, animals, ...)
 mark_animals(experiment, animals, ...)
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for full workflows. Must expose `summary` or `summaries`; nested heavy data is shared by the returned shallow copy. |
-| `Experiment` | Yes | Works on the selected ROI summary table. |
-| `MiniExperiment` | Yes | Works when it exposes a subject-level summary table with `AnimalName`. |
-| `DataFrameExperiment` | Yes | Works for summary-table exclusions created from tabular data. |
-| `pandas.DataFrame` | No | These helpers expect an experiment-like object with `.summary` or `.summaries`. Wrap raw tables with [`from_dataframe`](from_dataframe.md). |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -142,7 +155,17 @@ mark_animals(experiment, animals, ...)
 | `run_label` | `str` or `None` | `None` | Label used in saved exclusion CSV filenames. |
 | `verbose` | `bool` | `True` | Print a compact summary of marked or excluded cells. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for full workflows. Must expose `summary` or `summaries`; nested heavy data is shared by the returned shallow copy. |
+| `Experiment` | Yes | Works on the selected ROI summary table. |
+| `MiniExperiment` | Yes | Works when it exposes a subject-level summary table with `AnimalName`. |
+| `DataFrameExperiment` | Yes | Works for summary-table exclusions created from tabular data. |
+| `pandas.DataFrame` | No | These helpers expect an experiment-like object with `.summary` or `.summaries`. Wrap raw tables with [`from_dataframe`](from_dataframe.md). |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `scope` options
 
@@ -168,38 +191,17 @@ mark_animals(experiment, animals, ...)
 | `.exclusions` | `pandas.DataFrame` | Ledger attached to the returned object. Important columns include `AnimalName`, `column`, `original_value`, `kind`, `reason`, `scope`, and `fill`. |
 | `.exclusion_summary` | `dict` | Compact summary attached to the returned object, with counts and method/reason metadata. |
 
-## Saved Outputs
+## Accessing results
 
-Most exclusion helpers only return Python objects. Persist the cleaned or marked
-object with [`save_state`](save_state.md) if needed.
-
-When `save=True` is available and at least one cell is affected, PyFLASH writes
-one CSV ledger:
-
-```text
-<data_path or parent-of-fig_path>/Exclusions/exclusions_<run_label>.csv
-```
-
-If `run_label=None`, the default label is based on the exclusion scope and ROI,
-such as `cell_SCN` or `animal_SCN`.
-
-## Examples
-
-### Exclude detected outlier cells
+Assign the return value to `cleaned` before running this block.
 
 ```python
-from PyFLASH import exclude_outliers
-
-cleaned = exclude_outliers(
-    batch,
-    data_cols=["GFAP Volume", "Iba1 Volume"],
-    methods=("mad",),
-    scope="cell",
-    verbose=False,
-)
-
-print(cleaned.exclusions[["AnimalName", "column", "reason"]])
+print(type(cleaned))
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Mark first, inspect, then apply
 
@@ -260,7 +262,26 @@ cleaned = exclude_outliers(
 )
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+Most exclusion helpers only return Python objects. Persist the cleaned or marked
+object with [`save_state`](save_state.md) if needed.
+
+When `save=True` is available and at least one cell is affected, PyFLASH writes
+one CSV ledger:
+
+```text
+<data_path or parent-of-fig_path>/Exclusions/exclusions_<run_label>.csv
+```
+
+If `run_label=None`, the default label is based on the exclusion scope and ROI,
+such as `cell_SCN` or `animal_SCN`.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Outlier detection reuses [`data_overview`](data_overview.md), so the detected
   cells match the overview outlier report when the same settings are used.
@@ -279,7 +300,9 @@ cleaned = exclude_outliers(
 - Because the returned object is a shallow copy, large raw marker tables and
   image metadata are shared by reference, while summary tables are copied.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Exclusion ledgers](../data-structures/exclusion-ledgers.md)
 - [Column selection](../parameters/column-selection.md)

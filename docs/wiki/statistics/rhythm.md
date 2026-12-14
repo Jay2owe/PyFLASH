@@ -30,6 +30,12 @@ The cosinor table can use pooled, population-mean, or mixed strategies. If an
 animal column is needed for a population or mixed strategy but is not supplied,
 PyFLASH falls back to pooled fitting and records that route.
 
+## Example to inspect
+
+![Cosinor with synthetic data](../gallery/images/plot_cosinor.svg){ loading=lazy }
+
+**Cosinor.** Compare the timing of the fitted peak with the observations. [See the example and settings](../functions/plot_cosinor.md).
+
 ## Outputs
 
 Cosinor outputs can include:

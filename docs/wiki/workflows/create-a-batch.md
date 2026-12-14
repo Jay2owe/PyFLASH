@@ -86,6 +86,12 @@ batch = create_batch(
 )
 ```
 
+## Example to inspect
+
+![Category counts with synthetic data](../gallery/images/plot_category_counts.svg){ loading=lazy }
+
+**Category counts.** Check for unexpected differences in group sizes after loading the batch. [See the example and settings](../functions/plot_category_counts.md).
+
 ## Outputs
 
 `create_batch` returns a `Batch` in Python. The object contains `summary`,

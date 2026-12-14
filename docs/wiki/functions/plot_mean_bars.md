@@ -1,6 +1,9 @@
 # plot_mean_bars
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_mean_bars` draws one bar chart per selected summary column. Bars show
 group means, optional points show individual observations, and statistical
@@ -8,23 +11,28 @@ comparisons can be annotated. Registry name: `mean_bars`.
 
 Use it for first-pass group comparisons and publication-style summary plots.
 
-## Example figure
-
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+## Quick example
 
 ```python
-P.plot_mean_bars(exp, filtered_columns=["Marker1_Count"], save=True)
+import PyFLASH as flash
+from PyFLASH.plotting import plot_mean_bars
+
+experiment = flash.from_dataframe(
+    flash.demo_data(), group_col="Condition", subject_col="AnimalName",
+    comparisons=[("A", "B")],
+)
+result = plot_mean_bars(experiment, filtered_columns=["Signal_MeanIntensity"], save=True)
 ```
-<!-- gallery-example-code:end -->
 
-![plot_mean_bars example figure](../gallery/images/plot_mean_bars.svg)
+![Six observations per group in the practice data](../gallery/images/practice-means.svg)
 
-*`Marker1_Count` across groups A/B/C with individual points and pairwise tests. Rendered from the [synthetic example dataset](../examples/README.md).*
+Each point represents a different subject. To see the bars alone, add `points=False`.
 
-## Signature
+<a id="signature"></a>
 
-```python
+## Syntax
+
+```text
 plot_mean_bars(
     experiment,
     filtered_columns=None,
@@ -74,15 +82,6 @@ plot_mean_bars(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses `summary`, `condition_list`, and `fig_path`. |
-| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
-| `MiniExperiment` | Usually | Works for summary-style data when required columns exist. |
-| `pandas.DataFrame` | Yes | Provide `group_col=...` or `group_cols=...`; the function wraps it with `from_dataframe` internally. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -114,7 +113,16 @@ plot_mean_bars(
 | `animal_col` | `str` | `"AnimalName"` | Subject/sample/animal ID column used when passing a raw DataFrame. Alias: `subject_col`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced `from_dataframe` options such as colors, labels, ordering, and output paths. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses `summary`, `condition_list`, and `fig_path`. |
+| `Experiment` | Yes | Works when it exposes the same summary and condition attributes. |
+| `MiniExperiment` | Usually | Works for summary-style data when required columns exist. |
+| `pandas.DataFrame` | Yes | Provide `group_col=...` or `group_cols=...`; the function wraps it with `from_dataframe` internally. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 `posthoc`, `posthoc_correction`, `multiple_comparison`,
 `force_nonparametric`, and `ns` use the shared statistics option vocabulary.
@@ -129,31 +137,19 @@ values and behavior.
 | result | `dict` | Queue mode returns a dictionary keyed by filter or ROI value. |
 | stats | `pandas.DataFrame` | With `dry_run=True`, returns computed statistics without creating figures. In the dry-run path, `force_nonparametric=True` makes two-group rows use the Mann-Whitney U label, while normal plot annotations still use the t-test branch when both groups have enough observations. |
 
-## Saved Outputs
+## Accessing results
 
-When `save=True`, the function saves one figure per selected column under the
-input object's figure folder. It uses PyFLASH's standard plot subfolder naming,
-with factor and row-filter context encoded into filename suffixes. When several
-ROI bases are queued, the ROI base is prepended as a top-level folder.
-
-When `save_normality=True`, normality-check outputs may also be saved.
-
-When `save=True` and interactive HTML export is enabled in configuration, an
-optional `interactive_bars.html` can also be written in the bars output folder.
-
-## Examples
-
-### Plot explicit columns
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_mean_bars
-
-plot_mean_bars(
-    batch,
-    data_cols=["GFAP Volume", "Iba1 Count"],
-    save=True,
-)
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Discover columns by text
 
@@ -202,7 +198,39 @@ stats = plot_mean_bars(
 print(stats.head())
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_mean_bars(exp, filtered_columns=["Marker1_Count"], save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_mean_bars example figure](../gallery/images/plot_mean_bars.svg)
+
+*`Marker1_Count` across groups A/B/C with individual points and pairwise tests. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+When `save=True`, the function saves one figure per selected column under the
+input object's figure folder. It uses PyFLASH's standard plot subfolder naming,
+with factor and row-filter context encoded into filename suffixes. When several
+ROI bases are queued, the ROI base is prepended as a top-level folder.
+
+When `save_normality=True`, normality-check outputs may also be saved.
+
+When `save=True` and interactive HTML export is enabled in configuration, an
+optional `interactive_bars.html` can also be written in the bars output folder.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Prefer `data_cols` when you know the exact columns. Use
   `data_col_contains`, `data_col_regex`, and `data_col_exclude` for exploratory
@@ -217,7 +245,9 @@ print(stats.head())
   `force_nonparametric=True`, its test label can differ from the normal
   annotation path.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Mean bars](../plot-types/mean-bars.md)
 - [Column selection](../parameters/column-selection.md)

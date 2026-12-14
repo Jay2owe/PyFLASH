@@ -1,6 +1,9 @@
 # plot_matrices
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_matrices` draws square correlation heatmaps for selected numeric columns.
 It is registered as `matrices` in `PyFLASH.spec.PLOT_REGISTRY`.
@@ -8,45 +11,27 @@ It is registered as `matrices` in `PyFLASH.spec.PLOT_REGISTRY`.
 Use it for a quick visual overview of pairwise marker or summary-column
 relationships within each condition, factor level, or pooled group.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_matrices(
-    exp,
-    filtered_columns=[
-        "Marker1_Count",
-        "Marker2_Count",
-        "Marker3_Count",
-        "Marker1_IntDenMean",
-        "Marker2_IntDenMean",
-        "Marker3_IntDenMean",
-    ],
-    save=True,
+from PyFLASH.plotting import plot_matrices
+
+result = plot_matrices(
+    batch,
+    data_cols=["GFAP_Count", "Iba1_Count", "NeuN_Count"],
+    save=False,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_matrices example figure](../gallery/images/plot_matrices.svg)
+<a id="signature"></a>
 
-*All-vs-all Pearson correlation matrix of the six marker metrics (group A). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_matrices(experiment, filtered_columns=None, data_cols=None, by='conditions', factor=None, split_by=None, correlation='pearsonr', first_columns=None, tick_label_size=20, leading_data_cols=None, marker=None, specificity=None, filter_by=None, roi=None, save=True, column_strings=None, regex_string=None, exclude='', data_col_contains=None, data_col_regex=None, data_col_exclude=None, prefix_order=None, marker_order=None, share_columns_across_panels=True, triangle=None, show_diagonal=True, show_values=False, value_format='.2f', cmap=None, palette=None, conditions=None, condition_col='Condition', factor_cols=None, animal_col='AnimalName', group_list=None, groups=None, group_col=None, group_cols=None, subject_col=None, dataframe_kwargs=None)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Reads `batch.summary`; `roi` can select from ROI summaries. |
-| `Experiment` | Yes | Works when the object exposes `.summary`, `.condition_list`, and figure paths. |
-| `MiniExperiment` | Yes | Works for summary-style imported data when required columns exist. |
-| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when the table is not already PyFLASH-shaped. |
 
 ## Parameters
 
@@ -71,7 +56,16 @@ plot_matrices(experiment, filtered_columns=None, data_cols=None, by='conditions'
 | `save` | bool | `True` | Write SVG figures to disk. |
 | `group_col`, `group_cols`, `subject_col` | strings/list or `None` | `None` | Raw DataFrame adapter group, crossed-group, and subject columns. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Reads `batch.summary`; `roi` can select from ROI summaries. |
+| `Experiment` | Yes | Works when the object exposes `.summary`, `.condition_list`, and figure paths. |
+| `MiniExperiment` | Yes | Works for summary-style imported data when required columns exist. |
+| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when the table is not already PyFLASH-shaped. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `correlation` options
 
@@ -97,17 +91,19 @@ plot_matrices(experiment, filtered_columns=None, data_cols=None, by='conditions'
 | `result` | `dict` | Accumulated plot-run output. Ordinary panel runs contain `heatmap` and `correlations` lists, one entry per rendered panel. ROI or filter queues return nested dictionaries. |
 | `result["correlations"][i]` | `dict` | Pair names such as `"GFAP_Count vs Iba1_Count"` mapped to `(p_value, coefficient)` for panel `i`. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, PyFLASH writes SVG heatmaps below the input object's figure
-folder. The normal subfolder is `Matrices/`, with extra path or filename tags
-for factor grouping, row filters, and ROI selection.
+Assign the default single-call return value to `result` before running this block.
 
-Filenames include the panel name, correlation method, optional triangle/value
-variant label, and `Correlation Matrix`. If HTML export is enabled globally,
-the function also attempts an HTML matrix export.
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
+```
 
-## Examples
+<a id="examples"></a>
+
+## Worked examples
 
 Minimal preview:
 
@@ -146,7 +142,48 @@ p_value, r_value = first_panel["GFAP_Count vs Iba1_Count"]
 print(r_value, p_value)
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_matrices(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+        "Marker2_IntDenMean",
+        "Marker3_IntDenMean",
+    ],
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_matrices example figure](../gallery/images/plot_matrices.svg)
+
+*All-vs-all Pearson correlation matrix of the six marker metrics (group A). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, PyFLASH writes SVG heatmaps below the input object's figure
+folder. The normal subfolder is `Matrices/`, with extra path or filename tags
+for factor grouping, row filters, and ROI selection.
+
+Filenames include the panel name, correlation method, optional triangle/value
+variant label, and `Correlation Matrix`. If HTML export is enabled globally,
+the function also attempts an HTML matrix export.
+
+<a id="notes"></a>
+
+## Interpretation
 
 `plot_matrices` drops non-numeric and sentinel-excluded values before
 correlation. If fewer than two valid numeric columns remain in a panel, that
@@ -160,7 +197,9 @@ dictionary or a pipeline result when you need structured numeric records.
 For saved CSV matrices and significance-gated regression selection, use
 [`correlation`](correlation.md) or [`adjusted_correlation`](adjusted_correlation.md).
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Matrix Plots](../plot-types/matrix-plots.md)
 - [Column selection](../parameters/column-selection.md)

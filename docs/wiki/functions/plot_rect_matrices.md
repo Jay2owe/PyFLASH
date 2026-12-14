@@ -1,6 +1,9 @@
 ﻿# plot_rect_matrices
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_rect_matrices` draws rectangular correlation heatmaps where one set of
 columns is placed on the Y axis and a second set is placed on the X axis. It is
@@ -9,39 +12,29 @@ registered as `rect_matrices`.
 Use it when the two sides of the question differ, such as marker columns
 against behavior, age, batch metrics, or covariates.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_rect_matrices(
-    exp,
-    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
-    against_columns=["x1", "x2", "Signal"],
-    save=True,
+from PyFLASH.plotting import plot_rect_matrices
+
+rect = plot_rect_matrices(
+    batch,
+    data_cols=["GFAP_Count", "Iba1_Count"],
+    against_data_cols=["Age"],
+    split_by="all",
+    save=False,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_rect_matrices example figure](../gallery/images/plot_rect_matrices.svg)
+<a id="signature"></a>
 
-*Rectangular correlation heatmap: marker counts (rows) vs `x1`/`x2`/`Signal` (columns). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_rect_matrices(experiment, filtered_columns=None, data_cols=None, against_columns=None, against_data_cols=None, by='conditions', factor=None, specificity=None, split_by=None, filter_by=None, roi=None, save=True, correlation='pearsonr', tick_label_size=20, column_strings=None, regex_string=None, exclude='', data_col_contains=None, data_col_regex=None, data_col_exclude=None, against_column_strings=None, against_regex_string=None, against_exclude='', against_data_col_contains=None, against_data_col_regex=None, against_data_col_exclude=None, conditions=None, condition_col='Condition', factor_cols=None, animal_col='AnimalName', group_list=None, groups=None, group_col=None, group_cols=None, subject_col=None, dataframe_kwargs=None, encode_x_categorical=True, combine_conditions=True, column_order=None, against_order=None, share_columns_across_panels=True, blank_panel_on_nan=False, triangle=None, show_diagonal=True, show_values=False, value_format='.2f', cmap=None, palette=None)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. |
-| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
-| `MiniExperiment` | Yes | Works for summary-style data. |
-| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
 
 ## Parameters
 
@@ -65,6 +58,13 @@ plot_rect_matrices(experiment, filtered_columns=None, data_cols=None, against_co
 | `roi` | string, list, or `None` | `None` | Select one ROI summary or run an ROI queue. |
 | `save` | bool | `True` | Write the combined heatmap figure to disk. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. |
+| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
+| `MiniExperiment` | Yes | Works for summary-style data. |
+| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
+
 ## Returns
 
 | Return value | Type | Meaning |
@@ -74,17 +74,19 @@ plot_rect_matrices(experiment, filtered_columns=None, data_cols=None, against_co
 | `outputs[panel]["dropped_y"]` | `list` | Y columns dropped for that panel or globally. |
 | `outputs[panel]["dropped_x"]` | `list` | X columns dropped for that panel or globally. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, PyFLASH writes one SVG figure below the input object's figure
-folder, usually in `Rectangular/Matrices/`. The filename starts with
-`Rectangular <method> Correlation Matrix` and includes panel names plus any
-filter, factor, or ROI suffix.
+Assign the default single-call return value to `result` before running this block.
 
-No CSV table is written by this standalone plot. Use the returned dictionary or
-the correlation pipelines when you need saved matrices.
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
+```
 
-## Examples
+<a id="examples"></a>
+
+## Worked examples
 
 Minimal rectangular heatmap:
 
@@ -123,7 +125,42 @@ print(panel["dropped_y"], panel["dropped_x"])
 print(panel["correlations"]["GFAP_Count vs Age"])
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_rect_matrices(
+    exp,
+    filtered_columns=["Marker1_Count", "Marker2_Count", "Marker3_Count"],
+    against_columns=["x1", "x2", "Signal"],
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_rect_matrices example figure](../gallery/images/plot_rect_matrices.svg)
+
+*Rectangular correlation heatmap: marker counts (rows) vs `x1`/`x2`/`Signal` (columns). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, PyFLASH writes one SVG figure below the input object's figure
+folder, usually in `Rectangular/Matrices/`. The filename starts with
+`Rectangular <method> Correlation Matrix` and includes panel names plus any
+filter, factor, or ROI suffix.
+
+No CSV table is written by this standalone plot. Use the returned dictionary or
+the correlation pipelines when you need saved matrices.
+
+<a id="notes"></a>
+
+## Interpretation
 
 The function computes each Y/X cell after dropping incomplete rows for that
 pair. A cell needs more than one complete pair to receive a coefficient and
@@ -136,7 +173,9 @@ estimable.
 The registry entry is describe-layer `unreviewed`. It returns numeric
 correlation values, but it does not yet emit structured report records.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Matrix Plots](../plot-types/matrix-plots.md)
 - [`plot_matrices`](plot_matrices.md)

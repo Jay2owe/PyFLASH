@@ -1,6 +1,9 @@
 # format_summary_for_display
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `format_summary_for_display` returns a display-only copy of a summary table
 with human-readable column labels. It is used by the Streamlit-free UI services
@@ -9,13 +12,30 @@ and can be useful in scripts before showing or exporting a small preview table.
 The function does not change values, row order, or the original DataFrame. It
 only replaces column names using PyFLASH's export label rules.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import format_summary_for_display
+
+display = format_summary_for_display(batch.summary)
+print(display.head())
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 format_summary_for_display(summary: pandas.DataFrame) -> pandas.DataFrame
 ```
 
-## Input Object Types
+## Parameters
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `summary` | `pandas.DataFrame` | required | Summary table whose columns should be relabelled for display. |
 
 | Object type | Accepted? | Notes |
 |---|---:|---|
@@ -25,32 +45,23 @@ format_summary_for_display(summary: pandas.DataFrame) -> pandas.DataFrame
 | `MiniExperiment` | No | Pass its `summary` table. |
 | `DataFrameExperiment` | No | Pass its `summary` table. |
 
-## Parameters
-
-| Parameter | Type | Default | Meaning |
-|---|---|---|---|
-| `summary` | `pandas.DataFrame` | required | Summary table whose columns should be relabelled for display. |
-
 ## Returns
 
 | Return value | Type | Meaning |
 |---|---|---|
 | `display_summary` | `pandas.DataFrame` | Copy of `summary` with display labels as columns. Data values and index are copied from the input. |
 
-## Saved Outputs
+## Accessing results
 
-No files are written.
-
-## Examples
-
-### Relabel one loaded batch summary
+Assign the return value to `display` before running this block.
 
 ```python
-from PyFLASH import format_summary_for_display
-
-display = format_summary_for_display(batch.summary)
 print(display.head())
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Keep raw and display versions separate
 
@@ -82,7 +93,15 @@ display = format_summary_for_display(batch.summary)
 display.to_csv("outputs/summary_display_preview.csv", index=False)
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+No files are written.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - This is a display helper, not a schema conversion. Use raw column names when
   passing `data_cols`, `filtered_columns`, model variables, or plot-spec
@@ -95,7 +114,9 @@ display.to_csv("outputs/summary_display_preview.csv", index=False)
 - The returned table may contain duplicate display labels if two raw columns
   map to the same readable name. Keep the raw summary for programmatic work.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Summary table](../data-structures/summary-table.md)
 - [API reference](../api-reference.md)

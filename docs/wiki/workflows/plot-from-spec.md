@@ -120,6 +120,12 @@ for index, result in enumerate(results):
     print(index, "failed" if result is None else type(result).__name__)
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Check the measurement, order of the groups and point display against your specification. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Outputs
 
 `run_spec` returns a list with one item per spec entry. The item is whatever the

@@ -125,6 +125,12 @@ predicted_labels = [
 ]
 ```
 
+## Example to inspect
+
+![Model result matrix with synthetic data](../gallery/images/plot_model_result_matrix.svg){ loading=lazy }
+
+**Model result matrix.** Compare patterns across models and check the model definitions before interpreting individual cells. [See the example and settings](../functions/plot_model_result_matrix.md).
+
 ## Outputs
 
 With `save=True` and no explicit `output_dir`, the default run folder is:

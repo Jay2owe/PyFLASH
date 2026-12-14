@@ -1,6 +1,9 @@
 # adjusted_correlation
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `adjusted_correlation` runs a two-stage correlation workflow: first it screens
 candidate covariates against endpoint columns, then it residualizes endpoints and
@@ -10,9 +13,34 @@ adjusted regression summaries, a manifest, and an overview montage.
 
 Registry name: `adjusted_correlation_pipeline`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import adjusted_correlation
+
+result = adjusted_correlation(
+    batch,
+    endpoints=["GFAP Mean", "IBA1 Mean", "CK1d Mean"],
+    covariates=["Age", "Sex"],
+    categorical=["Sex"],
+    reference_levels={"Sex": "F"},
+    tests=("pearsonr", "spearmanr"),
+    gate="fdr",
+    value_matrices="both",
+    run_label="markers_adjusted_age_sex",
+)
+
+print(result["adjusted_regression_summaries"].head())
+print(result["adjusted"]["selected"].head())
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import adjusted_correlation
 
 adjusted_correlation(
@@ -51,14 +79,6 @@ adjusted_correlation(
 
 Common public arguments are shown. Internal underscore-prefixed queue arguments
 are reserved for PyFLASH.
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for saved PyFLASH analyses. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
-| `pandas.DataFrame` | Yes | Wrapped internally. Provide group and subject metadata with `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
 
 ## Parameters
 
@@ -101,7 +121,15 @@ are reserved for PyFLASH.
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for saved PyFLASH analyses. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
+| `pandas.DataFrame` | Yes | Wrapped internally. Provide group and subject metadata with `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `categorical` options
 
@@ -186,40 +214,19 @@ in-memory tables:
 When `if_exists="skip"` reuses an existing run, the returned object is the cached
 manifest and may not contain the in-memory DataFrames listed above.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, files are written below:
+Assign the return value to `result` before running this block.
 
-```text
-<fig_path>/Adjusted Correlation Pipeline/<run_label>/
+```python
+print(result.keys())
+if "covariate_screening" in result:
+    print(result["covariate_screening"].head())
 ```
 
-The run folder is both `fig_dir` and `data_dir`.
+<a id="examples"></a>
 
-| Output | Meaning |
-|---|---|
-| `covariate_screening*.csv` | Candidate covariate screen results. |
-| `endpoint_status*.csv` | Endpoint/covariate status after screening. |
-| `residual_models*.csv` | Residualization model summaries. |
-| `adjusted_regression_coefficients*.csv` | Coefficient table for adjustment models. |
-| `adjusted_regression_summaries*.csv` | Adjusted regression summaries. |
-| `pairwise_correlations_Raw*.csv` | Raw endpoint-pair correlation table. |
-| `selected_pairs_Raw*.csv` | Raw selected pairs. |
-| `pairwise_correlations_Adjusted*.csv` | Adjusted residual-correlation table. |
-| `selected_pairs_Adjusted*.csv` | Adjusted selected pairs. |
-| `Matrices/coef_<Method>_Raw*.csv` and `Matrices/coef_<Method>_Adjusted*.csv` | Raw and adjusted coefficient matrices. |
-| `Matrices/pvalues_<Method>_Raw*.csv` and `Matrices/pvalues_<Method>_Adjusted*.csv` | Raw and adjusted p-value matrices. |
-| `Matrices/qvalues_<Method>_Raw*.csv` and `Matrices/qvalues_<Method>_Adjusted*.csv` | Raw and adjusted q-value matrices. |
-| `Matrices/*Raw*.svg`, `Matrices/*Adjusted*.svg` | Raw and adjusted heatmaps. |
-| `manifest.json` | Stable run summary for reuse and reporting. |
-| `../_runs_index.csv` | One-row-per-run index for adjusted-correlation runs; reruns with the same run label replace the matching index row. |
-| `! Overview Montage.png` | Overview montage when `montage=True`. |
-
-For a filter queue, child files receive tags such as
-`_Diagnosis.Control`, and the combined manifest records each condition in a
-`conditions` list.
-
-## Examples
+## Worked examples
 
 Adjust marker correlations for age and sex:
 
@@ -255,7 +262,44 @@ result = adjusted_correlation(
 )
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, files are written below:
+
+```text
+<fig_path>/Adjusted Correlation Pipeline/<run_label>/
+```
+
+The run folder is both `fig_dir` and `data_dir`.
+
+| Output | Meaning |
+|---|---|
+| `covariate_screening*.csv` | Candidate covariate screen results. |
+| `endpoint_status*.csv` | Endpoint/covariate status after screening. |
+| `residual_models*.csv` | Residualization model summaries. |
+| `adjusted_regression_coefficients*.csv` | Coefficient table for adjustment models. |
+| `adjusted_regression_summaries*.csv` | Adjusted regression summaries. |
+| `pairwise_correlations_Raw*.csv` | Raw endpoint-pair correlation table. |
+| `selected_pairs_Raw*.csv` | Raw selected pairs. |
+| `pairwise_correlations_Adjusted*.csv` | Adjusted residual-correlation table. |
+| `selected_pairs_Adjusted*.csv` | Adjusted selected pairs. |
+| `Matrices/coef_<Method>_Raw*.csv` and `Matrices/coef_<Method>_Adjusted*.csv` | Raw and adjusted coefficient matrices. |
+| `Matrices/pvalues_<Method>_Raw*.csv` and `Matrices/pvalues_<Method>_Adjusted*.csv` | Raw and adjusted p-value matrices. |
+| `Matrices/qvalues_<Method>_Raw*.csv` and `Matrices/qvalues_<Method>_Adjusted*.csv` | Raw and adjusted q-value matrices. |
+| `Matrices/*Raw*.svg`, `Matrices/*Adjusted*.svg` | Raw and adjusted heatmaps. |
+| `manifest.json` | Stable run summary for reuse and reporting. |
+| `../_runs_index.csv` | One-row-per-run index for adjusted-correlation runs; reruns with the same run label replace the matching index row. |
+| `! Overview Montage.png` | Overview montage when `montage=True`. |
+
+For a filter queue, child files receive tags such as
+`_Diagnosis.Control`, and the combined manifest records each condition in a
+`conditions` list.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Candidate covariates promoted by screening are removed from the endpoint
   correlation matrix so they are not analyzed as endpoint pairs.
@@ -264,7 +308,9 @@ result = adjusted_correlation(
 - The manifest records stable summaries and output settings. Do not depend on
   private residual-model helper objects.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [correlation](correlation.md)
 - [linear_model](linear_model.md)

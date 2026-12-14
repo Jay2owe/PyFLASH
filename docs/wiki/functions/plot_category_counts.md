@@ -1,6 +1,9 @@
 # plot_category_counts
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_category_counts` draws grouped or stacked bars for one categorical summary
 column. Registry name: `category_counts`.
@@ -8,10 +11,9 @@ column. Registry name: `category_counts`.
 Use it to check metadata balance, sample composition, or categorical annotation
 frequencies across conditions or factor levels.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use the [practice example data](../examples/README.md) for the gallery call.
 
 ```python
 P.plot_category_counts(
@@ -23,15 +25,12 @@ P.plot_category_counts(
     save=True,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_category_counts example figure](../gallery/images/plot_category_counts.svg)
+<a id="signature"></a>
 
-*Stacked cohort proportions across groups A/B/C. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_category_counts(
     experiment,
     category,
@@ -82,7 +81,19 @@ plot_category_counts(
 With `save=True`, returns the saved SVG path or queue dictionary. With
 `save=False`, returns the Matplotlib figure.
 
-## Example
+## Accessing results
+
+Assign the default single-call return value to `result` before running this block.
+
+```python
+print(result)
+if hasattr(result, "axes"):
+    print(result.axes)
+```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ```python
 from PyFLASH.plotting import plot_category_counts
@@ -96,12 +107,39 @@ plot_category_counts(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_category_counts(
+    exp,
+    category="Cohort",
+    factor="Condition",
+    kind="stacked",
+    normalize=True,
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_category_counts example figure](../gallery/images/plot_category_counts.svg)
+
+*Stacked cohort proportions across groups A/B/C. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="notes"></a>
+
+## Interpretation
 
 This plot is describe-layer exempt because it is a descriptive count/proportion
 view and does not compute inferential statistics.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Table and categorical summary plots](../plot-types/table-and-categorical-summary-plots.md)
 - [Conditions and factors](../parameters/conditions-and-factors.md)

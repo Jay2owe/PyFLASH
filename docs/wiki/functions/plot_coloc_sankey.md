@@ -1,6 +1,9 @@
 # plot_coloc_sankey
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_coloc_sankey` detects binary colocalisation indicator columns for a marker
 and plots a conditional branching Sankey, or alluvial, figure. It shows how rows
@@ -8,23 +11,26 @@ flow through each true/false indicator stage.
 
 Registry name: `coloc_sankey`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_coloc_sankey(exp, "Marker1", save=True)
+from PyFLASH.plotting import plot_coloc_sankey
+
+fig = plot_coloc_sankey(
+    batch,
+    marker="GFAP",
+    include_neither=True,
+    save=False,
+)
 ```
-<!-- gallery-example-code:end -->
 
-![plot_coloc_sankey example figure](../gallery/images/plot_coloc_sankey.svg)
+<a id="signature"></a>
 
-*Sankey flow of `Marker1`–`Marker2` colocalisation categories (group C). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_coloc_sankey(
     source,
     marker,
@@ -47,15 +53,6 @@ plot_coloc_sankey(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Reads `source.data[marker].df`. |
-| `Experiment` | Yes | Works with marker data and condition metadata. |
-| `MiniExperiment` | Sometimes | Works only if the marker table has colocalisation indicator columns. |
-| `pandas.DataFrame` | Yes | Used directly as the marker table. Pass `experiment` for save-path and grouping context when needed. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -77,7 +74,16 @@ plot_coloc_sankey(
 | `experiment` | PyFLASH-like object or `None` | `None` | Legacy/context object for DataFrame input and saving. |
 | `dpi` | `int` | `110` | Used to scale saved Plotly figure size. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Reads `source.data[marker].df`. |
+| `Experiment` | Yes | Works with marker data and condition metadata. |
+| `MiniExperiment` | Sometimes | Works only if the marker table has colocalisation indicator columns. |
+| `pandas.DataFrame` | Yes | Used directly as the marker table. Pass `experiment` for save-path and grouping context when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `order` options
 
@@ -96,37 +102,18 @@ plot_coloc_sankey(
 | `fig` | `plotly.graph_objects.Figure` | Returned for one combined panel. |
 | `outputs` | `dict` | Returned when grouped, queued, or run over several markers. Values are Plotly figures or nested dictionaries. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True` and an experiment context, figures are saved under a `Sankey`
-plot folder below `exp_obj.fig_path`. The save helper tries Plotly static image
-export first and falls back to HTML when static export is unavailable.
-
-Saved names include:
-
-- `rawcounts` or `normalized`;
-- `withFalse` or `trueOnly`;
-- `withClosest` or `noClosest`;
-- `falseBottom` or `flowOrder`;
-- condition or factor tags when grouped;
-- row-filter and ROI suffixes when relevant.
-
-The function requires the optional `plotly` package.
-
-## Examples
-
-### Plot one marker without saving
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_coloc_sankey
-
-fig = plot_coloc_sankey(
-    batch,
-    marker="GFAP",
-    include_neither=True,
-    save=False,
-)
+print(result.data)
+print(result.layout)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Make one plot per condition
 
@@ -158,7 +145,44 @@ fig = plot_coloc_sankey(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_coloc_sankey(exp, "Marker1", save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_coloc_sankey example figure](../gallery/images/plot_coloc_sankey.svg)
+
+*Sankey flow of `Marker1`–`Marker2` colocalisation categories (group C). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True` and an experiment context, figures are saved under a `Sankey`
+plot folder below `exp_obj.fig_path`. The save helper tries Plotly static image
+export first and falls back to HTML when static export is unavailable.
+
+Saved names include:
+
+- `rawcounts` or `normalized`;
+- `withFalse` or `trueOnly`;
+- `withClosest` or `noClosest`;
+- `falseBottom` or `flowOrder`;
+- condition or factor tags when grouped;
+- row-filter and ROI suffixes when relevant.
+
+The function requires the optional `plotly` package.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Detected indicator columns follow these patterns:
   `<marker>_ColocCount<other>`, `<marker>_ClosestTo_<other>`, and
@@ -171,7 +195,9 @@ fig = plot_coloc_sankey(
   percent of the current panel.
 - The plot is describe-layer exempt because it is a descriptive flow view.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Colocalisation and composition plots](../plot-types/colocalisation-plots.md)
 - [Marker tables](../data-structures/marker-tables.md)

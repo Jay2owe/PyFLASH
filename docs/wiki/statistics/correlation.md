@@ -30,6 +30,12 @@ Rows are evaluated pairwise. A column pair can have enough observations in one
 group and too few in another. Underpowered or invalid pairs are kept in matrix
 outputs with missing statistics so the missing result is visible.
 
+## Example to inspect
+
+![Correlation pipeline with synthetic data](../gallery/images/plot_correlation_pipeline.svg){ loading=lazy }
+
+**Correlation pipeline.** Check the direction of association for each pair. [See the example and settings](../functions/plot_correlation_pipeline.md).
+
 ## Outputs
 
 The correlation pipeline writes:

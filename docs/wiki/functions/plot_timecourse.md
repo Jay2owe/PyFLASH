@@ -1,6 +1,9 @@
 # plot_timecourse
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_timecourse` fits and draws a growth curve per group across an ordered time
 variable. It is registered as `timecourse`.
@@ -8,41 +11,28 @@ variable. It is registered as `timecourse`.
 Use it for subject-level summaries measured across ordered weeks, months, ages,
 or other time-like factors.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_timecourse(
-    ex.timecourse,
-    column="Response",
-    time_col="Timepoint",
-    group_col="Condition",
-    time_map={"T1": 1, "T2": 2, "T3": 4, "T4": 8},
-    save=False,
+from PyFLASH.plotting import plot_timecourse
+
+fig = plot_timecourse(
+    batch,
+    "Abeta_Count",
+    time_col="Time",
+    group_col="Genotype",
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_timecourse example figure](../gallery/images/plot_timecourse.svg)
+<a id="signature"></a>
 
-*Longitudinal growth curves per group across timepoints. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_timecourse(batch, column, time_col='Time', group_col='Genotype', model='auto', specificity=None, filter_by=None, time_map=None, animal_col='AnimalName', subject_col=None, palette=None, show_points=True, title=None, save=False, save_path=None, save_name=None, dpi=600, return_data=False, condition_col='Condition', factor_cols=None, group_list=None, groups=None, group_cols=None, dataframe_kwargs=None)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Reads `batch.summary`. |
-| `Experiment` | Yes | Works when it exposes a non-empty `.summary`. |
-| `MiniExperiment` | Yes | Works for summary-style data. |
-| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
 
 ## Parameters
 
@@ -62,7 +52,16 @@ plot_timecourse(batch, column, time_col='Time', group_col='Genotype', model='aut
 | `save`, `save_path`, `save_name`, `dpi` | saving options | `False`, `None`, `None`, `600` | Figure saving controls. Current SVG saving uses PyFLASH's shared `save_fig` DPI rather than passing this `dpi` value through. |
 | `return_data` | bool | `False` | Return fit dictionaries with the figure. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Reads `batch.summary`. |
+| `Experiment` | Yes | Works when it exposes a non-empty `.summary`. |
+| `MiniExperiment` | Yes | Works for summary-style data. |
+| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `model` options
 
@@ -84,16 +83,20 @@ plot_timecourse(batch, column, time_col='Time', group_col='Genotype', model='aut
 Fit dictionaries come from `PyFLASH.stats_extra.fit_growth_curve` and include
 `model`, `params`, `r_squared`, `aic`, `n`, `predict`, and `all_models`.
 
-## Saved Outputs
+## Accessing results
 
-`save=False` by default. With `save=True`, PyFLASH writes an SVG figure to
-`save_path` when supplied. Otherwise it uses `batch.fig_path`, then
-`batch.data_path`, then the current folder.
+Assign the default single-call return value to `result` before running this block.
 
-The default filename stem is `<column>_timecourse`; pass `save_name` to
-override it. The current SVG save path uses the shared `save_fig` DPI setting.
+```python
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
+```
 
-## Examples
+<a id="examples"></a>
+
+## Worked examples
 
 Minimal timecourse:
 
@@ -133,7 +136,43 @@ predicted = predict(times)
 print(fit["model"], fit["r_squared"], predicted)
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_timecourse(
+    ex.timecourse,
+    column="Response",
+    time_col="Timepoint",
+    group_col="Condition",
+    time_map={"T1": 1, "T2": 2, "T3": 4, "T4": 8},
+    save=False,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_timecourse example figure](../gallery/images/plot_timecourse.svg)
+
+*Longitudinal growth curves per group across timepoints. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+`save=False` by default. With `save=True`, PyFLASH writes an SVG figure to
+`save_path` when supplied. Otherwise it uses `batch.fig_path`, then
+`batch.data_path`, then the current folder.
+
+The default filename stem is `<column>_timecourse`; pass `save_name` to
+override it. The current SVG save path uses the shared `save_fig` DPI setting.
+
+<a id="notes"></a>
+
+## Interpretation
 
 Time values are resolved in this order: explicit `time_map`, numeric coercion,
 then trailing digits from string labels. Pass `time_map` when labels do not have
@@ -148,7 +187,9 @@ fit itself is computed from all finite `(time, value)` rows in each group.
 This registry entry is currently describe-layer `unreviewed`; use
 `return_data=True` for machine-readable fit details.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Model Summary Plots](../plot-types/model-summary-plots.md)
 - [Filter By and row filters](../parameters/specificity.md)

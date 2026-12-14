@@ -36,6 +36,12 @@ Bootstrap confidence intervals require enough independent sample values to
 resample. If the interval cannot be estimated reliably, PyFLASH leaves the
 interval as missing rather than inventing a bound.
 
+## Example to inspect
+
+![Effect forest with synthetic data](../gallery/images/plot_effect_forest.svg){ loading=lazy }
+
+**Effect forest.** Read each estimate with its uncertainty interval. [See the example and settings](../functions/plot_effect_forest.md).
+
 ## Outputs
 
 PyFLASH can report:

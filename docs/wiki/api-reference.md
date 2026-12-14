@@ -1,5 +1,7 @@
 # API Reference
 
+[Summarise subjects and plot the group means](practice.md) with the offline practice data.
+
 This page groups the main public API surfaces. It is an index, not a replacement
 for detailed function pages.
 

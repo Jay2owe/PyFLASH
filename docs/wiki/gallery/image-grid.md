@@ -57,6 +57,12 @@ with TemporaryDirectory() as tmp:
     print(fig.PyFLASH_image_df[["AnimalName", "Marker", "ROI"]])
 ```
 
+## Example to inspect
+
+![Images with synthetic data](images/plot_images.svg){ loading=lazy }
+
+**Images.** Check that each image belongs to the intended group. [See the example and settings](../functions/plot_images.md).
+
 ## Result
 
 The function returns a Matplotlib figure. The figure's `PyFLASH_image_df`

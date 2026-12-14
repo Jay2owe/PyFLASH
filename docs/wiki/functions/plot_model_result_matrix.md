@@ -1,6 +1,9 @@
 # plot_model_result_matrix
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_model_result_matrix` draws one heatmap from a precomputed long-form model
 results table. Each row in the source table is one matrix cell, such as one
@@ -12,60 +15,28 @@ Use it when model fitting has already happened and you want a publication-ready
 matrix of values such as model R2, adjusted R2, p-values, q-values, or another
 numeric score, with optional raw/FDR significance markers in each cell.
 
-## Example figure
-
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+## Quick example
 
 ```python
-import pandas as pd
+from PyFLASH.plotting import plot_model_result_matrix
 
-model_results = pd.DataFrame(
-    [
-        {"outcome": "Signal", "label": "Signal", "group": "A", "profile": "x1 + x2", "r2": 0.82, "p": 0.001, "q": 0.006},
-        {"outcome": "Signal", "label": "Signal", "group": "B", "profile": "x1 + x2", "r2": 0.61, "p": 0.012, "q": 0.036},
-        {"outcome": "Signal", "label": "Signal", "group": "C", "profile": "x1 + x2", "r2": 0.44, "p": 0.080, "q": 0.160},
-        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "A", "profile": "x1 + x2", "r2": 0.18, "p": 0.330, "q": 0.500},
-        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "B", "profile": "x1 + x2", "r2": 0.24, "p": 0.220, "q": 0.410},
-        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "C", "profile": "x1 + x2", "r2": 0.39, "p": 0.041, "q": 0.090},
-    ]
-)
-P.plot_model_result_matrix(
-    exp,
-    model_table=model_results,
+out = plot_model_result_matrix(
+    path="seasonal_model_results.csv",
+    row_col="outcome",
     row_label_col="label",
-    group_col="group",
-    profile_col="profile",
+    group_col="Diagnosis",
+    profile_col="predictor",
     value_col="r2",
-    title="Model result matrix",
-    palette="Greens",
-    save=True,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_model_result_matrix example figure](../gallery/images/plot_model_result_matrix.svg)
+<a id="signature"></a>
 
-*Precomputed model R2 values by outcome and group. Rendered from a synthetic
-long-form results table.*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_model_result_matrix(experiment=None, model_table=None, path=None, table_attr=None, row_col='outcome', row_label_col=None, group_col=None, profile_col='predictor', value_col='r2', p_col='p', q_col='q', filtered_columns=None, data_cols=None, column_strings=None, regex_string=None, exclude='', data_col_contains=None, data_col_regex=None, data_col_exclude=None, row_order=None, group_order=None, profile_order=None, group_labels=None, profile_labels=None, column_labels=None, value_label=None, value_format='.2f', p_alpha=0.05, q_alpha=0.05, significance_markers=None, title='Model result matrix', model_note='auto', footer='auto', specificity=None, filter_by=None, roi=None, save=True, filename='Model Result Matrix', subfolder='Model Results', figsize=None, tick_label_size=20, cmap=None, palette=None, vmin=None, vmax=None, return_data=True)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Reads a model-results table from `.summary` by default, or from a named `.summaries` entry, `.data` table, or attribute. |
-| `Experiment` | Yes | Same table-resolution behavior as `Batch`. |
-| `MiniExperiment` | Yes | Works when its `.summary` or a named table contains model-result rows. |
-| `DataFrameExperiment` | Yes | Works with `.summary`, `.summaries`, `.data`, or a named attribute such as `model_results`. |
-| `pandas.DataFrame` | Yes | Treated directly as the long-form model-results table. |
-| CSV path | Yes | Pass as `path=...`, as `model_table=...`, or as the first argument. |
-| table-like object | Yes | Anything coercible to `pandas.DataFrame` is accepted. |
 
 ## Parameters
 
@@ -95,6 +66,16 @@ plot_model_result_matrix(experiment=None, model_table=None, path=None, table_att
 | `save` | bool | `True` | Write an SVG with editable text. |
 | `return_data` | bool | `True` | Return matrices, source table, records, and saved path. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Reads a model-results table from `.summary` by default, or from a named `.summaries` entry, `.data` table, or attribute. |
+| `Experiment` | Yes | Same table-resolution behavior as `Batch`. |
+| `MiniExperiment` | Yes | Works when its `.summary` or a named table contains model-result rows. |
+| `DataFrameExperiment` | Yes | Works with `.summary`, `.summaries`, `.data`, or a named attribute such as `model_results`. |
+| `pandas.DataFrame` | Yes | Treated directly as the long-form model-results table. |
+| CSV path | Yes | Pass as `path=...`, as `model_table=...`, or as the first argument. |
+| table-like object | Yes | Anything coercible to `pandas.DataFrame` is accepted. |
+
 ## Returns
 
 With `return_data=True`, the function returns a dictionary:
@@ -113,18 +94,19 @@ With `return_data=True`, the function returns a dictionary:
 With `return_data=False`, the function returns the saved path when `save=True`
 or the Matplotlib figure when `save=False`.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, output is written below the PyFLASH object's `fig_path`, or
-beside the CSV path when no object is provided:
+Assign the default single-call return value to `result` before running this block.
 
-```text
-Model Results/Model Result Matrix.svg
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
 
-`filter_by` and `roi` add the usual PyFLASH suffix/subfolder tags.
+<a id="examples"></a>
 
-## Examples
+## Worked examples
 
 CSV input:
 
@@ -167,7 +149,61 @@ out = plot_model_result_matrix(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+import pandas as pd
+
+model_results = pd.DataFrame(
+    [
+        {"outcome": "Signal", "label": "Signal", "group": "A", "profile": "x1 + x2", "r2": 0.82, "p": 0.001, "q": 0.006},
+        {"outcome": "Signal", "label": "Signal", "group": "B", "profile": "x1 + x2", "r2": 0.61, "p": 0.012, "q": 0.036},
+        {"outcome": "Signal", "label": "Signal", "group": "C", "profile": "x1 + x2", "r2": 0.44, "p": 0.080, "q": 0.160},
+        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "A", "profile": "x1 + x2", "r2": 0.18, "p": 0.330, "q": 0.500},
+        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "B", "profile": "x1 + x2", "r2": 0.24, "p": 0.220, "q": 0.410},
+        {"outcome": "Marker1_Count", "label": "Marker1 Count", "group": "C", "profile": "x1 + x2", "r2": 0.39, "p": 0.041, "q": 0.090},
+    ]
+)
+P.plot_model_result_matrix(
+    exp,
+    model_table=model_results,
+    row_label_col="label",
+    group_col="group",
+    profile_col="profile",
+    value_col="r2",
+    title="Model result matrix",
+    palette="Greens",
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_model_result_matrix example figure](../gallery/images/plot_model_result_matrix.svg)
+
+*Precomputed model R2 values by outcome and group. Rendered from a synthetic
+long-form results table.*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, output is written below the PyFLASH object's `fig_path`, or
+beside the CSV path when no object is provided:
+
+```text
+Model Results/Model Result Matrix.svg
+```
+
+`filter_by` and `roi` add the usual PyFLASH suffix/subfolder tags.
+
+<a id="notes"></a>
+
+## Interpretation
 
 The function does not fit models. Use
 [`plot_multivariable_regression_matrix`](plot_multivariable_regression_matrix.md),
@@ -180,7 +216,9 @@ active, each plotted cell emits a structured `model_result_matrix` record.
 The default grey model note explains the model shape, for example
 `Model in each cell: y ~ Month/Season within Diagnosis.`
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Model Summary Plots](../plot-types/model-summary-plots.md)
 - [Regression Plots](../plot-types/regression-plots.md)

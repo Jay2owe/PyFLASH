@@ -1,6 +1,9 @@
 # group_comparison
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `group_comparison` runs per-marker comparisons between groups. It produces a
 results table with p-values, optional q-values, effect sizes, confidence
@@ -9,9 +12,30 @@ summary figures, a manifest, and an overview montage.
 
 Registry name: `group_comparison_pipeline`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import group_comparison
+
+result = group_comparison(
+    batch,
+    data_cols=["GFAP Mean", "IBA1 Mean", "CK1d Mean"],
+    by="conditions",
+    comparisons=["1-2"],
+    save=False,
+)
+
+print(result["results_table"].head())
+print(result["skipped"].head())
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import group_comparison
 
 group_comparison(
@@ -53,14 +77,6 @@ group_comparison(
 
 Common public arguments are shown. Internal underscore-prefixed queue arguments
 are reserved for PyFLASH.
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for saved PyFLASH analyses. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
-| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
 
 ## Parameters
 
@@ -106,7 +122,15 @@ are reserved for PyFLASH.
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for saved PyFLASH analyses. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
+| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `by` options
 
@@ -206,37 +230,19 @@ structured report records with `kind="group_comparison"`. Those records
 summarize the metric, tests, post-hoc comparisons, p-values, and group data;
 they are report side effects, not extra keys in the returned dictionary.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, files are written below:
+Assign the return value to `result` before running this block.
 
-```text
-<fig_path>/Group Comparison Pipeline/<run_label>/
+```python
+print(result.keys())
+if "results_table" in result:
+    print(result["results_table"].head())
 ```
 
-The run folder is both `fig_dir` and `data_dir`.
+<a id="examples"></a>
 
-| Output | Meaning |
-|---|---|
-| `group_comparison_results*.csv` | Main per-marker comparison table. |
-| `omnibus*.csv` | Omnibus test table. |
-| `group_descriptives*.csv` | Group-level descriptive statistics. |
-| `skipped_markers*.csv` | Markers skipped from one or more tests, when any exist. |
-| `Volcano/Volcano <comparison> p*.svg` | Volcano plots using raw p-values. |
-| `Volcano/Volcano <comparison> q*.svg` | Volcano plots using q-values when `screen=True`. |
-| `Effect Size Forest p*.svg`, `Effect Size Forest q*.svg` | Effect-size forest figures. |
-| `Stats Matrix p*.svg`, `Stats Matrix q*.svg` | Group-by-marker significance matrix figures. |
-| `SuperPlots/SuperPlot <marker>*.svg` | Optional superplots when `plot_superplots=True`. |
-| Bar-chart SVGs | Optional marker bar charts from the mean-bar plotting layer. |
-| `manifest.json` | Stable run summary for reuse and reporting. |
-| `../_runs_index.csv` | One-row-per-run index for group-comparison runs; reruns with the same run label replace the matching index row. |
-| `! Overview Montage.png` | Overview montage when `montage=True`. |
-
-For a filter queue, child files receive tags such as
-`_Diagnosis.AD`, and the combined manifest records each condition in a
-`conditions` list.
-
-## Examples
+## Worked examples
 
 Compare all condition groups for selected markers without saving:
 
@@ -269,7 +275,41 @@ result = group_comparison(
 )
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, files are written below:
+
+```text
+<fig_path>/Group Comparison Pipeline/<run_label>/
+```
+
+The run folder is both `fig_dir` and `data_dir`.
+
+| Output | Meaning |
+|---|---|
+| `group_comparison_results*.csv` | Main per-marker comparison table. |
+| `omnibus*.csv` | Omnibus test table. |
+| `group_descriptives*.csv` | Group-level descriptive statistics. |
+| `skipped_markers*.csv` | Markers skipped from one or more tests, when any exist. |
+| `Volcano/Volcano <comparison> p*.svg` | Volcano plots using raw p-values. |
+| `Volcano/Volcano <comparison> q*.svg` | Volcano plots using q-values when `screen=True`. |
+| `Effect Size Forest p*.svg`, `Effect Size Forest q*.svg` | Effect-size forest figures. |
+| `Stats Matrix p*.svg`, `Stats Matrix q*.svg` | Group-by-marker significance matrix figures. |
+| `SuperPlots/SuperPlot <marker>*.svg` | Optional superplots when `plot_superplots=True`. |
+| Bar-chart SVGs | Optional marker bar charts from the mean-bar plotting layer. |
+| `manifest.json` | Stable run summary for reuse and reporting. |
+| `../_runs_index.csv` | One-row-per-run index for group-comparison runs; reruns with the same run label replace the matching index row. |
+| `! Overview Montage.png` | Overview montage when `montage=True`. |
+
+For a filter queue, child files receive tags such as
+`_Diagnosis.AD`, and the combined manifest records each condition in a
+`conditions` list.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `screen=True` adds q-values; it does not remove p-values.
 - `gate="fdr"` requires `screen=True` because q-values must exist before figures
@@ -279,7 +319,9 @@ result = group_comparison(
 - The pipeline records tested outputs in `manifest.json`; avoid depending on
   private engine-specific objects.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [data_overview](data_overview.md)
 - [linear_model](linear_model.md)

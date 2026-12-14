@@ -1,6 +1,9 @@
 # linear_model
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `linear_model` is the manifested PyFLASH linear-model pipeline. It fits adjusted
 ordinary least-squares models for one or more outcomes, records coefficient and
@@ -10,9 +13,33 @@ creates an overview montage.
 
 Registry name: `linear_model_pipeline`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import linear_model
+
+result = linear_model(
+    batch,
+    outcomes=["Total counts", "Amplitude"],
+    group="Diagnosis",
+    predictors=["Age", "Sex", "sleep treatment"],
+    categorical=["Sex"],
+    reference_levels={"Diagnosis": "Control", "Sex": "F"},
+    interactions=[("Diagnosis", "Sex")],
+    run_label="diagnosis_adjusted_models",
+)
+
+print(result["model_summaries"].head())
+print(result["metadata"].head())
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import linear_model
 
 linear_model(
@@ -59,14 +86,6 @@ linear_model(
 Common public arguments are shown. Internal underscore-prefixed queue arguments
 are reserved for PyFLASH.
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for saved PyFLASH analyses. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
-| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -110,7 +129,15 @@ are reserved for PyFLASH.
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for saved PyFLASH analyses. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
+| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `categorical` options
 
@@ -216,33 +243,19 @@ structured report record per dependent variable with `kind="linear_model"`.
 Those records summarize formula, model fit, coefficients, and adjusted means;
 they are report side effects, not extra keys in the returned dictionary.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, files are written below:
+Assign the return value to `result` before running this block.
 
-```text
-<fig_path>/Linear Model Pipeline/<run_label>/
+```python
+print(result.keys())
+if "coefficients" in result:
+    print(result["coefficients"].head())
 ```
 
-The run folder is both `fig_dir` and `data_dir`.
+<a id="examples"></a>
 
-| Output | Meaning |
-|---|---|
-| `linear_model_coefficients*.csv` | Coefficient table. |
-| `linear_model_summaries*.csv` | Model-level summaries. |
-| `linear_model_metadata*.csv` | Formulas, resolved terms, and fit metadata. |
-| `linear_model_adjusted_means*.csv` | Adjusted means table when enabled. Saved in the run folder for table-only runs, or under `Adjusted Means/` when adjusted-mean figures are written. |
-| `linear_model_adjusted_mean_comparisons*.csv` | Adjusted-mean contrast table when available. Saved in the run folder for table-only runs, or under `Adjusted Means/` when adjusted-mean figures are written. |
-| `Coefficient Forest*.svg` | Coefficient forest plot when `plot_coefficients=True`. |
-| `Adjusted Means/Adjusted Means <outcome>*.svg` | Adjusted-mean figures when `plot_adjusted_means=True`. |
-| `manifest.json` | Stable run summary for reuse and reporting. |
-| `../_runs_index.csv` | One-row-per-run index for linear-model pipeline runs; reruns with the same run label replace the matching index row. |
-| `! Overview Montage.png` | Overview montage when `montage=True`. |
-
-For the older table-only workflow, see
-[run_linear_model_pipeline](run_linear_model_pipeline.md).
-
-## Examples
+## Worked examples
 
 Fit adjusted models and adjusted means for diagnosis:
 
@@ -278,7 +291,37 @@ result = linear_model(
 )
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, files are written below:
+
+```text
+<fig_path>/Linear Model Pipeline/<run_label>/
+```
+
+The run folder is both `fig_dir` and `data_dir`.
+
+| Output | Meaning |
+|---|---|
+| `linear_model_coefficients*.csv` | Coefficient table. |
+| `linear_model_summaries*.csv` | Model-level summaries. |
+| `linear_model_metadata*.csv` | Formulas, resolved terms, and fit metadata. |
+| `linear_model_adjusted_means*.csv` | Adjusted means table when enabled. Saved in the run folder for table-only runs, or under `Adjusted Means/` when adjusted-mean figures are written. |
+| `linear_model_adjusted_mean_comparisons*.csv` | Adjusted-mean contrast table when available. Saved in the run folder for table-only runs, or under `Adjusted Means/` when adjusted-mean figures are written. |
+| `Coefficient Forest*.svg` | Coefficient forest plot when `plot_coefficients=True`. |
+| `Adjusted Means/Adjusted Means <outcome>*.svg` | Adjusted-mean figures when `plot_adjusted_means=True`. |
+| `manifest.json` | Stable run summary for reuse and reporting. |
+| `../_runs_index.csv` | One-row-per-run index for linear-model pipeline runs; reruns with the same run label replace the matching index row. |
+| `! Overview Montage.png` | Overview montage when `montage=True`. |
+
+For the older table-only workflow, see
+[run_linear_model_pipeline](run_linear_model_pipeline.md).
+
+<a id="notes"></a>
+
+## Interpretation
 
 - `adjusted_means=True` or `plot_adjusted_means=True` needs a primary group
   column. Disable both for a covariate-only model run.
@@ -290,7 +333,9 @@ result = linear_model(
 - The saved manifest summarizes stable outputs. Statsmodels fit objects are not
   part of the stable pipeline output contract.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [run_linear_model_pipeline](run_linear_model_pipeline.md)
 - [adjusted_correlation](adjusted_correlation.md)

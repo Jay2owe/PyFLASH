@@ -46,6 +46,12 @@ print(exp.summary[["AnimalName", "Condition"]])
 print(result.keys())
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Confirm that the group labels match the imported table. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Result
 
 `from_dataframe` returns a PyFLASH-compatible object with a normalized

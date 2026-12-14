@@ -27,6 +27,12 @@ For group-comparison outputs, observed data are used to estimate an observed
 effect size and current sample sizes. Required sample size estimates are
 reported per group under the configured target power.
 
+## Example to inspect
+
+![Power curve with synthetic data](../gallery/images/plot_power_curve.svg){ loading=lazy }
+
+**Power curve.** Read the sample size required for the planned power at the assumed effect. [See the example and settings](../functions/plot_power_curve.md).
+
 ## Outputs
 
 Power-related outputs can include:

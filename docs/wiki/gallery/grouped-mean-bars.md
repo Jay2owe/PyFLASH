@@ -34,6 +34,12 @@ result = plot_mean_bars(
 print(result.keys())
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Compare the individual points with the average for each group. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Result
 
 The DataFrame adapter derives crossed internal conditions from `Diagnosis` and

@@ -53,3 +53,22 @@ older image, export, and pickle workflows remain compatible.
 - [Input object parameters](parameters/input-objects.md)
 - [Create a batch workflow](workflows/create-a-batch.md)
 - [Load a table with `from_dataframe`](gallery/load-table-with-from-dataframe.md)
+
+## Extract a subject or a group
+
+```python
+import PyFLASH as flash
+
+samples = flash.demo_data()
+experiment = flash.from_dataframe(samples, group_col="Condition", subject_col="AnimalName")
+subjects = experiment.to_dataframe()
+print(subjects.loc[subjects["Condition"] == "A", ["AnimalName", "Signal_MeanIntensity"]])
+print(list(experiment.summaries))
+result = flash.run_group_summary_pipeline(samples, measurement="Signal_MeanIntensity")
+print(result.name, result.df.columns)
+print(result.to_dataframe().set_index("Condition").at["B", "mean"])
+```
+
+`experiment.summary` is the primary subject table. `experiment.summaries` maps region names to tables. `experiment.condition_list` carries group definitions. The [group summary](practice.md) is a separate DataFrameTable with one row per group. Keep subject identifiers when comparing regions.
+
+![Two practice groups and their observations](gallery/images/practice-means.svg)

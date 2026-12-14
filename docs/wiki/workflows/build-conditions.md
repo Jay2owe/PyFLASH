@@ -111,6 +111,12 @@ exp = from_dataframe(
 )
 ```
 
+## Example to inspect
+
+![Condition key with synthetic data](../gallery/images/plot_condition_key.svg){ loading=lazy }
+
+**Condition key.** Check that the group names and colours match the comparison you intend to make. [See the example and settings](../functions/plot_condition_key.md).
+
 ## Outputs
 
 The builder returns a `groupList` object. It is an ordered collection of group

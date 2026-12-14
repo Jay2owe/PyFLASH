@@ -1,6 +1,9 @@
 # rhythm
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `rhythm` runs a saved rhythm-analysis pipeline in one of two modes:
 
@@ -14,9 +17,31 @@ creates an overview montage.
 
 Registry name: `rhythm_pipeline`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import rhythm
+
+result = rhythm(
+    batch,
+    data_cols=["Activity"],
+    time_col="ZT",
+    group_col="Diagnosis",
+    period=24,
+    run_label="activity_cosinor",
+)
+
+print(result["mode"])
+print(result["cosinor_parameters"].head())
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import rhythm
 
 rhythm(
@@ -55,14 +80,6 @@ rhythm(
 Common public arguments are shown. Internal underscore-prefixed queue arguments
 are reserved for PyFLASH.
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main input for saved PyFLASH analyses. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
-| `pandas.DataFrame` | Yes | Accepted for summary-table rhythm analyses when required columns are present. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -96,7 +113,15 @@ are reserved for PyFLASH.
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main input for saved PyFLASH analyses. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and output paths are available. |
+| `pandas.DataFrame` | Yes | Accepted for summary-table rhythm analyses when required columns are present. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `period_free` options
 
@@ -177,7 +202,56 @@ Parameter-mode returns also include:
 When `if_exists="skip"` reuses an existing run, the returned object is the cached
 manifest and may not include in-memory DataFrames.
 
-## Saved Outputs
+## Accessing results
+
+Assign the return value to `result` before running this block.
+
+```python
+print(result.keys())
+if "cosinor_parameters" in result:
+    print(result["cosinor_parameters"].head())
+```
+
+<a id="examples"></a>
+
+## Worked examples
+
+Cosinor mode:
+
+```python
+from PyFLASH import rhythm
+
+result = rhythm(
+    batch,
+    data_cols=["Activity"],
+    time_col="ZT",
+    group_col="Diagnosis",
+    period=24,
+    run_label="activity_cosinor",
+)
+
+print(result["mode"])
+print(result["cosinor_parameters"].head())
+```
+
+Parameter mode:
+
+```python
+result = rhythm(
+    batch,
+    phase_col="Acrophase",
+    param_cols=["Amplitude", "Mesor"],
+    radius_col="Amplitude",
+    group_col="Diagnosis",
+    screen=True,
+    gate="fdr",
+    run_label="acrophase_parameters",
+)
+```
+
+<a id="saved-outputs"></a>
+
+## Exporting results
 
 With `save=True`, files are written below:
 
@@ -213,42 +287,9 @@ Both modes write:
 | `../_runs_index.csv` | One-row-per-run index for rhythm runs; reruns with the same run label replace the matching index row. |
 | `! Overview Montage.png` | Overview montage when `montage=True`. |
 
-## Examples
+<a id="notes"></a>
 
-Cosinor mode:
-
-```python
-from PyFLASH import rhythm
-
-result = rhythm(
-    batch,
-    data_cols=["Activity"],
-    time_col="ZT",
-    group_col="Diagnosis",
-    period=24,
-    run_label="activity_cosinor",
-)
-
-print(result["mode"])
-print(result["cosinor_parameters"].head())
-```
-
-Parameter mode:
-
-```python
-result = rhythm(
-    batch,
-    phase_col="Acrophase",
-    param_cols=["Amplitude", "Mesor"],
-    radius_col="Amplitude",
-    group_col="Diagnosis",
-    screen=True,
-    gate="fdr",
-    run_label="acrophase_parameters",
-)
-```
-
-## Notes
+## Interpretation
 
 - Supplying `phase_col` selects parameter mode. Without `phase_col`, provide one
   or more measurement columns and `time_col` for cosinor mode.
@@ -256,7 +297,9 @@ result = rhythm(
 - Use `group_order` to make group colors and table order deterministic across
   runs.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [plot_cosinor](plot_cosinor.md)
 - [plot_acrophase_clock](plot_acrophase_clock.md)

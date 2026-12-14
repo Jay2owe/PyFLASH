@@ -1,6 +1,9 @@
 # plot_acrophase_clock
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_acrophase_clock` draws circular phase values on a polar clock. Use it for
 subject-level acrophase, activity onset, L5/M10 start time, or any other cyclic
@@ -8,30 +11,30 @@ time column.
 
 Registry name: `acrophase_clock`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_acrophase_clock(
-    exp,
+from PyFLASH.plotting import plot_acrophase_clock
+
+fig, stats = plot_acrophase_clock(
+    batch,
     phase_col="Acrophase (h)",
-    group_col="Condition",
+    group_col="Diagnosis",
     period=24,
-    radius_col="Amplitude",
-    save=True,
+    save=False,
+    return_data=True,
 )
+
+print(stats["groups"])
 ```
-<!-- gallery-example-code:end -->
 
-![plot_acrophase_clock example figure](../gallery/images/plot_acrophase_clock.svg)
+<a id="signature"></a>
 
-*Circular acrophase clock; the three groups cluster at different phases. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_acrophase_clock(
     experiment,
     phase_col="Acrophase (h)",
@@ -52,15 +55,6 @@ plot_acrophase_clock(
     return_data=False,
 )
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Uses `batch.summary`. |
-| `Experiment` | Yes | Uses `experiment.summary`. |
-| `MiniExperiment` | Yes | Works when its summary contains the needed phase column. |
-| `pandas.DataFrame` | Yes | Used directly as the subject-level frame. |
 
 ## Parameters
 
@@ -83,6 +77,13 @@ plot_acrophase_clock(
 | `dpi` | `int` | `600` | Save DPI. |
 | `return_data` | `bool` | `False` | Return circular statistics with the figure. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Uses `batch.summary`. |
+| `Experiment` | Yes | Uses `experiment.summary`. |
+| `MiniExperiment` | Yes | Works when its summary contains the needed phase column. |
+| `pandas.DataFrame` | Yes | Used directly as the subject-level frame. |
+
 ## Returns
 
 | Return value | Type | Meaning |
@@ -95,37 +96,20 @@ The `stats` dictionary includes `period`, per-group circular statistics, and
 either a `watson_williams` result when there are two or more groups or a
 `rayleigh` result for one group.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, the figure is saved through `save_fig()` to either
-`save_path` or the source object's standard figure folder. The default file stem
-is:
-
-```text
-<phase_col>_clock
-```
-
-The function also emits a structured circular-phase record through the
-describe/report layer when that layer is active.
-
-## Examples
-
-### Plot acrophase by group without saving
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_acrophase_clock
-
-fig, stats = plot_acrophase_clock(
-    batch,
-    phase_col="Acrophase (h)",
-    group_col="Diagnosis",
-    period=24,
-    save=False,
-    return_data=True,
-)
-
-print(stats["groups"])
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Use amplitude as the radius
 
@@ -154,7 +138,47 @@ figures = plot_acrophase_clock(
 print(figures.keys())
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_acrophase_clock(
+    exp,
+    phase_col="Acrophase (h)",
+    group_col="Condition",
+    period=24,
+    radius_col="Amplitude",
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_acrophase_clock example figure](../gallery/images/plot_acrophase_clock.svg)
+
+*Circular acrophase clock; the three groups cluster at different phases. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, the figure is saved through `save_fig()` to either
+`save_path` or the source object's standard figure folder. The default file stem
+is:
+
+```text
+<phase_col>_clock
+```
+
+The function also emits a structured circular-phase record through the
+describe/report layer when that layer is active.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - The function raises `ValueError` if `phase_col` is missing.
 - `phase_col` values are converted to numeric and rows with missing phase values
@@ -167,7 +191,9 @@ print(figures.keys())
 - Circular means wrap around the cycle. Times near 0 and times near `period`
   are neighbours.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Rhythm plots](../plot-types/rhythm-plots.md)
 - [Rhythm statistics](../statistics/rhythm.md)

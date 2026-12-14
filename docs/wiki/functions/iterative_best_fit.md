@@ -1,6 +1,9 @@
 # iterative_best_fit
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `iterative_best_fit` searches feature subsets for a linear regression model. It
 tests candidate predictor combinations for one dependent variable, scores them
@@ -10,9 +13,27 @@ parameters, and can save diagnostic/insight figures.
 This is a modelling function, not a manifested pipeline. It does not write
 pipeline manifests, run indexes, or montages.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH import iterative_best_fit
+
+formula, params = iterative_best_fit(
+    batch,
+    dependent_variable="Amplitude",
+    possible_predictors=["Age", "GFAP Mean", "IBA1 Mean"],
+    max_features=2,
+    save=False,
+)
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 from PyFLASH import iterative_best_fit
 
 iterative_best_fit(
@@ -51,14 +72,6 @@ Common public arguments are shown; the full source signature also includes
 verbosity plus raw-DataFrame adapter options such as `condition_col`,
 `animal_col`, `group_col`, `subject_col`, `groups`, and `dataframe_kwargs`.
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses `batch.summary` and `batch.fig_path` for saved plots. |
-| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and figure path are available. |
-| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -95,7 +108,15 @@ verbosity plus raw-DataFrame adapter options such as `condition_col`,
 | `group_list` | `groupList` or `None` | `None` | Optional group metadata for raw `DataFrame` input. Aliases: `groups`, legacy `conditions`. |
 | `dataframe_kwargs` | `dict` or `None` | `None` | Advanced options forwarded to the raw `DataFrame` adapter. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses `batch.summary` and `batch.fig_path` for saved plots. |
+| `Experiment` / `MiniExperiment` | Yes | Works when a summary table and figure path are available. |
+| `pandas.DataFrame` | Yes | Wrapped internally. Provide `group_col`, `group_cols`, `subject_col`, or `dataframe_kwargs` when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `normalize_method` options
 
@@ -153,32 +174,17 @@ If `filter_by` / `specificity` is a queue, the function returns a dictionary
 keyed by each filter value, with each value containing that filter's normal
 return object.
 
-## Saved Outputs
+## Accessing results
 
-`iterative_best_fit` only saves figures. It does not save CSV tables,
-`manifest.json`, `_runs_index.csv`, or `! Overview Montage.png`.
+Assign the default returned tuple to result. The first item identifies the fitted family.
 
-With `save=True` and `plot=True`, figures are written below:
-
-```text
-<fig_path>/Modelling/
+```python
+print(result[0])
 ```
 
-When a row filter is supplied, PyFLASH adds a filter subfolder/tag using the
-same naming helpers as other modelling plots.
+<a id="examples"></a>
 
-| Output | Meaning |
-|---|---|
-| `Best Iterative Model for <dependent_variable>*.svg` | Main best-fit diagnostic figure. |
-| Per-predictor diagnostic figures | Plots for selected and top predictor relationships when generated. |
-| Feature-addition insight figures | Optional insight figures when `plot_insights=True`. |
-
-All detailed result tables are returned in memory when `return_details=True`; if
-you need persisted tables and manifests, use [iterative_model_sweep](iterative_model_sweep.md)
-for classification sweeps or [linear_model](linear_model.md) for manifested
-linear models.
-
-## Examples
+## Worked examples
 
 Legacy tuple return:
 
@@ -213,7 +219,36 @@ print(result["best_model"])
 print(result["best_score"])
 ```
 
-## Notes
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+`iterative_best_fit` only saves figures. It does not save CSV tables,
+`manifest.json`, `_runs_index.csv`, or `! Overview Montage.png`.
+
+With `save=True` and `plot=True`, figures are written below:
+
+```text
+<fig_path>/Modelling/
+```
+
+When a row filter is supplied, PyFLASH adds a filter subfolder/tag using the
+same naming helpers as other modelling plots.
+
+| Output | Meaning |
+|---|---|
+| `Best Iterative Model for <dependent_variable>*.svg` | Main best-fit diagnostic figure. |
+| Per-predictor diagnostic figures | Plots for selected and top predictor relationships when generated. |
+| Feature-addition insight figures | Optional insight figures when `plot_insights=True`. |
+
+All detailed result tables are returned in memory when `return_details=True`; if
+you need persisted tables and manifests, use [iterative_model_sweep](iterative_model_sweep.md)
+for classification sweeps or [linear_model](linear_model.md) for manifested
+linear models.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - This function is useful for exploratory regression feature selection. It is not
   a substitute for a pre-specified inferential model.
@@ -224,7 +259,9 @@ print(result["best_score"])
 - Saved figures and returned details are intentionally separate: disabling
   `save` does not prevent the model search from returning results.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [linear_model](linear_model.md)
 - [run_linear_model_pipeline](run_linear_model_pipeline.md)

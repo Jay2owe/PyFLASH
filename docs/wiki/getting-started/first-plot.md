@@ -38,6 +38,12 @@ plot_mean_bars(
 )
 ```
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Compare the group means and individual points. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Check It Worked
 
 - With `save=False`, the call returns without creating figure files.

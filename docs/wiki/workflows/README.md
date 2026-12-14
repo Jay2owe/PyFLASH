@@ -29,6 +29,12 @@ references; each page links to the detailed function and output pages.
 | [Export Excel workbooks](export-excel-workbooks.md) | You need collaborator-friendly `.xlsx` summaries from a `Batch`. |
 | [Use the Streamlit UI](use-the-streamlit-ui.md) | You prefer the optional point-and-click interface for loading, plotting, and exporting. |
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Start by comparing the group averages with individual observations. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Related References
 
 - [Getting started](../getting-started/README.md)

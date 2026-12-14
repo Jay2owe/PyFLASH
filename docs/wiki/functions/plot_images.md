@@ -1,26 +1,9 @@
 # plot_images
 
-## Example figure
 
-![Inspect the two generated fields before picking a panel](../gallery/images/plot_images.svg)
+<a id="summary"></a>
 
-Inspect the two generated fields before picking a panel. Change preview_max_dim to control preview detail.
-
-Start in the [practice examples folder](../examples/README.md).
-
-```python
-from image_examples import build_images
-from PyFLASH.plotting import plot_images
-
-batch = build_images("practice")
-plot_images(
-    batch, markers=["DAPI"], image_backend="pil",
-    save=True, show=False, fast_loading=True, preview_max_dim=240,
-    progress=False,
-)
-```
-
-## Summary
+## Overview
 
 `plot_images` draws a grid of imported microscopy images from a `Batch` or
 `Experiment` image table. Use it to browse source images, make quick marker/ROI
@@ -28,9 +11,29 @@ panels, add merged marker panels, draw ROI outlines, or save image QC figures.
 
 Registry name: `images`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH.plotting import plot_images
+
+fig = plot_images(
+    batch,
+    markers=["DAPI"],
+    subject_filter="Mouse_01",
+    save=False,
+    show=False,
+)
+
+print(fig.PyFLASH_image_df[["AnimalName", "Marker", "ROI"]])
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 plot_images(
     experiment,
     markers=None,
@@ -67,15 +70,6 @@ plot_images(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input when images were imported. Uses `getImageTable()` or `.images`. |
-| `Experiment` | Yes | Uses the experiment image table and image figure folder. |
-| `MiniExperiment` | Usually no | Only works if the object has compatible image-table attributes. Flat CSV data are not enough. |
-| `pandas.DataFrame` | No | The function needs image paths plus save-path methods, not just summary rows. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -111,7 +105,16 @@ plot_images(
 | `image_workers` | `int`, `"auto"`, or `None` | `None` | Parallel image-loading workers. |
 | `progress` | `bool` | `True` | Show progress for prepare, filter, load, render, and save steps. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input when images were imported. Uses `getImageTable()` or `.images`. |
+| `Experiment` | Yes | Uses the experiment image table and image figure folder. |
+| `MiniExperiment` | Usually no | Only works if the object has compatible image-table attributes. Flat CSV data are not enough. |
+| `pandas.DataFrame` | No | The function needs image paths plus save-path methods, not just summary rows. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `tile_gap_units` options
 
@@ -144,31 +147,20 @@ The returned figure has useful attributes:
 | `fig.PyFLASH_save_path` | Saved figure path, or `None` when `save=False`. |
 | `fig.PyFLASH_image_adjustments` | Effective brightness/contrast settings used. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, the function creates save paths if needed and writes one
-figure under `experiment.image_fig_path`. The file name is derived from the
-filtered image table and includes `"merged"` when `merge=True`.
-
-No image files are copied by `plot_images`; it reads from `ImagePath`.
-
-## Examples
-
-### Browse one marker without writing files
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_images
-
-fig = plot_images(
-    batch,
-    markers=["DAPI"],
-    subject_filter="Mouse_01",
-    save=False,
-    show=False,
-)
-
-print(fig.PyFLASH_image_df[["AnimalName", "Marker", "ROI"]])
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Save a merged marker panel with ROI outlines
 
@@ -197,7 +189,41 @@ fig = plot_images(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+![Inspect the two generated fields before picking a panel](../gallery/images/plot_images.svg)
+
+Inspect the two generated fields before picking a panel. Change preview_max_dim to control preview detail.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from image_examples import build_images
+from PyFLASH.plotting import plot_images
+
+batch = build_images("practice")
+plot_images(
+    batch, markers=["DAPI"], image_backend="pil",
+    save=True, show=False, fast_loading=True, preview_max_dim=240,
+    progress=False,
+)
+```
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, the function creates save paths if needed and writes one
+figure under `experiment.image_fig_path`. The file name is derived from the
+filtered image table and includes `"merged"` when `merge=True`.
+
+No image files are copied by `plot_images`; it reads from `ImagePath`.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - The function raises `ValueError` when no imported images exist or filters
   remove every image row.
@@ -210,7 +236,9 @@ fig = plot_images(
 - Use `plot_representative_images` when you need a curated figure and copied
   source-image assets.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Image panels](../plot-types/image-panels.md)
 - [Image table](../data-structures/image-table.md)

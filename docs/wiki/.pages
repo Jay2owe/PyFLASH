@@ -1,18 +1,19 @@
 nav:
   - Home: README.md
-  - Use the app: app.md
-  - Start with Python: getting-started
-  - API Reference: api-reference.md
-  - Object Model: object-model.md
+  - Practice datasets: practice.md
+  - Using the application: app.md
+  - Using Python: getting-started
+  - Analysis functions: api-reference.md
+  - Objects and results: object-model.md
   - Object Types: object-types
   - Data Structures: data-structures
   - Parameters: parameters
-  - Plot Types: plot-types
-  - Functions: functions
+  - Plotting: plot-types
+  - Function index: functions
   - Statistics: statistics
-  - Outputs: outputs
-  - Workflows: workflows
-  - Gallery: gallery
+  - Importing and exporting: outputs
+  - Worked examples: workflows
+  - Plot gallery: gallery
   - Concepts: concepts
   - Troubleshooting: troubleshooting
   - Glossary: glossary

@@ -1,6 +1,9 @@
 # plot_regressions
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_regressions` draws scatter plots with fitted regression lines for one
 `x` column against one `y` column. It is registered as `regressions`.
@@ -8,34 +11,30 @@
 Use it to inspect the data behind a selected relationship, either as one plot
 per group or as a combined overlay.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_regressions(exp, x="x1", y="Signal", combine=True, save=True)
+from PyFLASH.plotting import plot_regressions
+
+fits = plot_regressions(
+    batch,
+    x="Age",
+    y="GFAP_Count",
+    normalize_x=False,
+    normalize_y=False,
+    save=False,
+)
 ```
-<!-- gallery-example-code:end -->
 
-![plot_regressions example figure](../gallery/images/plot_regressions.svg)
+<a id="signature"></a>
 
-*`x1` vs `Signal` regression with the three groups overlaid. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_regressions(experiment, x, y, by='conditions', factor=None, test='pearsonr', normalize_x=True, normalize_y=True, specificity=None, filter_by=None, roi=None, save=True, combine=False, split_by=None, x_range=None, y_range=None, xmin=None, xmax=None, ymin=None, ymax=None, clip_fit_line=True, share_axes=True, margin=0.1, auto_style=None, style_cycle=None, point_size=None, point_alpha=None, point_edge=None, point_linewidth=None, line_width=None, conditions=None, condition_col='Condition', factor_cols=None, animal_col='AnimalName', group_list=None, groups=None, group_col=None, group_cols=None, subject_col=None, dataframe_kwargs=None)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. |
-| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
-| `MiniExperiment` | Yes | Works for summary-style data. |
-| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
 
 ## Parameters
 
@@ -59,6 +58,13 @@ plot_regressions(experiment, x, y, by='conditions', factor=None, test='pearsonr'
 | `line_width` | number or `None` | `None` | Regression line width override. `None` uses the active PyFLASH style default. |
 | `save` | bool | `True` | Write SVG figures to disk. |
 
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. |
+| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
+| `MiniExperiment` | Yes | Works for summary-style data. |
+| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
+
 ## Returns
 
 | Return value | Type | Meaning |
@@ -72,24 +78,19 @@ plot_regressions(experiment, x, y, by='conditions', factor=None, test='pearsonr'
 When `combine=True`, the same axes receives multiple group fits and the
 teardown writes or closes the combined figure after the final group.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, PyFLASH writes SVG files below the input object's figure
-folder in `Regressions/`. Separate figures are named like:
+Assign the default single-call return value to `result` before running this block.
 
-```text
-<x> vs <y> (<group>) <method>.svg
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
 
-Combined figures are named like:
+<a id="examples"></a>
 
-```text
-<x> vs <y> (Combined) <method>.svg
-```
-
-Filter, factor, and ROI suffixes are included when those options are active.
-
-## Examples
+## Worked examples
 
 Minimal preview:
 
@@ -138,7 +139,44 @@ for (x_col, y_col), result in queued.items():
     print(x_col, y_col, result)
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_regressions(exp, x="x1", y="Signal", combine=True, save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_regressions example figure](../gallery/images/plot_regressions.svg)
+
+*`x1` vs `Signal` regression with the three groups overlaid. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, PyFLASH writes SVG files below the input object's figure
+folder in `Regressions/`. Separate figures are named like:
+
+```text
+<x> vs <y> (<group>) <method>.svg
+```
+
+Combined figures are named like:
+
+```text
+<x> vs <y> (Combined) <method>.svg
+```
+
+Filter, factor, and ROI suffixes are included when those options are active.
+
+<a id="notes"></a>
+
+## Interpretation
 
 The function coerces both plotted columns to numeric values and drops incomplete
 pairs before fitting. If a group has fewer than two complete pairs, it draws no
@@ -151,7 +189,9 @@ or [`plot_multivariable_regression_matrix`](plot_multivariable_regression_matrix
 This registry entry is describe-layer `covered`: when `PyFLASH.report` is
 active, each group fit emits a structured correlation record.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Regression Plots](../plot-types/regression-plots.md)
 - [Matrix Plots](../plot-types/matrix-plots.md)

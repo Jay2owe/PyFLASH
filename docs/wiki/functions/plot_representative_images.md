@@ -1,26 +1,9 @@
 # plot_representative_images
 
-## Example figure
 
-![Compare the selected fields by group](../gallery/images/plot_representative_images.svg)
+<a id="summary"></a>
 
-Compare the selected fields by group. The selection table determines which images appear.
-
-Start in the [practice examples folder](../examples/README.md).
-
-```python
-from image_examples import build_images
-from PyFLASH.plotting import plot_representative_images
-
-batch = build_images("practice")
-plot_representative_images(
-    batch, markers=["DAPI"], image_backend="pil",
-    save=True, show=False, fast_loading=True, preview_max_dim=240,
-    progress=False, block_by="all",
-)
-```
-
-## Summary
+## Overview
 
 `plot_representative_images` draws a panel from stored representative image
 selections. It is the function to use after representative images have been
@@ -28,9 +11,28 @@ selected in the UI or stored on the source object as `representative_images`.
 
 Registry name: `representative_images`.
 
-## Signature
+## Quick example
+
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
+from PyFLASH.plotting import plot_representative_images
+
+fig = plot_representative_images(
+    batch,
+    markers=["DAPI"],
+    save=False,
+    show=False,
+)
+
+print(fig.PyFLASH_image_df[["Condition", "AnimalName", "ROI"]])
+```
+
+<a id="signature"></a>
+
+## Syntax
+
+```text
 plot_representative_images(
     source,
     markers=None,
@@ -55,15 +57,6 @@ Common keyword arguments in `**kwargs` include `save`, `show`, `verbose`,
 `scale_bar_units`, `image_width_microns`, `pixel_size`, `tile_size`, `tile_gap`,
 `tile_gap_units`, `title`, `block_layout`, `block_by`, and `stack_by`.
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses `representative_images`, image table, and `representative_path`. |
-| `Experiment` | Yes | Works when representative selections and image paths are available. |
-| `MiniExperiment` | Usually no | Flat CSV objects do not normally carry imported image selections. |
-| `pandas.DataFrame` | No | The function needs an object with representative selections and image paths. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -87,7 +80,16 @@ Common keyword arguments in `**kwargs` include `save`, `show`, `verbose`,
 | `stack_by` | `str` or `None` | `None` | Alias route to `block_by`. |
 | `block_layout` | `str` | `"horizontal"` | Layout mode for representative blocks. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses `representative_images`, image table, and `representative_path`. |
+| `Experiment` | Yes | Works when representative selections and image paths are available. |
+| `MiniExperiment` | Usually no | Flat CSV objects do not normally carry imported image selections. |
+| `pandas.DataFrame` | No | The function needs an object with representative selections and image paths. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `image_backend` options
 
@@ -114,36 +116,20 @@ The returned figure has these PyFLASH attributes:
 | `fig.PyFLASH_save_path` | Saved figure path, or `None` when `save=False`. |
 | `fig.PyFLASH_image_adjustments` | Effective image adjustments. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, the function writes:
-
-- a representative figure named `representative_images.svg`, or
-  `representative_images_by_<block>.svg` when grouped by another block;
-- the same figure stem with `_merged` appended when `merge=True`;
-- `representative_image.csv`, with selection metadata and copied-image names;
-- copied image files for the selected marker/condition/animal/ROI rows.
-
-The export folder is under `source.representative_path`, then source or
-experiment name, then the marker set. If `subject_filter` is set, a filtered
-subfolder is added. Alias: `animal_filter`.
-
-## Examples
-
-### Render stored selections without saving
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_representative_images
-
-fig = plot_representative_images(
-    batch,
-    markers=["DAPI"],
-    save=False,
-    show=False,
-)
-
-print(fig.PyFLASH_image_df[["Condition", "AnimalName", "ROI"]])
+if isinstance(result, dict):
+    print(list(result))
+else:
+    print(result.axes)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Save a merged representative panel
 
@@ -173,7 +159,47 @@ fig = plot_representative_images(
 print(fig.PyFLASH_save_path)
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+![Compare the selected fields by group](../gallery/images/plot_representative_images.svg)
+
+Compare the selected fields by group. The selection table determines which images appear.
+
+Start in the [practice examples folder](../examples/README.md).
+
+```python
+from image_examples import build_images
+from PyFLASH.plotting import plot_representative_images
+
+batch = build_images("practice")
+plot_representative_images(
+    batch, markers=["DAPI"], image_backend="pil",
+    save=True, show=False, fast_loading=True, preview_max_dim=240,
+    progress=False, block_by="all",
+)
+```
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, the function writes:
+
+- a representative figure named `representative_images.svg`, or
+  `representative_images_by_<block>.svg` when grouped by another block;
+- the same figure stem with `_merged` appended when `merge=True`;
+- `representative_image.csv`, with selection metadata and copied-image names;
+- copied image files for the selected marker/condition/animal/ROI rows.
+
+The export folder is under `source.representative_path`, then source or
+experiment name, then the marker set. If `subject_filter` is set, a filtered
+subfolder is added. Alias: `animal_filter`.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - The function raises `ValueError` if no representative images have been
   selected or if stored selections no longer match imported image rows.
@@ -183,7 +209,9 @@ print(fig.PyFLASH_save_path)
 - Use `plot_images` for browsing all imported images before choosing
   representative selections.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Image panels](../plot-types/image-panels.md)
 - [Image table](../data-structures/image-table.md)

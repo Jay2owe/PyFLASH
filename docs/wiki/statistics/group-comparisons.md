@@ -42,6 +42,12 @@ If ROI-level inputs are not available or a nested model cannot be fitted, the
 pipeline falls back to the `auto` engine for that marker and records the engine
 used in the output.
 
+## Example to inspect
+
+![Mean bars with synthetic data](../gallery/images/plot_mean_bars.svg){ loading=lazy }
+
+**Mean bars.** Compare differences in means with within-group variability. [See the example and settings](../functions/plot_mean_bars.md).
+
 ## Outputs
 
 Common output columns include:

@@ -136,6 +136,12 @@ female_male = linear_model(
 )
 ```
 
+## Example to inspect
+
+![Association coefficients with synthetic data](../gallery/images/plot_association_coefficients.svg){ loading=lazy }
+
+**Association coefficients.** Check the coefficient direction and uncertainty for each term in the model. [See the example and settings](../functions/plot_association_coefficients.md).
+
 ## Outputs
 
 With `save=True`, the run folder is:

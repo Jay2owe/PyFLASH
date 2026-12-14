@@ -1,5 +1,7 @@
 # Analyse and plot microscopy measurements
 
+[Summarise subjects and plot the group means](practice.md) with the offline practice data.
+
 ## Use the app
 
 [Open PyFLASH](getting-started/launch-the-ui.md) and [choose data, review results and save a figure](app.md).

@@ -1,6 +1,9 @@
 # plot_multivariable_regression_matrix
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_multivariable_regression_matrix` draws heatmaps where each cell is a
 joint regression model, such as `outcome ~ predictor_1 + predictor_2`. It is
@@ -9,40 +12,29 @@ registered as `multivariable_regression_matrix`.
 Use it to compare many outcomes against named predictor sets while keeping the
 model results inspectable from Python.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_multivariable_regression_matrix(
-    exp,
-    filtered_columns=["Signal"],
-    predictors={"Predictors": ["x1", "x2"]},
-    by="all",
-    save=True,
+from PyFLASH.plotting import plot_multivariable_regression_matrix
+
+out = plot_multivariable_regression_matrix(
+    batch,
+    data_cols=["GFAP_Count", "Iba1_Count"],
+    predictors={"Age model": ["Age", "AgeSquared"]},
+    split_by="all",
+    save=False,
 )
 ```
-<!-- gallery-example-code:end -->
 
-![plot_multivariable_regression_matrix example figure](../gallery/images/plot_multivariable_regression_matrix.svg)
+<a id="signature"></a>
 
-*Joint regression of `Signal` on predictors `x1`+`x2` (model R²). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_multivariable_regression_matrix(experiment, filtered_columns=None, data_cols=None, predictors=None, by='conditions', factor=None, specificity=None, split_by=None, filter_by=None, roi=None, save=True, column_strings=None, regex_string=None, exclude='', data_col_contains=None, data_col_regex=None, data_col_exclude=None, min_n=None, value='r2', correction='fdr', alpha=0.05, tick_label_size=20, cmap=None, palette=None, conditions=None, condition_col='Condition', factor_cols=None, animal_col='AnimalName', group_list=None, groups=None, group_col=None, group_cols=None, subject_col=None, dataframe_kwargs=None, combine_conditions=True, column_order=None, predictor_order=None, share_columns_across_panels=True, blank_panel_on_nan=False)
 ```
-
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. |
-| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
-| `MiniExperiment` | Yes | Works for summary-style data. |
-| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
 
 ## Parameters
 
@@ -65,7 +57,16 @@ plot_multivariable_regression_matrix(experiment, filtered_columns=None, data_col
 | `blank_panel_on_nan` | bool | `False` | Keep invalid cells as NaN instead of dropping empty axes. |
 | `save` | bool | `True` | Write one combined SVG figure. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. |
+| `Experiment` | Yes | Works with `.summary`, `.condition_list`, and figure paths. |
+| `MiniExperiment` | Yes | Works for summary-style data. |
+| `pandas.DataFrame` | Yes | Wrapped internally; pass `group_col` and `subject_col` when needed. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `value` options
 
@@ -103,20 +104,19 @@ Each model payload includes keys such as `n`, `r2`, `adj_r2`, `f`, `p`, `q`,
 `df_model`, `df_resid`, `coefficients`, `rank`, `rank_deficient`,
 `predictor_set`, and `predictors`.
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, PyFLASH writes one SVG figure below the input object's figure
-folder, usually in:
+Assign the default single-call return value to `result` before running this block.
 
-```text
-Multivariable Regression/Matrices/
+```python
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
 
-The filename begins with `Multivariable Regression Matrix` and includes the
-panel names plus any filter, factor, or ROI suffix. The standalone plot does
-not write model CSVs; use the returned `outputs` dictionary for model tables.
+<a id="examples"></a>
 
-## Examples
+## Worked examples
 
 Minimal model matrix:
 
@@ -154,7 +154,46 @@ model = out["Combined"]["models"]["Signal ~ PairA"]
 print(model["r2"], model["q"], model["coefficients"])
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_multivariable_regression_matrix(
+    exp,
+    filtered_columns=["Signal"],
+    predictors={"Predictors": ["x1", "x2"]},
+    by="all",
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_multivariable_regression_matrix example figure](../gallery/images/plot_multivariable_regression_matrix.svg)
+
+*Joint regression of `Signal` on predictors `x1`+`x2` (model R²). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, PyFLASH writes one SVG figure below the input object's figure
+folder, usually in:
+
+```text
+Multivariable Regression/Matrices/
+```
+
+The filename begins with `Multivariable Regression Matrix` and includes the
+panel names plus any filter, factor, or ROI suffix. The standalone plot does
+not write model CSVs; use the returned `outputs` dictionary for model tables.
+
+<a id="notes"></a>
+
+## Interpretation
 
 Predictor sets are validated against the active summary table. Missing
 predictor names raise a `ValueError`, and duplicate predictor-set labels are not
@@ -167,7 +206,9 @@ Rank-deficient designs are reported through `rank_deficient` rather than hidden.
 This registry entry is describe-layer `covered`: when `PyFLASH.report` is
 active, each valid model emits a structured multivariable regression record.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Regression Plots](../plot-types/regression-plots.md)
 - [`plot_regressions`](plot_regressions.md)

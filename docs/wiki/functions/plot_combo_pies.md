@@ -1,6 +1,9 @@
 # plot_combo_pies
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_combo_pies` counts mutually exclusive marker-combination signatures and
 displays them as pies or a combined stacked bar chart. Use it for precomputed
@@ -9,23 +12,28 @@ category.
 
 Registry name: `combo_pies`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_combo_pies(exp, marker="Marker1", family="comboany", save=True)
+from PyFLASH.plotting import plot_combo_pies
+
+result = plot_combo_pies(
+    batch,
+    marker="GFAP",
+    family="VolComboAny",
+    save=False,
+)
+
+print(result["pie_counts"])
 ```
-<!-- gallery-example-code:end -->
 
-![plot_combo_pies example figure](../gallery/images/plot_combo_pies.svg)
+<a id="signature"></a>
 
-*`Marker1` colocalisation-combo composition (group C). Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_combo_pies(
     experiment,
     marker,
@@ -55,15 +63,6 @@ plot_combo_pies(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Reads `experiment.data[marker].df`. |
-| `Experiment` | Yes | Works when marker combo-family columns are present. |
-| `MiniExperiment` | Sometimes | Works only if marker combo columns exist in a compatible marker table. |
-| `pandas.DataFrame` | No | This wrapper does not accept raw tables directly. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -89,7 +88,16 @@ plot_combo_pies(
 | `bottom_ticks`, `bottom_tick_labels` | `bool` | `False` | Tick visibility in stacked-bar mode. |
 | `auto_style`, `style_cycle` | style controls | `None`, `None` | Apply hatch/fill styles for groups sharing colours. `None` uses the active style default. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Reads `experiment.data[marker].df`. |
+| `Experiment` | Yes | Works when marker combo-family columns are present. |
+| `MiniExperiment` | Sometimes | Works only if marker combo columns exist in a compatible marker table. |
+| `pandas.DataFrame` | No | This wrapper does not accept raw tables directly. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `plot_format` options
 
@@ -105,31 +113,19 @@ plot_combo_pies(
 | `result` | `dict` | Standard PyFLASH iterator result. Includes labels, counts, percentages, group, and subject count. |
 | `result` | `dict` | Queue mode returns dictionaries keyed by ROI, row filter, or `(marker, family)` tuple. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, output goes under a `ComboPies` plot folder. Pie mode saves one
-figure per group. Bar mode saves one combined stacked-bar figure. Saved names
-include the marker, combo-family prefix, unit tag, optional collapse suffix,
-row-filter suffix, and ROI suffix.
-
-No tables are written.
-
-## Examples
-
-### Plot the default pooled combo family
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_combo_pies
-
-result = plot_combo_pies(
-    batch,
-    marker="GFAP",
-    family="VolComboAny",
-    save=False,
-)
-
-print(result["pie_counts"])
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Use a stacked bar view
 
@@ -158,7 +154,36 @@ plot_combo_pies(
 )
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_combo_pies(exp, marker="Marker1", family="comboany", save=True)
+```
+<!-- gallery-example-code:end -->
+
+![plot_combo_pies example figure](../gallery/images/plot_combo_pies.svg)
+
+*`Marker1` colocalisation-combo composition (group C). Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, output goes under a `ComboPies` plot folder. Pie mode saves one
+figure per group. Bar mode saves one combined stacked-bar figure. Saved names
+include the marker, combo-family prefix, unit tag, optional collapse suffix,
+row-filter suffix, and ROI suffix.
+
+No tables are written.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - Supported family names are normalized internally, so legacy casing such as
   `"VolComboAny"` is accepted.
@@ -169,7 +194,9 @@ plot_combo_pies(
 - The plot is describe-layer exempt because it reports descriptive
   proportions, not a statistical comparison.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Colocalisation and composition plots](../plot-types/colocalisation-plots.md)
 - [Marker tables](../data-structures/marker-tables.md)

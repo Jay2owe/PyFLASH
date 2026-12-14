@@ -1,6 +1,9 @@
 # plot_radar
 
-## Summary
+
+<a id="summary"></a>
+
+## Overview
 
 `plot_radar` draws radar, or spider, plots across three or more numeric summary
 columns. It can plot one polygon per condition or factor, overlay all groups on
@@ -9,33 +12,28 @@ shared scale.
 
 Registry name: `radar`.
 
-## Example figure
+## Quick example
 
-<!-- gallery-example-code:start -->
-Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+Use a loaded [batch](../object-types/batch.md) for this example.
 
 ```python
-P.plot_radar(
-    exp,
-    filtered_columns=[
-        "Marker1_Count",
-        "Marker2_Count",
-        "Marker3_Count",
-        "Marker1_IntDenMean",
-    ],
+from PyFLASH.plotting import plot_radar
+
+result = plot_radar(
+    batch,
+    data_cols=["GFAP_Count", "Iba1_Count", "DAPI_Volume"],
     combine=True,
-    save=True,
+    save=False,
 )
+
+print(result["group"])
 ```
-<!-- gallery-example-code:end -->
 
-![plot_radar example figure](../gallery/images/plot_radar.svg)
+<a id="signature"></a>
 
-*Marker-profile radar for groups A/B/C. Rendered from the [synthetic example dataset](../examples/README.md).*
+## Syntax
 
-## Signature
-
-```python
+```text
 plot_radar(
     experiment,
     filtered_columns=None,
@@ -96,15 +94,6 @@ plot_radar(
 )
 ```
 
-## Input Object Types
-
-| Object type | Accepted? | Notes |
-|---|---:|---|
-| `Batch` | Yes | Main supported input. Uses `.summary` or ROI-specific `.summaries`. |
-| `Experiment` | Yes | Works when summary and condition metadata are present. |
-| `MiniExperiment` | Yes | Works after processing into a summary-style object. |
-| `pandas.DataFrame` | Yes | Wrapped with `from_dataframe`; provide `group_col`, `group_cols`, or `group_list`. |
-
 ## Parameters
 
 | Parameter | Type | Default | Meaning |
@@ -138,7 +127,16 @@ plot_radar(
 | `group_col`, `group_cols`, `subject_col`, `group_list`, `dataframe_kwargs` | raw DataFrame controls | varies | Used only when `experiment` is a raw `pandas.DataFrame`. |
 | `_scale_reference`, `_resolved_columns` | internal use | `None`, `None` | Internal queue helpers used to share scale and resolved columns across queued radar calls. |
 
-## Parameter Options
+| Object type | Accepted? | Notes |
+|---|---:|---|
+| `Batch` | Yes | Main supported input. Uses `.summary` or ROI-specific `.summaries`. |
+| `Experiment` | Yes | Works when summary and condition metadata are present. |
+| `MiniExperiment` | Yes | Works after processing into a summary-style object. |
+| `pandas.DataFrame` | Yes | Wrapped with `from_dataframe`; provide `group_col`, `group_cols`, or `group_list`. |
+
+<a id="parameter-options"></a>
+
+## Methods and presets
 
 ### `statistic` options
 
@@ -158,30 +156,19 @@ plot_radar(
 | `result` | `dict` | Standard PyFLASH iterator result. Keys include `radar`, `group`, the compatibility subject-count key `n_animals`, `values`, `raw_values`, and `animal_values`. |
 | `result` | `dict` | ROI or filter-queue mode returns dictionaries keyed by ROI or filter value. |
 
-## Saved Outputs
+## Accessing results
 
-With `save=True`, figures are saved under a `Radar` plot folder. Combined mode
-saves one `Radar <statistic> Combined...` figure. Separate mode saves one
-`Radar <statistic> <group>...` figure per condition or factor value.
-
-No statistics tables are written.
-
-## Examples
-
-### Plot explicit columns from a Batch
+Assign the default single-call return value to `result` before running this block.
 
 ```python
-from PyFLASH.plotting import plot_radar
-
-result = plot_radar(
-    batch,
-    data_cols=["GFAP_Count", "Iba1_Count", "DAPI_Volume"],
-    combine=True,
-    save=False,
-)
-
-print(result["group"])
+print(list(result))
+for key, value in result.items():
+    print(key, type(value).__name__)
 ```
+
+<a id="examples"></a>
+
+## Worked examples
 
 ### Plot one factor and include subject markers
 
@@ -210,7 +197,45 @@ result = plot_radar(
 print(result["values"])
 ```
 
-## Notes
+<a id="example-figure"></a>
+
+## Visualisation
+
+<!-- gallery-example-code:start -->
+Gallery render call (after `ex = build_example_data(fig_path=TMP)`, `exp = ex.experiment`, and `P = PyFLASH.plotting`):
+
+```python
+P.plot_radar(
+    exp,
+    filtered_columns=[
+        "Marker1_Count",
+        "Marker2_Count",
+        "Marker3_Count",
+        "Marker1_IntDenMean",
+    ],
+    combine=True,
+    save=True,
+)
+```
+<!-- gallery-example-code:end -->
+
+![plot_radar example figure](../gallery/images/plot_radar.svg)
+
+*Marker-profile radar for groups A/B/C. Rendered from the [synthetic example dataset](../examples/README.md).*
+
+<a id="saved-outputs"></a>
+
+## Exporting results
+
+With `save=True`, figures are saved under a `Radar` plot folder. Combined mode
+saves one `Radar <statistic> Combined...` figure. Separate mode saves one
+`Radar <statistic> <group>...` figure per condition or factor value.
+
+No statistics tables are written.
+
+<a id="notes"></a>
+
+## Interpretation
 
 - At least three numeric columns must remain after filtering, or the function
   raises `ValueError`.
@@ -222,7 +247,9 @@ print(result["values"])
 - `animal_values` in the result contains per-subject radar values when subject
   markers are enabled.
 
-## See Also
+<a id="see-also"></a>
+
+## Related functions
 
 - [Column selection](../parameters/column-selection.md)
 - [Filter By and row filters](../parameters/specificity.md)
