@@ -67,4 +67,4 @@ and thresholds. See also: [Config](../object-types/config.md).
 ## PLOT_REGISTRY
 
 The short-name registry that maps spec `type` values to plotting or pipeline
-callables. See also: [Plot registry](../developer/plot-registry.md).
+callables.

@@ -3340,6 +3340,20 @@ class Experiment:
     def __repr__(self):
         return f"Experiment('{self.name}', markers={list(self.markers)})"
 
+    def to_dataframe(self, region=None):
+        """One row per subject and region, or the chosen region's original summary."""
+        import pandas as pd
+        if region is not None:
+            return self.summaries[region].copy()
+        if not getattr(self, "summaries", None):
+            return self.summary.copy()
+        return pd.concat([table.assign(region=name) for name, table in self.summaries.items()],
+                         ignore_index=True, sort=False)
+
+    def to_csv(self, path, region=None, *, index=False, **options):
+        """Save the same table as to_dataframe without a synthetic row index."""
+        self.to_dataframe(region).to_csv(path, index=index, **options)
+
 
 class MiniExperiment(Experiment):
     """Lightweight experiment — flat CSV folder, no marker subfolders."""

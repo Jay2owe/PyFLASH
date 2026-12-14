@@ -99,5 +99,4 @@ Most output files land below:
 - [Build groups](build-conditions.md)
 - [Plot from a spec](plot-from-spec.md)
 - [Export Excel workbooks](export-excel-workbooks.md)
-- [Streamlit-free UI services](../developer/ui-services.md)
 - [UI troubleshooting](../troubleshooting/ui-problems.md)

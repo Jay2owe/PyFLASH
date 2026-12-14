@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+Summarise repeated measurements by subject and export group statistics.
+
 ## 0.4.0 - 2026-12-10
 
 - Launch the PyFLASH app with the Python module command and follow the Windows quick start.

@@ -11,9 +11,18 @@ Usage:
     batch = load_state("my_batch.pkl")
 """
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
+
+def demo_data():
+    """Return the twelve synthetic subjects used in the two-group tutorial."""
+    from io import StringIO
+    import pandas as pd
+    return pd.read_csv(StringIO("AnimalName,Condition,DAPI_MeanIntensity,Signal_MeanIntensity\nA01,A,49.991748046875,39.545849609375\nA02,A,49.96357421875,40.08095703125\nA03,A,49.931103515625,40.6083984375\nA04,A,49.95693359375,41.164794921875\nA05,A,49.98017578125,41.719970703125\nA06,A,49.951611328125,42.2642578125\nB01,B,49.95458984375,50.51416015625\nB02,B,49.9728515625,51.06630859375\nB03,B,49.986328125,51.615087890625\nB04,B,49.954541015625,52.157470703125\nB05,B,49.971142578125,52.72939453125\nB06,B,49.972998046875,53.239013671875\n"))
+
 
 __all__ = [
+    "demo_data",
+    "run_group_summary_pipeline",
     # Core classes
     "Attribute", "Antibody", "cellMarker", "objectMarker",
     "Experiment", "MiniExperiment", "Batch",
@@ -89,6 +98,7 @@ _LAZY_ATTRS = {
     "GroupBuilder": ("PyFLASH.conditions", "GroupBuilder"),
     "create_batch": ("PyFLASH.factory", "create_batch"),
     "DataFrameExperiment": ("PyFLASH.dataframe", "DataFrameExperiment"),
+    "run_group_summary_pipeline": ("PyFLASH.dataframe", "run_group_summary_pipeline"),
     "from_dataframe": ("PyFLASH.dataframe", "from_dataframe"),
     "save_state": ("PyFLASH.serialization", "save_state"),
     "load_state": ("PyFLASH.serialization", "load_state"),

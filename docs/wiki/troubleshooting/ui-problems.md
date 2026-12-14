@@ -68,6 +68,5 @@ print(services.package_info())   # {'import_ok': True, ...}
 
 - [Launch the UI](../getting-started/launch-the-ui.md)
 - [Use the Streamlit UI](../workflows/use-the-streamlit-ui.md)
-- [UI services](../developer/ui-services.md)
 - [create_batch](../functions/create_batch.md)
 - [Group labels do not match](conditions-do-not-match.md)

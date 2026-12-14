@@ -3,6 +3,9 @@
 This wiki is the long-form PyFLASH reference. It explains objects, tables,
 parameters, plots, pipelines, statistics, outputs, workflows, and examples.
 
+[Summarise a measurement by group](api-reference.md#summarise-a-measurement-by-group) or
+[read results and export a CSV](api-reference.md).
+
 ## Start Here
 
 | Page | Purpose |
@@ -33,7 +36,6 @@ parameters, plots, pipelines, statistics, outputs, workflows, and examples.
 | [Plot gallery](gallery/plot-gallery.md) | Rendered example of every plot, linked to its reference page. |
 | [Troubleshooting](troubleshooting/README.md) | Common problems and fixes. |
 | [Glossary](glossary/README.md) | Short definitions. |
-| [Developer docs](developer/README.md) | Maintainer guidance. |
 
 ## Naming Convention
 

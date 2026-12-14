@@ -72,5 +72,4 @@ if not errors:
 - [Plot spec files](../data-structures/plot-spec-files.md)
 - [Plot from a spec](../workflows/plot-from-spec.md)
 - [run_spec](../functions/run_spec.md)
-- [Plot registry](../developer/plot-registry.md)
 - [Column selection](../parameters/column-selection.md)

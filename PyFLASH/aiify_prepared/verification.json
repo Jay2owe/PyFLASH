@@ -11,20 +11,20 @@
   "artifacts_unchanged": true,
   "source_current": true,
   "artifacts": {
-    "actions.py": "c7094f2e8a48ca491e0829e4bdffec82ac39b38ebeaa1333b28bb0f35cb4aba8",
-    "test_actions.py": "171d771db3e2f1a7c8df6ce6843bb6a7d3f3002c28b63418cdfa0eec2e222f71",
-    "guide.md": "7f6b4203cab01cd73496d825a3eece278c0f288688d82a0d43efd3a390814e11",
-    "TEST.md": "4d437cf1f6fb936adb0304b0c33d171140a34e6478c02bddabf885addf497ebd"
+    "actions.py": "d3e6240ad4c0dcee84f8a9f1a7e31ad11a02d1cfc06a1086340982b294618913",
+    "test_actions.py": "5ff7d5bbc725021887b1582816dbe63f6e0142074ab2afcd389b6cd0ef1ae9f1",
+    "guide.md": "5a67797dd3b1389e428e732f06455b3ad9f587e4ce4c7e82985aa0bbe6e6799a",
+    "TEST.md": "377a3ce07985bd3a1bf97477ad1e42ab24991161584fc5c5adf0034fc5bb2910"
   },
-  "manifest_hash": "3e6fe2b368884232fc4449ca06c6844d63658e246e79c01e7db51bf7c144a0a6",
+  "manifest_hash": "f24622508e413ef9cbf7821089671073c706fdf5cf7d9219c002777cf9193a1f",
   "command": [
     "python",
     "-m",
     "pytest",
-    "test_actions.py",
+    "PyFLASH/aiify_prepared/test_actions.py",
     "-q",
     "--confcutdir",
-    "aiify_prepared",
+    "PyFLASH/aiify_prepared",
     "--junitxml",
     "tests.xml",
     "-o",
@@ -32,9 +32,9 @@
     "-o",
     "junit_family=xunit2"
   ],
-  "python": "v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
   "returncode": 0,
-  "elapsed_s": 8.594,
-  "verified": "2026-10-21T20:14:42Z",
-  "output": "..                                                                       [100%]\n2 passed in 4.27s"
+  "elapsed_s": 10.75,
+  "verified": "2026-12-14T02:10:56Z",
+  "output": "..                                                                       [100%]\n2 passed in 3.24s\n"
 }

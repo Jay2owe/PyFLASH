@@ -161,4 +161,3 @@ Config.ALIASES.update({
 - [Saving parameters](../parameters/saving.md)
 - [Figure folders](../outputs/figure-folders.md)
 - [Pipeline run folders](../outputs/pipeline-run-folders.md)
-- [Developer docs maintenance](../developer/docs-maintenance.md)

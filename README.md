@@ -22,6 +22,27 @@ print(result[2])  # Welch t statistic and two-sided p-value; simulated data
 
 **[Documentation](https://pyflash.readthedocs.io/)**
 
+[Summarise a measurement by group](docs/wiki/api-reference.md#summarise-a-measurement-by-group) in a Python script or notebook.
+
+## Practice with synthetic data
+
+Compare two groups in a Python script or a notebook code cell. This example runs offline and leaves your files unchanged.
+
+```python
+import PyFLASH as flash
+
+samples = flash.demo_data()
+experiment = flash.from_dataframe(
+    samples, group_col="Condition", subject_col="AnimalName",
+    comparisons=[("A", "B")],
+)
+df = experiment.to_dataframe()
+means = df.groupby("Condition")["Signal_MeanIntensity"].mean()
+print(means)
+```
+
+The table has 12 synthetic subjects, six each in groups A and B. Each value is a subject's mean signal intensity. The group B mean is about 11 units higher. Replace the practice table with your own DataFrame using the same column names.
+
 ## What it does
 
 Developer architecture and regression checks: [project contracts](docs/project-contracts.md).

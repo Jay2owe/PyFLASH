@@ -64,6 +64,8 @@ markdown_extensions:
 # Internal agent/maintainer context files and example scaffolding are not
 # part of the public documentation.
 exclude_docs: |
+  developer/
+  documentation-standard.md
   **/CONTEXT.md
   examples/*.py
   examples/__pycache__/*

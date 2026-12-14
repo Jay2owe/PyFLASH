@@ -21,6 +21,14 @@ class DataFrameTable:
     name: str
     df: pd.DataFrame
 
+    def to_dataframe(self):
+        """Return a copy of the named table."""
+        return self.df.copy()
+
+    def to_csv(self, path, *, index=False, **options):
+        """Save the same table as to_dataframe without a synthetic row index."""
+        self.to_dataframe().to_csv(path, index=index, **options)
+
 
 def _as_condition_list(conditions):
     if conditions is None:
@@ -788,6 +796,14 @@ class DataFrameExperiment:
         """Compatibility no-op; DataFrameExperiment is already processed."""
         return self
 
+    def to_dataframe(self):
+        """Return the input summary with one row per supplied observation."""
+        return self.summary.copy()
+
+    def to_csv(self, path, *, index=False, **options):
+        """Save the summary without an extra index column."""
+        self.to_dataframe().to_csv(path, index=index, **options)
+
 
 def from_dataframe(summary, conditions=None, **kwargs):
     """Return a PyFLASH-compatible object backed by user-supplied DataFrames.
@@ -873,3 +889,34 @@ def coerce_dataframe_input(
         obj,
         **extra,
     )
+
+
+def run_group_summary_pipeline(
+    samples, *, measurement, group_col="Condition", subject_col="AnimalName",
+    output_csv=None,
+):
+    """Average repeats per subject and group, then report n, mean and sample SD.
+
+    Supply a pandas table with complete numeric measurements. Each subject
+    contributes once per group. A new CSV is optional. No hypothesis test runs.
+    """
+    columns = [group_col, subject_col, measurement]
+    if len(set(columns)) != 3 or group_col in {"n", "mean", "sd"}:
+        raise ValueError("Use distinct columns and a group label other than n, mean or sd.")
+    data = samples.loc[:, columns].copy()
+    if data.empty or not data.columns.is_unique or data.isna().any().any():
+        raise ValueError("Provide complete observations with unique column names.")
+    import numpy as np
+    import pandas as pd
+
+    data[measurement] = pd.to_numeric(data[measurement], errors="raise")
+    if not np.isfinite(data[measurement]).all():
+        raise ValueError("Measurements must be finite.")
+    subjects = data.groupby([group_col, subject_col], observed=True, sort=False)[measurement].mean()
+    summary = subjects.groupby(level=0, observed=True, sort=False).agg(
+        n="size", mean="mean", sd="std"
+    ).reset_index()
+    result = DataFrameTable(measurement, summary)
+    if output_csv is not None:
+        result.to_csv(output_csv, mode="x")
+    return result
