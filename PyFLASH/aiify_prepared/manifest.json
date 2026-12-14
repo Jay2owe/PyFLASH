@@ -5,7 +5,7 @@
   "app": "PyFLASH",
   "target": "PyFLASH",
   "source_root": ".",
-  "source_hash": "af3f3ad779d09b1e02fc1e3bf41da02afa1dc160268001020a8cf5e18bc93f3b",
+  "source_hash": "feddaccb2dc0aba42fb1a1d3efba683df10cf9f92f324d54b307f23c6f85c87d",
   "analysis": "Existing native registries and the shared bridge perform tasks. This reviewed read-only shortcut reduces workspace discovery calls while retaining live job managers, pinned context and specialist action boundaries.",
   "actions": [
     {
