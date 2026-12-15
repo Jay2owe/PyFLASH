@@ -1,0 +1,61 @@
+"""Test registered widget on real napari layers without showing any window."""
+import os
+from pathlib import Path
+import numpy as np
+import pytest
+
+if os.getenv("PYFLASH_HIDDEN_GL")=="1":
+    os.environ["QT_QPA_PLATFORM"]="windows"
+napari=pytest.importorskip("napari")
+from PyFLASH.imaging import Project, demo_data, run_pipeline
+from PyFLASH.imaging.napari_widget import ImagingDock
+
+
+def test_dock(tmp_path):
+    import npe2
+    manifest=npe2.PluginManifest.from_file(Path(__file__).parents[2]/"PyFLASH/napari.yaml")
+    assert manifest.contributions.commands[0].python_name.endswith(":ImagingDock")
+    gpu=os.getenv("PYFLASH_HIDDEN_GL")=="1"
+    if gpu:
+        viewer=napari.Viewer(show=False)
+    else:
+        from qtpy.QtWidgets import QApplication
+        from napari.components import ViewerModel
+        app=QApplication.instance() or QApplication([])
+        viewer=ViewerModel()
+    try:
+        field=demo_data()[0]
+        for name,a in field.channels.items():
+            viewer.add_image(a.copy(),name=name,scale=field.spacing_um)
+        dock=ImagingDock(viewer)
+        dock.subject.setText(field.subject)
+        dock.condition.setText(field.condition)
+        dock.calibration.setChecked(True)
+        labels=dock.count()
+        assert labels is not None,dock.status.text()
+        assert len(dock.measure().objects)==2
+        assert np.array_equal(labels.data,run_pipeline(field,threshold=100).segmentation[field.key].labels)
+        if gpu:
+            from qtpy.QtWidgets import QApplication
+            viewer.window.add_dock_widget(dock,name="PyFLASH")
+            viewer.dims.set_current_step(0,2)
+            viewer.reset_view()
+            QApplication.processEvents()
+            assert not viewer.window._qt_window.isVisible()
+            dest=os.getenv("IMAGING_CAPTURE")
+            if dest:
+                from PIL import Image
+                Image.fromarray(viewer.window._qt_viewer.canvas._scene_canvas.render()).save(Path(dest)/"napari.png")
+        labels.data[labels.data==1]=0
+        assert len(dock.measure().objects)==1
+        snapshot=dock.project(True).save(tmp_path/"edited.zip")
+        loaded=Project.load(snapshot)
+        assert loaded.run().settings["before_review"]["signal"]=="Signal"
+        assert len(loaded.run().objects)==1
+        assert dock.preview() is not None,dock.status.text()
+        labels.translate=(0,2,1)
+        assert dock.measure() is None
+        assert "positions" in dock.status.text()
+    finally:
+        if gpu:
+            viewer.close()

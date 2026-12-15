@@ -26,9 +26,15 @@ class Project:
     """In-memory fields, current detection workflow and optional reviewed labels."""
     fields: list
     settings: dict
+    provenance: dict | None = None
 
     def run(self, *, output=None):
-        return run_pipeline(self.fields, **self.settings, output=output)
+        result=run_pipeline(self.fields, **self.settings)
+        if self.provenance is not None:
+            result.settings["before_review"]=self.provenance
+        if output is not None:
+            result.export(output)
+        return result
 
     def review(self, results, edits=None):
         """Freeze all object IDs with optional manual replacements by field key."""
@@ -37,7 +43,8 @@ class Project:
         if {f.key for f in self.fields} != set(results.segmentation) or set(edits)-set(results.segmentation):
             raise ValueError("Labels and field identities do not agree")
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
-                        for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels"))
+                        for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
+                        detection=self.settings.get("detection","Nuclei")),results.settings)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -48,7 +55,7 @@ class Project:
         settings=self.settings.copy()
         macro=settings.pop("macro",None)
         records=[]
-        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records,
+        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance,
                   macro=(macro if macro is not None else Macro()).to_dict(resolved=True))
         dest.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -95,7 +102,7 @@ class Project:
                 channels={name:read(ref) for name,ref in record.pop("channels").items()}
                 fields.append(Field(channels=channels,labels=read(record.pop("labels")),
                                     roi=read(record.pop("roi")),**record))
-            return cls(fields,settings)
+            return cls(fields,settings,meta.get("provenance"))
 
     @staticmethod
     def replay_script(path):

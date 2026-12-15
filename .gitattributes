@@ -4,3 +4,5 @@
 
 # Historical reference modules retain the bytes checked by their frozen manifests.
 /reproducibility/*.py -text !eol
+
+/tests/imaging/reference/flash-5.4.0/measurements.csv -text !eol -whitespace

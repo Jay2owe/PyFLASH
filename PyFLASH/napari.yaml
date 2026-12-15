@@ -1,0 +1,10 @@
+name: PyFLASH-analysis
+display_name: PyFLASH
+contributions:
+  commands:
+    - id: PyFLASH-analysis.imaging
+      python_name: PyFLASH.imaging.napari_widget:ImagingDock
+      title: Count objects and measure fluorescence
+  widgets:
+    - command: PyFLASH-analysis.imaging
+      display_name: PyFLASH imaging

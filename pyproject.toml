@@ -51,6 +51,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+napari = ["PyFLASH-analysis[imaging]", "napari>=0.5", "QtPy>=2.4"]
+desktop = ["PyFLASH-analysis[imaging]", "QtPy>=2.4", "PySide6-Essentials>=6.6,<7"]
 imaging = ["ObjectSegmentation>=0.1.0.dev0,<0.2","tifffile>=2023.1.23","scikit-image>=0.21"]
 dev = ["pytest>=8.4", "ijson>=3.4,<4"] # Tests and streaming validation-evidence audits
 ai = ["ai-ify[web]>=0.5.3,<0.6", "httpx>=0.27", "websockets>=14,<16"]
@@ -68,6 +70,7 @@ interactive = ["plotly>=5.24"]         # Offline, movable three-dimensional scat
 agent = ["analysis-kit>=0.1.0,<0.2"]
 
 [project.scripts]
+pyflash-imaging = "PyFLASH.imaging:launch"
 pyflash-ui = "PyFLASH.ui:main"
 pyflash-figure = "PyFLASH.publication:main"
 pyflash-run = "PyFLASH.control:main"
@@ -83,9 +86,12 @@ include = ["PyFLASH", "PyFLASH.*"]
 exclude = ["tests", "tests.*"]
 
 [tool.setuptools.package-data]
-PyFLASH = ["aiify_map.md", "aiify_prepared/*", "README_AI.md", "pyflash_context.json", "ui/data/*.csv", "ui/static/*.js", "ui/static/*.css", "ui/guide/*.md"]
+PyFLASH = ["napari.yaml", "aiify_map.md", "aiify_prepared/*", "README_AI.md", "pyflash_context.json", "ui/data/*.csv", "ui/static/*.js", "ui/static/*.css", "ui/guide/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--disable-plugin-autoload"
 markers = ["slow: expensive scientific rendering or end-to-end processing"]
+
+[project.entry-points."napari.manifest"]
+PyFLASH-analysis = "PyFLASH:napari.yaml"

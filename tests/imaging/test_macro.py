@@ -51,3 +51,22 @@ def test_invalid_steps():
         Macro.from_dict({"schema":"pyflash-macro/1","steps":[{"command":"print('unexpected')","parameters":{}}]})
     with pytest.raises(ValueError):
         Macro().erode().run([[1,2],[3,4]])
+
+
+def test_imagej_import():
+    import inspect
+    assert "sigma" in inspect.signature(Macro().gaussian).parameters
+    m=Macro.from_imagej('// test\nrun("Gaussian Blur...", "sigma=2 stack");\nrun("Subtract Background...", "rolling=20 stack");\nrun("Median...", "radius=2 stack");')
+    assert m.to_dict()==Macro.preset("Default").to_dict()
+    for line in ['run("Invalid");','run("Median...", "radius=2 invalid");','exit();']:
+        with pytest.raises(ValueError,match="line 2"):
+            Macro.from_imagej("// demo\n"+line)
+
+
+@pytest.mark.parametrize("name",Macro.presets())
+def test_preset(name):
+    data=np.arange(3*12*12).reshape((3,12,12))
+    recipe=Macro.preset(name)
+    out=recipe.run(data)
+    assert np.isfinite(out).all() and out.shape==data.shape
+    np.testing.assert_array_equal(out,Macro.from_dict(recipe.to_dict()).run(data))

@@ -1,6 +1,7 @@
 """Build, inspect and replay native image-processing recipes without executing input text."""
 from dataclasses import dataclass
 import json
+import inspect
 from pathlib import Path
 from types import MappingProxyType
 
@@ -81,9 +82,13 @@ class Macro:
                 if step.branch is None:
                     result = COMMANDS[step.name].function(data, **step.params)
                 else:
-                    if channels is None or step.channel not in channels:
+                    if step.channel=="@input":
+                        source=image
+                    elif channels is None or step.channel not in channels:
                         raise ValueError(f"Missing branch channel {step.channel!r}")
-                    other = step.branch.run(channels[step.channel],channels=channels)
+                    else:
+                        source=channels[step.channel]
+                    other = step.branch.run(source,channels=channels)
                     if other.shape != data.shape:
                         raise ValueError("Cannot combine unaligned channel shapes")
                     result = MERGES[step.name](data,other)
@@ -127,6 +132,22 @@ class Macro:
     def load(cls, path):
         return cls.from_dict(json.loads(Path(path).read_text(encoding="utf8")))
 
+    @staticmethod
+    def from_imagej(text):
+        """Read the supported subset as native steps with whole-stack processing."""
+        from .presets import from_imagej
+        return from_imagej(text)
+
+    @staticmethod
+    def preset(name):
+        from .presets import PRESETS
+        return PRESETS[name]
+
+    @staticmethod
+    def presets():
+        from .presets import PRESETS
+        return tuple(PRESETS)
+
     def _expression(self):
         code = "Macro()"
         for s in self.steps:
@@ -147,6 +168,8 @@ def _builder(command):
         return self.then(command.name, **parameters)
     builder.__name__ = command.name
     builder.__doc__ = command.help
+    sig=inspect.signature(command.function)
+    builder.__signature__=sig.replace(parameters=[inspect.Parameter("self",inspect.Parameter.POSITIONAL_OR_KEYWORD),*list(sig.parameters.values())[1:]])
     return builder
 
 
