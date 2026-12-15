@@ -234,7 +234,7 @@ class Workspace(W.QMainWindow):
 
     def make_objects(self):
         layout=self.section("Detect objects","Apply the same settings to every field. Review the boundaries before using the measurements.")
-        self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels"])
+        self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed"])
         self.method.currentIndexChanged.connect(self.invalidate)
         layout.addWidget(self.method)
         self.threshold=W.QDoubleSpinBox()
@@ -253,11 +253,51 @@ class Workspace(W.QMainWindow):
         self.edges=W.QCheckBox("Exclude objects on XY edges")
         self.edges.toggled.connect(self.invalidate)
         layout.addWidget(self.edges)
+        self.sweep_button=button("Compare thresholds on this field",self.sweep_dialog)
+        layout.addWidget(self.sweep_button)
         self.calculate=button("Measure all fields",self.measure,True)
         layout.addWidget(self.calculate)
         self.count=heading("")
         layout.addWidget(self.count)
         layout.addStretch()
+
+    def thresholds(self,values):
+        from ObjectSegmentation import sweep
+        cfg=self.project().settings.copy()
+        f=self.current()
+        data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
+        cfg.pop("threshold")
+        cfg.pop("signal")
+        if f.roi is not None:
+            data=np.where(f.roi,data,0)
+        return sweep(data,values,spacing_um=f.spacing_um,**cfg)
+
+    def sweep_dialog(self):
+        values,ok=W.QInputDialog.getText(self,"Compare thresholds","Comma-separated values in image units")
+        if not ok:
+            return
+        try:
+            result=self.thresholds([float(v) for v in values.split(",")])
+            dialog=W.QDialog(self)
+            dialog.setWindowTitle("Threshold comparison")
+            layout=W.QVBoxLayout(dialog)
+            layout.addWidget(note(f"Count curve bend · {result.knee if result.knee is not None else result.reason}     "
+                                  f"Most stable foreground · {result.stable if result.stable is not None else 'none'}"))
+            layout.addWidget(note("Stability compares foreground overlap at adjacent thresholds. Inspect the labels before deciding."))
+            table=W.QTableWidget(len(result.table),4)
+            table.setHorizontalHeaderLabels(["Threshold","Objects","Pixels / voxels","Stability"])
+            table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+            table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+            for i,values in enumerate(result.table.itertuples(index=False,name=None)):
+                for j,value in enumerate(values):
+                    table.setItem(i,j,W.QTableWidgetItem(f"{value:.6g}"))
+            layout.addWidget(table)
+            layout.addWidget(button("Use selected threshold",dialog.accept))
+            dialog.resize(520,410)
+            if dialog.exec() and table.currentRow()>=0:
+                self.threshold.setValue(result.table.threshold.iloc[table.currentRow()])
+        except Exception as exc:
+            self.fail(str(exc))
 
     def make_review(self):
         layout=self.section("Review objects","Click inside an object to exclude it. Click again to restore it. Amber outlines show exclusions.")
@@ -335,7 +375,7 @@ class Workspace(W.QMainWindow):
         self.invalidate()
         self.message("Choose a field and check its channels." if not labelled else "Using saved labels. Detection is skipped.")
 
-    methods=("3d_objects_counter_plus","otsu","li","yen","triangle","isodata","labels")
+    methods=("3d_objects_counter_plus","otsu","li","yen","triangle","isodata","labels","watershed")
 
     def current(self):
         return self.fields[self.field.currentIndex()]
@@ -364,7 +404,8 @@ class Workspace(W.QMainWindow):
         self.count.setText("")
         self.nav[3].setEnabled(False)
         self.nav[4].setEnabled(False)
-        self.threshold.setEnabled(self.method.currentIndex()==0)
+        self.threshold.setEnabled(self.method.currentIndex() in (0,7))
+        self.sweep_button.setEnabled(self.threshold.isEnabled())
         for w in (self.min_size,self.max_size,self.edges):
             w.setEnabled(self.method.currentIndex()!=6)
         self.message("Settings changed. Measure all fields to update the results.")
@@ -377,7 +418,7 @@ class Workspace(W.QMainWindow):
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       min_size=self.min_size.value(),max_size=self.max_size.value() or None,
                       exclude_xy_edges=self.edges.isChecked(),connectivity=self.connectivity)
-        if self.method.currentIndex()==0:
+        if self.method.currentIndex() in (0,7):
             settings["threshold"]=self.threshold.value()
         return Project(self.fields,settings)
 
@@ -418,7 +459,7 @@ class Workspace(W.QMainWindow):
                     rejected=np.isin(labels,list(self.excluded.get(f.key,set())))
                     rgb[rejected]*=.3
                     rgb[rejected&edges]=[1.,.68,.21]
-                elif self.stage==2 and self.method.currentIndex()==0:
+                elif self.stage==2 and self.method.currentIndex() in (0,7):
                     p=_plane(self.processed,z)
                     mask=(p>=self.threshold.value())&(p!=0)
                     rgb[mask&~ndi.binary_erosion(mask)]=[.35,1.,.74]
@@ -510,7 +551,7 @@ class Workspace(W.QMainWindow):
             self.message("Review each label. Excluded objects are removed from the exported tables.")
         elif i==2:
             self.message("Preview shows the threshold before size filtering. Measure to see final boundaries."
-                         if self.method.currentIndex()==0 else "Measure to see the segmented objects.")
+                         if self.method.currentIndex() in (0,7) else "Measure to see the segmented objects.")
 
     def next_stage(self,i,delta):
         target=i+delta

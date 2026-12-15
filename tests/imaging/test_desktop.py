@@ -61,6 +61,11 @@ def test_wizard(tmp_path,monkeypatch):
         assert win.run_result is None and not win.nav[4].isEnabled()
         win.goto(2)
         win.measure()
+        assert win.thresholds([50,100,200,250]).table.Count.tolist()==[2,2,2,0]
+        win.method.setCurrentText("Watershed")
+        assert win.threshold.isEnabled()
+        win.measure()
+        assert win.run_result.fields.Count.iloc[0]==2
         win.threshold.setValue(120)
         assert win.run_result is None
     finally:

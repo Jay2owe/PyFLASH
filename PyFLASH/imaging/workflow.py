@@ -105,12 +105,12 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         if (threshold is not None or macro.steps or min_size!=1 or max_size is not None
                 or exclude_xy_edges or connectivity is not None or method not in ("labels","3d_objects_counter_plus")):
             raise ValueError("Saved labels bypass detection. Remove segmentation settings.")
-    elif method=="3d_objects_counter_plus":
+    elif method in ("3d_objects_counter_plus","watershed"):
         if threshold is None:
             raise ValueError("Set a detection threshold")
         filters["threshold"]=threshold
     elif threshold is not None or method=="labels":
-        raise ValueError("Use threshold only for the counter and provide labels for label mode")
+        raise ValueError("Use threshold only for the counter or watershed and provide labels for label mode")
     tables,rows,results,records=[],[],{},[]
     for f in fields:
         raw=f.channels[signal]

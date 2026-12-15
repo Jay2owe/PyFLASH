@@ -198,6 +198,10 @@ def segment(image, *, method="3d_objects_counter_plus", **options):
         return objects_counter_3d_plus(image, **options)
     if method == "connected_components":
         return connected_components(image, **options)
+    if method == "watershed":
+        return watershed(image,**options)
+    if method == "predict":
+        return predict(image,**options)
     if method == "labels":
         return measure_objects(image, **options)
     if method in ("otsu", "li", "triangle", "yen", "isodata"):
@@ -209,3 +213,6 @@ def segment(image, *, method="3d_objects_counter_plus", **options):
         result.settings.update(method=method, threshold=cutoff)
         return result
     raise ValueError(f"Unknown segmentation method {method!r}")
+
+
+from .experiments import SweepResult, filter_objects, predict, sweep, watershed
