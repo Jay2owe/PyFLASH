@@ -34,6 +34,13 @@ def test_wizard(tmp_path,monkeypatch):
         win.next.click()
         win.editor.inputs["sigma"].setValue(.6)
         win.editor.add()
+        win.editor.edit_step(win.editor.steps.item(0))
+        win.editor.inputs["sigma"].setValue(1.2)
+        win.editor.replace_step()
+        assert win.editor.recipe.steps[0].params["sigma"]==1.2
+        win.editor.undo()
+        win.editor.edit_step(win.editor.steps.item(0))
+        assert win.editor.inputs["sigma"].value()==.6
         check(1)
         win.next.click()
         win.calculate.click()

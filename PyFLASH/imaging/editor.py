@@ -58,7 +58,8 @@ class MacroEditor(W.QWidget):
         self.steps=W.QListWidget()
         self.steps.setMinimumHeight(80)
         self.steps.setMaximumHeight(140)
-        self.steps.setToolTip("Select a step to move or remove it")
+        self.steps.setToolTip("Double-click an operation to edit its values")
+        self.steps.itemDoubleClicked.connect(self.edit_step)
         layout.addWidget(self.steps)
         layout.addWidget(row(button("Up",lambda:self.move(-1)),button("Down",lambda:self.move(1)),
                              button("Remove",self.remove),button("Undo",self.undo)))
@@ -73,7 +74,7 @@ class MacroEditor(W.QWidget):
         self.form=W.QFormLayout()
         layout.addLayout(self.form)
         self.list_commands()
-        layout.addWidget(button("Add step",self.add,True))
+        layout.addWidget(row(button("Add step",self.add,True),button("Replace selected",self.replace_step)))
         self.channel=combo([])
         self.merge=combo(MERGES)
         self.branch=Macro()
@@ -147,6 +148,40 @@ class MacroEditor(W.QWidget):
         self.recipe=recipe
         self.refresh()
         self.changed.emit()
+
+    def edit_step(self,item):
+        i=self.steps.row(item)
+        if not 0<=i<len(self.recipe.steps):
+            return
+        step=self.recipe.steps[i]
+        if step.branch is not None:
+            self.channel.setCurrentText(step.channel)
+            self.merge.setCurrentText(step.name)
+            self.branch=step.branch
+            self.combine.setChecked(True)
+            self.branch_name.setText(f"{len(step.branch.steps)} steps on this branch")
+            return
+        cmd=COMMANDS[step.name]
+        self.category.setCurrentText(cmd.category)
+        self.command.setCurrentIndex(self.command.findData(cmd.name))
+        for key,value in {**cmd.defaults(),**step.params}.items():
+            self.inputs[key].setValue(value)
+
+    def replace_step(self):
+        i=self.steps.currentRow()
+        if not 0<=i<len(self.recipe.steps):
+            return
+        try:
+            recipe=self.recipe.to_dict()
+            if self.recipe.steps[i].branch is not None:
+                step=Macro().combine(self.channel.currentText(),operation=self.merge.currentText(),branch=self.branch)
+            else:
+                step=Macro().then(self.command.currentData(),**{k:w.value() for k,w in self.inputs.items()})
+            recipe["steps"][i]=step.to_dict()["steps"][0]
+            self.set_recipe(Macro.from_dict(recipe))
+            self.steps.setCurrentRow(i)
+        except Exception as e:
+            self.error.emit(str(e))
 
     def add(self):
         try:

@@ -30,6 +30,8 @@ class Project:
 
     def run(self, *, output=None):
         if self.settings.get("method")=="intensity":
+            if self.settings.keys()-{"signal","z_range","method","macro"} or getattr(self.settings.get("macro"),"steps",()):
+                raise ValueError("Raw intensity mode accepts only signal and z_range")
             from .analysis import intensity_only
             result=intensity_only(self.fields,self.settings["signal"],self.settings.get("z_range"))
         else:
@@ -48,13 +50,15 @@ class Project:
             raise ValueError("Labels and field identities do not agree")
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
-                        detection=self.settings.get("detection","Nuclei"),
+                        detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
                         measurements=self.settings.get("measurements")),results.settings)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
         from PyFLASH import __version__
         dest = Path(path)
+        if not self.fields:
+            raise ValueError("Cannot save an empty project")
         if dest.exists():
             raise FileExistsError(dest)
         settings=self.settings.copy()

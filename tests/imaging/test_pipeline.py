@@ -71,3 +71,16 @@ def test_group_comparison():
     result.summary.loc[2,"AnimalName"]="01"
     with pytest.raises(ValueError,match="paired"):
         result.compare_groups("MeanCount")
+
+
+def test_ome_frame_identity_and_nm_spacing(tmp_path):
+    path=tmp_path/"image.ome.tif"
+    data=np.zeros((2,3,2,10,12),np.uint16)
+    data[1,:,1]=8
+    tifffile.imwrite(path,data,ome=True,photometric="minisblack",metadata={
+        "axes":"TZCYX","PhysicalSizeX":300,"PhysicalSizeXUnit":"nm",
+        "PhysicalSizeY":400,"PhysicalSizeYUnit":"nm","PhysicalSizeZ":2,"PhysicalSizeZUnit":"µm"})
+    f=im.read_tiff(path,channels=["Nuclei","Signal"],subject="01",condition="A",frame=2)
+    assert f.spacing_um==(.0+2,.4,.3)
+    assert im.measure_intensity(f).Frame.unique().tolist()==[2]
+    assert im.intensity_only(f,"Signal").summary.MeanIntensity.item()==8

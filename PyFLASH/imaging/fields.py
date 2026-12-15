@@ -79,6 +79,22 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
             raise ValueError(f"Check axes {dims!r} and give explicit T, C, Z, Y, X order")
         data = series.asarray()
         meta = tif.imagej_metadata or {}
+        if spacing_um is None and tif.ome_metadata:
+            from xml.etree import ElementTree
+            pixels=ElementTree.fromstring(tif.ome_metadata).find(".//{*}Pixels")
+            if pixels is not None:
+                factors={"µm":1,"um":1,"nm":.001,"mm":1000,"m":1e6}
+                pitch=[]
+                for axis in "ZYX":
+                    if axis not in dims:
+                        continue
+                    key="PhysicalSize"+axis
+                    unit=pixels.get(key+"Unit","µm")
+                    if pixels.get(key) is None or unit not in factors:
+                        break
+                    pitch.append(float(pixels.get(key))*factors[unit])
+                else:
+                    spacing_um=pitch
         if spacing_um is None and meta.get("unit") in ("um","micron","microns","µm"):
             tags=tif.pages[0].tags
             if all(k in tags for k in ("YResolution","XResolution")) and ("Z" not in dims or "spacing" in meta):

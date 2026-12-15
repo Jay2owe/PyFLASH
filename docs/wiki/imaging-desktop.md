@@ -1,5 +1,7 @@
 # Measure images in the PyFLASH desktop
 
+[Install the imaging tools](install-imaging.md)
+
 ## Start with practice data
 
 Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Keep the synthetic images selected. In **Images**, choose **Count and measure objects**. Use **Nuclei** to detect objects and **Signal** for fluorescence.
@@ -19,7 +21,7 @@ To restrict measurement, select **Draw region**, click the polygon vertices and 
 
 ## Prepare and count
 
-1. Select **Next · Macro Builder**. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. **Undo** restores the previous recipe. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.
+1. Select **Next · Macro Builder**. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. Double-click a step, edit its values and choose **Replace selected**. **Undo** restores the previous recipe. **Export processed TIFFs** applies the recipe to the complete selected channel in every field without object detection. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.
 2. Select **Next · Objects**. Use **3D Objects Counter+**, threshold 100, minimum size 1 and no maximum. The threshold includes equality. For touching objects try **Watershed**.
 3. Select **Measure all fields**. Expect 17 objects across six fields. For an unfamiliar input choose **Compare thresholds on this field** before measuring the batch.
 

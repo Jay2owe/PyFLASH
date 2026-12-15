@@ -1,5 +1,7 @@
 # Review object labels in napari
 
+[Install the imaging tools](install-imaging.md)
+
 ## Prepare layers
 
 Use a napari environment with the PyFLASH imaging packages and a compatible Qt backend. Open matching grayscale image layers. Use a single plane or a Z, Y, X stack with identical shape, position, scale and units. Split colour, time series and multiscale data first.

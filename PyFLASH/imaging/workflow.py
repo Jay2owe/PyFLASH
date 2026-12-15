@@ -64,6 +64,8 @@ class ImagingResult:
 
     def export(self, folder, *, excel=False):
         folder = Path(folder)
+        if any(not name.isidentifier() or len(name)>31 or name in ("objects","summary","fields") for name in self.tables):
+            raise ValueError("Additional tables require distinct, safe worksheet names")
         if folder.exists():
             raise FileExistsError("Choose a new results directory")
         folder.parent.mkdir(parents=True,exist_ok=True)

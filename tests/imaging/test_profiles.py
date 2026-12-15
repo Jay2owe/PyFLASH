@@ -25,3 +25,16 @@ def test_2d_singleton_and_box():
     assert oip.profile(lab*0,lab).objects.empty
     with pytest.raises(ValueError):
         oip.profile(lab,lab[:1])
+
+
+def test_java_profiles():
+    from pathlib import Path
+    import pandas as pd
+    original=pd.read_csv(Path(__file__).parent/"reference/profiles.csv")
+    labels,_=oip.demo_data()
+    z,y,x=np.indices(labels.shape)
+    data=oip.profile(labels,1+x+3*y+z*z,spacing_um=(2,1,1))
+    cols=["Label","Axis","Bin"]
+    both=original.merge(data.profiles,on=cols,validate="one_to_one")
+    assert len(both)==len(original)==140
+    np.testing.assert_allclose(both.Mean_x,both.Mean_y,equal_nan=True,atol=1e-9)

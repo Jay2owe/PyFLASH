@@ -27,7 +27,13 @@ def test_dock(tmp_path):
         field=demo_data()[0]
         for name,a in field.channels.items():
             viewer.add_image(a.copy(),name=name,scale=field.spacing_um)
-        dock=ImagingDock(viewer)
+        installed=os.getenv("PYFLASH_INSTALLED")=="1"
+        if installed:
+            import PyFLASH
+            assert "site-packages" in PyFLASH.__file__
+            _,dock=viewer.window.add_plugin_dock_widget("PyFLASH-analysis","PyFLASH imaging")
+        else:
+            dock=ImagingDock(viewer)
         dock.subject.setText(field.subject)
         dock.condition.setText(field.condition)
         dock.calibration.setChecked(True)
@@ -37,7 +43,8 @@ def test_dock(tmp_path):
         assert np.array_equal(labels.data,run_pipeline(field,threshold=100).segmentation[field.key].labels)
         if gpu:
             from qtpy.QtWidgets import QApplication
-            viewer.window.add_dock_widget(dock,name="PyFLASH")
+            if not installed:
+                viewer.window.add_dock_widget(dock,name="PyFLASH")
             viewer.dims.set_current_step(0,2)
             viewer.reset_view()
             QApplication.processEvents()

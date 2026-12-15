@@ -90,6 +90,11 @@ def _surface(labels, count, spacing):
 
 def measure_objects(labels, intensity=None, *, spacing_um=None):
     """Measure each positive integer ID once, optionally using an aligned raw channel."""
+    if isinstance(labels,(str,Path)) and spacing_um is None:
+        import tifffile
+        with tifffile.TiffFile(labels) as tif:
+            if tif.shaped_metadata:
+                spacing_um=(tif.shaped_metadata[0] or {}).get("spacing_um")
     if isinstance(labels, SegmentationResult):
         if spacing_um is None:
             spacing_um = labels.calibration
@@ -207,7 +212,8 @@ def segment(image, *, method="3d_objects_counter_plus", **options):
     if method in ("otsu", "li", "triangle", "yen", "isodata"):
         from skimage import filters
         data = _image(image)
-        cutoff = float(getattr(filters, "threshold_"+method)(data))
+        # Automatic methods require contrast. Flat channels yield no foreground.
+        cutoff = float(data.min()) if data.min()==data.max() else float(getattr(filters, "threshold_"+method)(data))
         options.setdefault("intensity", data)
         result = connected_components(data > cutoff, **options)
         result.settings.update(method=method, threshold=cutoff)

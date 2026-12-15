@@ -1,5 +1,7 @@
 # run_pipeline
 
+[Install the imaging tools](install-imaging.md)
+
 ## Overview
 
 Count labelled objects, measure their raw fluorescence and compare subjects across fields. Each field contains channels from a single image and frame. Use [the guided desktop](imaging-desktop.md) for interactive review or [napari](napari.md) to paint corrections. For raw intensity alone use `imaging.intensity_only(fields, "Signal")`.

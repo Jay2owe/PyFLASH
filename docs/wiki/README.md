@@ -4,6 +4,8 @@
 
 ## Start with raw images
 
+[Install the imaging tools](install-imaging.md).
+
 - [Use the guided imaging desktop](imaging-desktop.md) or [review object labels in napari](napari.md).
 - [Measure images in Python](native-imaging.md), [build a reusable image recipe](image-recipes.md), [choose measurements](image-measurements.md) or [read a result](image-results.md).
 

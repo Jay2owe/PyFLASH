@@ -182,6 +182,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.editor.setObjectName("editor")
         self.editor.changed.connect(self.invalidate)
         self.editor.error.connect(self.fail)
+        self.editor.layout().insertWidget(self.editor.layout().count()-1,button("Export processed TIFFs",self.process_images))
         self.add_page(self.editor)
         self.make_objects()
         self.make_review()
@@ -265,6 +266,17 @@ class Workspace(Tasks,W.QMainWindow):
         self.count=heading("")
         layout.addWidget(self.count)
         layout.addStretch()
+
+    def process_images(self):
+        folder=W.QFileDialog.getExistingDirectory(self,"Choose parent for a new processed images folder")
+        if not folder:
+            return
+        try:
+            rows=self.editor.recipe.run_batch(self.fields,Path(folder)/"PyFLASH processed",
+                                              channel=self.detection.currentText())
+            self.message(f"Saved {len(rows)} whole-channel images and recipe in PyFLASH processed.")
+        except Exception as exc:
+            self.fail(exc)
 
     def thresholds(self,values):
         from ObjectSegmentation import sweep
@@ -351,6 +363,10 @@ class Workspace(Tasks,W.QMainWindow):
             raise ValueError("This desktop does not support the selected method")
         if any(cfg.get(key) and cfg[key] not in channels for key in ("detection","signal")):
             raise ValueError("The saved channel selection is missing")
+        if any(f.labels is not None for f in fields) and not all(f.labels is not None for f in fields):
+            raise ValueError("Use saved labels for every field or raw channels throughout")
+        if cfg.get("method")=="labels" and not all(f.labels is not None for f in fields):
+            raise ValueError("This project is missing label maps")
         self.busy=True
         self.restore_task(cfg)
         self.provenance=project.provenance
@@ -380,7 +396,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.connectivity=cfg.get("connectivity")
         self.editor.setEnabled(not labelled)
         self.nav[1].setEnabled(not labelled)
-        self.detection.setEnabled(not labelled)
+        self.detection.setEnabled(not labelled or self.task.currentIndex()==3)
         self.busy=False
         self.goto(0)
         self.select_field()
@@ -412,6 +428,7 @@ class Workspace(Tasks,W.QMainWindow):
             return
         self.processed=None
         self.run_result=None
+        self.detection.setEnabled(self.task.currentIndex()!=1 and (self.method.currentIndex()!=6 or self.task.currentIndex()==3))
         self.nav[1].setEnabled(self.task.currentIndex()!=1 and self.method.currentIndex()!=6)
         self.nav[2].setEnabled(self.task.currentIndex()!=1)
         self.excluded={}
@@ -530,7 +547,7 @@ class Workspace(Tasks,W.QMainWindow):
             self.nav[4].setEnabled(True)
             self.view.setCurrentText("Overlay")
             self.render()
-            self.message(f"Measured {len(self.run_result.objects)} objects across {len(self.fields)} fields.")
+            self.message(f"Measured {len(self.run_result.objects)} objects across {len(self.fields)} fields." if self.run_result.segmentation else f"Measured intensity in {len(self.fields)} fields.")
         except Exception as exc:
             self.invalidate()
             self.fail(exc)

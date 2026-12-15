@@ -61,6 +61,18 @@ print(run.fields.Count.item())  # 1
 
 Choose add, subtract, multiply, minimum, maximum or mask. A branch starts at an original channel. Use `"@input"` to start from the original input again. Every branch must share the image shape. Supply multiple fields to apply the same recipe to every image.
 
+## Save filtered images without measuring objects
+
+```python
+from PyFLASH import imaging
+fields = imaging.demo_data()
+recipe = imaging.Macro().gaussian(sigma=0.6)
+index = recipe.run_batch(fields, "filtered-images", channel="Nuclei")
+print(index[["AnimalName", "Image", "Processed"]])
+```
+
+This creates six calibrated OME-TIFF files, a sample table and a JSON recipe in a new folder. Each output covers the full channel. Regions are applied during measurement. Use a new folder on each run.
+
 ## Translate a simple ImageJ filter
 
 ```python

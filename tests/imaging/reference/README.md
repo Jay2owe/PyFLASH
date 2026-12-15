@@ -14,3 +14,5 @@ The integration test uses the Allen Institute cells3d sample via scikit-image an
 ## Installation check
 
 Run clean_install.py with an archive of the candidate including all four source trees, the root project metadata, licence and readme. The check builds four wheels, tests the three independent imports, installs the matching PyFLASH imaging extra and checks that the headless measurement loads no user interface.
+
+The ProfileReference.java fixture uses Object_Intensity_Profiling-0.3.1.jar with ij-1.54p.jar. It records the default 20 radial bins, 12 angular bins and three shells on an anisotropic, nonuniform stack. Compare all 140 rows in profiles.csv including empty bins.

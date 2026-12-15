@@ -8,7 +8,8 @@ from .measurement import measure_intensity, line_distance
 
 
 def intensity_only(fields,signal,z_range=None):
-    fields=list(fields)
+    from .fields import Field
+    fields=[fields] if isinstance(fields,Field) else list(fields)
     planes=measure_intensity(fields,channels=signal,z_range=z_range)
     if len({f.region for f in fields})>1:
         raise ValueError("Use the same region name for each field")
@@ -33,7 +34,8 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
     settings=dict(result.settings)
     settings["measurements"]=dict(profiles=profiles,spatial=spatial,lines=lines,planes=planes)
     signal=result.settings["signal"]
-    fields=list(fields)
+    from .fields import Field
+    fields=[fields] if isinstance(fields,Field) else list(fields)
     if list(result.segmentation)!=[f.key for f in fields]:
         raise ValueError("Supply the original fields in the same order")
     if lines is not None and len(lines)!=len(fields):

@@ -70,3 +70,20 @@ def test_preset(name):
     out=recipe.run(data)
     assert np.isfinite(out).all() and out.shape==data.shape
     np.testing.assert_array_equal(out,Macro.from_dict(recipe.to_dict()).run(data))
+
+
+def test_batch_tiff_replay(tmp_path):
+    from PyFLASH import imaging
+    fields=imaging.demo_data()
+    recipe=Macro().gaussian(sigma=1)
+    out=tmp_path/"processed"
+    table=recipe.run_batch(fields,out)
+    assert len(table)==6 and table.AnimalName.nunique()==4
+    field=imaging.read_tiff(out/table.iloc[0].Processed,subject="01",condition="A",channels=["Filtered"])
+    assert field.spacing_um==fields[0].spacing_um
+    np.testing.assert_allclose(field.channels["Filtered"],recipe.run(fields[0].channels["Nuclei"]))
+    with pytest.raises(FileExistsError):
+        recipe.run_batch(fields,out)
+    with pytest.raises(ValueError):
+        recipe.run_batch([fields[0]]*2,tmp_path/"duplicate")
+    assert not (tmp_path/"duplicate").exists()

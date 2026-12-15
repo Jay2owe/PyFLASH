@@ -52,3 +52,16 @@ def test_edges_cutoff_and_connectivity():
     assert seg.segment(image, threshold=101).count == 0
     assert seg.segment(image, threshold=0, min_size=2, max_size=2).count == 1
     assert seg.measure_objects(np.ones((2,2),int)).measurements.Voxels.tolist() == [4]
+
+
+@pytest.mark.parametrize("method",["otsu","li","triangle","yen","isodata"])
+def test_constant_auto(method):
+    assert seg.segment(np.ones((4,4)),method=method).count==0
+
+
+def test_retained_calibration(tmp_path):
+    r=seg.measure_objects(np.eye(3,dtype=np.uint16),spacing_um=(.3,.6))
+    r.save_labels(tmp_path/"labels.tif")
+    back=seg.measure_objects(tmp_path/"labels.tif")
+    assert back.calibration==[.3,.6]
+    pd.testing.assert_frame_equal(r.measurements,back.measurements)

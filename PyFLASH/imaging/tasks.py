@@ -22,7 +22,7 @@ class Tasks:
         self.params.addWidget(note("Measure raw planes in the selected channel and region. Detection is skipped."))
         self.bins=W.QSpinBox()
         self.bins.setRange(1,512)
-        self.bins.setValue(10)
+        self.bins.setValue(20)
         self.bins.valueChanged.connect(self.invalidate)
         self.params.addWidget(row(note("Radial bins"),self.bins))
         spatial=W.QWidget()
@@ -77,7 +77,7 @@ class Tasks:
         self.draw.setCurrentIndex(0)
         self.task.setCurrentIndex(kind)
         self.task_changed()
-        self.bins.setValue((opts.get("profiles") or {}).get("bins",10))
+        self.bins.setValue((opts.get("profiles") or {}).get("bins",20))
         spatial=opts.get("spatial") or {}
         self.partner_cut.setValue(spatial.get("segmentation",{}).get("threshold",10))
         self.radii.setText(", ".join(map(str,spatial.get("radii") or [])))

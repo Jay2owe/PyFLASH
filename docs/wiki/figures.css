@@ -15,3 +15,11 @@
     width: min(100%, 240px);
   }
 }
+
+/* Keep runnable examples readable on small screens. */
+@media (max-width: 600px) {
+  .md-typeset pre > code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

@@ -47,6 +47,12 @@ def check(archive):
         run(*pip,"install",str(wheel("pyflash"))+"[imaging]",*map(wheel,packages))
         run(*pip,"check")
         run(python,"-I","-c","import sys; from PyFLASH import imaging as im; r=im.run_pipeline(im.demo_data(),threshold=100); assert r.fields.Count.sum()==17 and len(r.summary)==4; assert 'napari' not in sys.modules and 'qtpy' not in sys.modules; print('Clean installation OK',im.__file__)")
+        run(python,"-I","-c","from PyFLASH.image_actions import measure; import tempfile; from pathlib import Path; t=tempfile.TemporaryDirectory(); d=Path(t.name)/'demo'; a=measure(destination=d); b=measure(project_file=d/'project.pyflash'); assert a['tables']['summary']==b['tables']['summary']; t.cleanup()")
+        run(*pip,"install",str(wheel("pyflash"))+"[desktop,napari]",*map(wheel,packages))
+        run(*pip,"check")
+        os.environ["QT_QPA_PLATFORM"]="offscreen"
+        os.environ["QT_API"]="pyside6"
+        run(python,"-I","-c","import npe2; pm=npe2.PluginManager.instance(); pm.discover(); assert pm.get_manifest('PyFLASH-analysis').display_name=='PyFLASH'; from PyFLASH.imaging.desktop import Workspace; from qtpy.QtWidgets import QApplication; app=QApplication([]); w=Workspace(); w.measure(); assert len(w.run_result.objects)==17; w.close()")
         print("Passed:",[w.name for w in wheels],flush=True)
 
 

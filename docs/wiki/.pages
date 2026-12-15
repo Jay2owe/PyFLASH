@@ -2,6 +2,7 @@ nav:
   - Home: README.md
   - Practice datasets: practice.md
   - Using the application: app.md
+  - Install imaging tools: install-imaging.md
   - Imaging desktop: imaging-desktop.md
   - Review in napari: napari.md
   - Image analysis in Python:

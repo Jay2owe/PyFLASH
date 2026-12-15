@@ -97,6 +97,45 @@ class Macro:
                 raise ValueError(f"Step {i} ({step.name}): {exc}") from exc
         return result
 
+    def run_batch(self, fields, output, *, channel="Nuclei"):
+        """Write processed whole-channel TIFFs without counting, preserving field identity."""
+        import tempfile
+        import pandas as pd
+        import tifffile
+        from .workflow import IDENTITY
+        out=Path(output)
+        if out.exists():
+            raise FileExistsError(out)
+        out.parent.mkdir(exist_ok=True,parents=True)
+        rows=[]
+        seen=set()
+        with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+            root=Path(tmp)/"batch"
+            root.mkdir()
+            for f in fields:
+                if f.key in seen:
+                    raise ValueError("Repeated image field")
+                seen.add(f.key)
+                data=self.run(f.channels[channel],channels=f.channels)
+                name=f"processed-{len(rows)+1:04}.tif"
+                meta={"axes":"ZYX"[-data.ndim:]}
+                if f.spacing_um is not None:
+                    for axis,value in zip(meta["axes"],f.spacing_um):
+                        meta["PhysicalSize"+axis]=value
+                        meta["PhysicalSize"+axis+"Unit"]="µm"
+                if data.dtype.kind=="b":
+                    data=data.astype(np.uint8)
+                tifffile.imwrite(root/name,data,photometric="minisblack",metadata=meta,ome=True)
+                rows.append(dict(**dict(zip(IDENTITY,f.key)),Frame=f.frame,Channel=channel,
+                                 Processed=name,Spacing_um=f.spacing_um))
+            if not rows:
+                raise ValueError("Supply at least one field")
+            table=pd.DataFrame(rows)
+            table.to_csv(root/"fields.csv",index=False)
+            self.save(root/"recipe.json")
+            root.rename(out)
+        return table
+
     def to_dict(self, *, resolved=False):
         steps = []
         for s in self.steps:

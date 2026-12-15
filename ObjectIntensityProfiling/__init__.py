@@ -59,7 +59,7 @@ def _texture(mask,image,levels,limits):
     return np.sum(p*(i-j)**2),np.sum(p/(1+(i-j)**2)),np.sqrt(np.sum(p**2))
 
 
-def profile(labels,intensity,*,spacing_um=None,bins=10,angular_bins=36,shells=3,
+def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             region="object",margin=0,ring_percent=50,texture_levels=16):
     """Measure radial, shell, angular, marginal and principal-axis bin means.
 
