@@ -50,3 +50,26 @@ def randomize(a,b,*,roi,iterations=99,seed=0,mode="objects",max_attempts=1000,**
     return dict(observed=observed,expected=float(np.mean(samples)),
                 p=(1+np.count_nonzero(np.asarray(samples)>=observed))/(1+iterations),
                 samples=pd.DataFrame({"MeanOverlap":samples}),seed=seed,mode=mode)
+
+
+def block_test(a,b,*,roi=None,permutations=99,block=5,seed=0):
+    """Shuffle equal XY tiles in channel B across a rectangular image, preserving Z."""
+    from .metrics import _r
+    if type(permutations)!=int or permutations<=0 or type(block)!=int or block<=0:
+        raise ValueError("Use positive integer permutations and block side length")
+    if roi is not None and not np.all(roi):
+        raise ValueError("Block shuffling needs the whole rectangular image")
+    h,w=a.shape[-2:]
+    if h%block or w%block or (h//block)*(w//block)<2:
+        raise ValueError("Choose a block side dividing both image axes with at least two blocks")
+    rng=np.random.default_rng(seed)
+    def tiles(data):
+        return data.astype(float).reshape(-1,h//block,block,w//block,block).transpose(
+            1,3,0,2,4).reshape((h//block)*(w//block),-1)
+    x,y=tiles(a),tiles(b)
+    score=_r(x.ravel(),y.ravel())
+    p=np.nan
+    if np.isfinite(score):
+        hits=sum(_r(x.ravel(),rng.permutation(y).ravel())>=score for _ in range(permutations))
+        p=(1+hits)/(1+permutations)
+    return dict(BlockP=p,Permutations=permutations,BlockSize=block)

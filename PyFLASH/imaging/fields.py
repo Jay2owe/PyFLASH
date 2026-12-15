@@ -1,5 +1,6 @@
 """Single-field microscopy inputs. A field contains one time point."""
 from dataclasses import dataclass, field
+from PyFLASH.image_io import _observe_read
 from pathlib import Path
 from types import MappingProxyType
 
@@ -26,7 +27,11 @@ class Field:
     labels: np.ndarray | None = field(default=None, repr=False)
     roi: np.ndarray | None = field(default=None, repr=False)
 
+    frame: int = 1
+
     def __post_init__(self):
+        if type(self.frame)!=int or self.frame<1:
+            raise ValueError("Use one-based frame numbers")
         for key in ("image", "subject", "condition", "region"):
             object.__setattr__(self, key, _text(getattr(self,key),key))
         channels = {_text(k,"channel"): np.asarray(v) for k,v in self.channels.items()}
@@ -63,6 +68,7 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
               spacing_um=None, image=None, region="Whole image", roi=None, labels=None):
     """Split a single-series TIFF into named channels. Time indices start at one."""
     path = Path(path)
+    _observe_read(path)
     with tifffile.TiffFile(path) as tif:
         if len(tif.series)!=1:
             raise ValueError("Select one series before loading")
@@ -93,12 +99,13 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
     if isinstance(names,str) or len(names)!=len(data) or len(set(names))!=len(data):
         raise ValueError("Give one unique name per channel")
     return Field(path.name if image is None else image,subject,condition,dict(zip(names,data)),
-                 region,spacing_um,labels,roi)
+                 region,spacing_um,labels,roi,frame or 1)
 
 
 def read_manifest(path, *, channels, **options):
     """Load TIFF paths relative to a CSV manifest. Preserve identifiers such as 01 and NA."""
     path = Path(path)
+    _observe_read(path)
     table = pd.read_csv(path,dtype=str,keep_default_na=False)
     required = {"path","subject","condition"}
     if table.empty or not required<=set(table):
@@ -110,6 +117,7 @@ def read_manifest(path, *, channels, **options):
             if row.get(key):
                 value = row[key]
                 if key in ("labels","roi"):
+                    _observe_read(path.parent/value)
                     value = tifffile.imread(path.parent/value)
                     if key=="roi":
                         value = value != 0

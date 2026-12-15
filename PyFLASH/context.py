@@ -6,7 +6,7 @@ import difflib
 import re
 
 
-__version__ = "0.3.1"
+from . import __version__
 
 _TOPICS = {
     "overview": {
@@ -52,7 +52,7 @@ print(means)
 
 The table has 12 synthetic subjects, six each in groups A and B. Each value is a subject's mean signal intensity. The group B mean is about 11 units higher. Replace the practice table with your own DataFrame using the same column names.
 """,
-        "related": ["data", "plotting", "analysis", "outputs", "troubleshooting"],
+        "related": ["data", "imaging", "plotting", "analysis", "outputs", "troubleshooting"],
     },
     "data": {
         "title": "Load and describe experiment data",
@@ -109,6 +109,27 @@ Each row is one subject in one region. Match subjects using `AnimalName` and che
         "content": """For an unknown action, run live `discover` and then `describe` the exact alias. For a parameter error, use the live signature and the package reference rather than inventing a spelling. If a figure has the wrong appearance, check the active PyFLASH style, filters, grouping and output metadata before rerunning. A failed call may have created files; inspect the result root before repeating a write.""",
         "related": ["plotting", "analysis", "outputs"],
     },
+    "imaging": {
+        "related": ["data", "analysis", "outputs"],
+        "title": "Measure raw images or reviewed label maps",
+        "description": "Count objects, measure intensity, compare spatial patterns and replay projects.",
+        "keywords": "microscopy image TIFF labels imaging macro napari segmentation profile",
+        "content": """Use the optional PyFLASH imaging packages. In Python, run the following offline example.
+
+```python
+from PyFLASH import imaging
+fields = imaging.demo_data()
+result = imaging.run_pipeline(fields, threshold=100)
+print(result.objects, result.fields, result.summary)
+```
+
+Expect 17 objects across six fields and four subjects. Read result.table_names and call result.to_dataframe(name) to inspect a table. The summary gives each field equal weight within a subject and condition. Preserve text identifiers.
+
+For agent control call PyFLASH.image_actions.commands for recipes and PyFLASH.image_actions.measure for the practice run. Supply a saved project_file alone, or manifest, channels and settings together for external images. In settings, choose detection and signal by name, and specify a threshold or an automatic method. Use a new destination. Project files contain raw data. Keep them private.
+
+For an intensity-only analysis use imaging.intensity_only(fields, "Signal"). Use imaging.launch() only when a graphical session is requested. Keep measurements independent of plot rendering.""",
+    },
+
 }
 
 

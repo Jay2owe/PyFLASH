@@ -199,7 +199,7 @@ def _direction(a,b,source,target,pitch,direction,tolerance,overlap,jaccard,conta
 
 
 def compare(a,b,*,spacing_um=None,signals=None,thresholds=None,tolerance=5,overlap=30,
-            jaccard=.5,containment=98,territory=True,roi=None,radii=None,edge="translation"):
+            jaccard=.5,containment=98,territory=True,roi=None,radii=None,edge="translation",permutations=0,seed=0,block=5):
     """Compare aligned YX or ZYX maps in both directions. Spatial curves project to XY."""
     for data in (a,b):
         calibration=getattr(data,"calibration",None)
@@ -228,7 +228,7 @@ def compare(a,b,*,spacing_um=None,signals=None,thresholds=None,tolerance=5,overl
         signals=tuple(_image(x) for x in signals)
         if len(signals)!=2 or any(x.shape!=a.shape for x in signals):
             raise ValueError("Two aligned raw signals required")
-        whole=[intensity(*(x if roi is None else x[roi] for x in signals),thresholds=thresholds)]
+
     else:
         skipped.update(dict.fromkeys(METHODS[7:9],"Requires raw intensities"))
     if radii is None:
@@ -238,8 +238,16 @@ def compare(a,b,*,spacing_um=None,signals=None,thresholds=None,tolerance=5,overl
     rows,pairs,territories,curves=[],[],{},[]
     for i,d in enumerate(("A to B","B to A")):
         source,target=maps[i],maps[1-i]
+        ordered=signals if signals is None or not i else signals[::-1]
+        limits=thresholds if thresholds is None or not i else thresholds[::-1]
+        if ordered is not None:
+            values=intensity(*(x if roi is None else x[roi] for x in ordered),thresholds=limits)
+            if permutations:
+                from .randomization import block_test
+                values.update(block_test(*ordered,roi=roi,permutations=permutations,block=block,seed=seed))
+            whole.append(dict(Direction=d,**values))
         r,p,t,c=_direction(source.labels,target.labels,source,target,pitch,d,tolerance,overlap,
-                           jaccard,containment,signals,thresholds,territory,roi,radii,edge)
+                           jaccard,containment,ordered,limits,territory,roi,radii,edge)
         rows.extend(r)
         pairs.extend(p)
         if t is not None:
@@ -250,7 +258,8 @@ def compare(a,b,*,spacing_um=None,signals=None,thresholds=None,tolerance=5,overl
     table=pd.DataFrame(rows) if rows else pd.DataFrame(columns=columns)
     settings=dict(spacing_um=pitch.tolist() if spacing_um is not None else None,tolerance=tolerance,
                   overlap=overlap,jaccard=jaccard,containment=containment,edge=edge,
-                  radii=None if radii is None else list(radii),thresholds=thresholds,territory=territory)
+                  radii=None if radii is None else list(radii),thresholds=thresholds,territory=territory,
+                  permutations=permutations,seed=seed,block=block)
     return Comparison(table,pd.DataFrame(pairs,columns=["Direction","Label","Partner","Shared"]),
                       pd.concat(curves,ignore_index=True) if curves else pd.DataFrame(),
                       pd.DataFrame(whole),territories,settings,skipped)

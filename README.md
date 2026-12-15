@@ -5,7 +5,9 @@
 [![Documentation Status](https://readthedocs.org/projects/pyflash/badge/?version=latest)](https://pyflash.readthedocs.io/en/latest/)
 [![PyPI](https://img.shields.io/pypi/v/PyFLASH-analysis)](https://pypi.org/project/PyFLASH-analysis/)
 
-A Python package for processing and analyzing immunofluorescence (IF) confocal microscopy data exported from the FLASH ImageJ Plugin.
+Analyse immunofluorescence microscopy images, Fiji exports or subject tables.
+
+The native imaging preview includes a [guided desktop](docs/wiki/imaging-desktop.md), [napari controls](docs/wiki/napari.md), [Python image measurements](docs/wiki/native-imaging.md) and [Macro Builder](docs/wiki/image-recipes.md). Use matching preview wheels for ObjectSegmentation, ObjectIntensityProfiling, ObjectColocalizationSuite and PyFLASH-analysis. The existing browser and table workflows remain available.
 
 Try the supplied simulated subject table from the repository root:
 

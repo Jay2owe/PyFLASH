@@ -25,6 +25,8 @@ HELPER_ACTIONS = {
 # These are the actual browser backend operations, not parallel implementations.
 # Job inspection can persist failed-worker recovery, so it has write access.
 SUPPORT_ACTIONS = {
+    'PyFLASH.image_actions.commands': ('List image commands and recipes', 'value', 'read-only'),
+    'PyFLASH.image_actions.measure': ('Measure microscopy fields', 'value', 'mutating'),
     'PyFLASH.ui.services.open_pickle': ('Open a saved analysis', 'value', 'read-only'),
     'PyFLASH.ui.services.save_pickle': ('Save an analysis', 'data', 'mutating'),
     'PyFLASH.ui.workspace.load_table': ('Open a subject table', 'value', 'read-only'),
@@ -62,6 +64,7 @@ ACTION_REGISTRY = {**HELPER_ACTIONS, **{key: value[:2] for key, value in SUPPORT
 
 # An existing destination is never an input. UI and CLI read the same roles.
 ACTION_OUTPUT_PARAMETERS = {
+    'PyFLASH.image_actions.measure': ('destination',),
     'PyFLASH.ui.services.save_pickle': ('path',),
     'PyFLASH.ui.services.save_batch': ('filename',),
     'PyFLASH.ui.services.export_summary_csv': ('filename',),
@@ -237,6 +240,11 @@ for _family, _label in (('if_summary', 'Fluorescence summary'), ('if_extended', 
         _label+' filename', 'text', 'Workbook filename stem without .xlsx; None uses the exporter default.', None)
 
 SUPPORT_PARAMETER_OVERRIDES = {
+    ('PyFLASH.image_actions.measure','project_file'): ('Imaging project','file','Saved .pyflash project with arrays and settings.',None),
+    ('PyFLASH.image_actions.measure','manifest'): ('Sample table','file','CSV with path, subject and condition columns.',None),
+    ('PyFLASH.image_actions.measure','channels'): ('Channel names','list','Names in TIFF channel order.',None),
+    ('PyFLASH.image_actions.measure','settings'): ('Image measurements','mapping','Detection, signal, method, macro and measurement parameters.',None),
+    ('PyFLASH.image_actions.measure','destination'): ('New results folder','folder','New directory for project, labels and tables.',None),
     ('PyFLASH.ui.services.open_pickle', 'path'): ('Saved analysis file', 'file', 'Trusted saved analysis pickle to open.', None),
     ('PyFLASH.ui.services.save_pickle', 'path'): ('Saved analysis destination', 'file', 'Destination pickle; None uses the analysis owner default.', None),
     ('PyFLASH.ui.workspace.load_table', 'path'): ('Subject measurement table', 'file', 'CSV file containing subject identities, group labels and measurements.', None),

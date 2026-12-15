@@ -1,0 +1,269 @@
+Method,Source,Label,Metric,Value
+whole-image-intensity,0,0,Pearson r,0.9431419792649884
+whole-image-intensity,0,0,Pearson r Thresholded,0.9340473527554034
+whole-image-intensity,0,0,Manders M1,0.9828043478260869
+whole-image-intensity,0,0,Manders M2,0.9885215040787759
+whole-image-intensity,0,0,Manders Valid?,1.0
+whole-image-intensity,0,0,Costes Ta,22.00000023841858
+whole-image-intensity,0,0,Costes Tb,36.50050862793708
+whole-image-intensity,0,0,Costes Threshold Fitted?,1.0
+whole-image-intensity,0,0,Costes p,0.009900990099009901
+whole-image-intensity,0,0,Costes p Floor,0.009900990099009901
+whole-image-intensity,0,0,Costes p At Floor?,1.0
+whole-image-intensity,0,0,Randomization Skipped?,0.0
+whole-image-intensity,0,0,Costes Block,5.0
+whole-image-intensity,0,0,Voxels Analyzed,1600.0
+whole-image-intensity,1,0,Pearson r,0.9431419792649883
+whole-image-intensity,1,0,Pearson r Thresholded,0.9379453003285069
+whole-image-intensity,1,0,Manders M1,0.9885215040787759
+whole-image-intensity,1,0,Manders M2,0.9932826086956522
+whole-image-intensity,1,0,Manders Valid?,1.0
+whole-image-intensity,1,0,Costes Ta,24.951754990965128
+whole-image-intensity,1,0,Costes Tb,22.000000430752177
+whole-image-intensity,1,0,Costes Threshold Fitted?,1.0
+whole-image-intensity,1,0,Costes p,0.009900990099009901
+whole-image-intensity,1,0,Costes p Floor,0.009900990099009901
+whole-image-intensity,1,0,Costes p At Floor?,1.0
+whole-image-intensity,1,0,Randomization Skipped?,0.0
+whole-image-intensity,1,0,Costes Block,5.0
+whole-image-intensity,1,0,Voxels Analyzed,1600.0
+per-object-intensity,0,1,Pearson,0.9428200334982245
+per-object-intensity,0,1,Manders M1,0.9634471718249733
+per-object-intensity,0,1,Manders M2,0.9613102302397342
+per-object-intensity,0,1,Manders Valid?,1.0
+per-object-intensity,0,1,Pearson r Thresholded,0.9239764945629261
+per-object-intensity,0,1,Costes Ta,40.00000023841858
+per-object-intensity,0,1,Costes Tb,54.07581405843006
+per-object-intensity,0,1,Costes Threshold Fitted?,1.0
+per-object-intensity,0,1,Object Voxels,64.0
+per-object-intensity,0,1,Correlation Defined?,1.0
+per-object-intensity,0,2,Pearson,0.9468765401492082
+per-object-intensity,0,2,Manders M1,0.9304435483870968
+per-object-intensity,0,2,Manders M2,0.954093170511081
+per-object-intensity,0,2,Manders Valid?,1.0
+per-object-intensity,0,2,Pearson r Thresholded,0.8882879256470644
+per-object-intensity,0,2,Costes Ta,55.64172472804785
+per-object-intensity,0,2,Costes Tb,70.00000015184473
+per-object-intensity,0,2,Costes Threshold Fitted?,1.0
+per-object-intensity,0,2,Object Voxels,64.0
+per-object-intensity,0,2,Correlation Defined?,1.0
+per-object-intensity,0,3,Pearson,0.9504918543746054
+per-object-intensity,0,3,Manders M1,0.9770544290288153
+per-object-intensity,0,3,Manders M2,0.9840590054722818
+per-object-intensity,0,3,Manders Valid?,1.0
+per-object-intensity,0,3,Pearson r Thresholded,0.9373162385266418
+per-object-intensity,0,3,Costes Ta,30.000000476837158
+per-object-intensity,0,3,Costes Tb,38.7594098689531
+per-object-intensity,0,3,Costes Threshold Fitted?,1.0
+per-object-intensity,0,3,Object Voxels,64.0
+per-object-intensity,0,3,Correlation Defined?,1.0
+per-object-intensity,0,4,Pearson,0.9436345077026687
+per-object-intensity,0,4,Manders M1,0.9841229838709677
+per-object-intensity,0,4,Manders M2,0.9871940163191296
+per-object-intensity,0,4,Manders Valid?,1.0
+per-object-intensity,0,4,Pearson r Thresholded,0.9225956038235488
+per-object-intensity,0,4,Costes Ta,22.496296428143978
+per-object-intensity,0,4,Costes Tb,40.0000002574545
+per-object-intensity,0,4,Costes Threshold Fitted?,1.0
+per-object-intensity,0,4,Object Voxels,64.0
+per-object-intensity,0,4,Correlation Defined?,1.0
+per-object-intensity,1,11,Pearson,0.935883260791719
+per-object-intensity,1,11,Manders M1,0.9422395464209781
+per-object-intensity,1,11,Manders M2,0.968816631130064
+per-object-intensity,1,11,Manders Valid?,1.0
+per-object-intensity,1,11,Pearson r Thresholded,0.9114520373000584
+per-object-intensity,1,11,Costes Ta,50.000000074505806
+per-object-intensity,1,11,Costes Tb,44.822088221541435
+per-object-intensity,1,11,Costes Threshold Fitted?,1.0
+per-object-intensity,1,11,Object Voxels,64.0
+per-object-intensity,1,11,Correlation Defined?,1.0
+per-object-intensity,1,12,Pearson,0.9539398368497073
+per-object-intensity,1,12,Manders M1,0.9694258016405667
+per-object-intensity,1,12,Manders M2,0.9708846584546472
+per-object-intensity,1,12,Manders Valid?,1.0
+per-object-intensity,1,12,Pearson r Thresholded,0.9401780961940357
+per-object-intensity,1,12,Costes Ta,38.514096681028605
+per-object-intensity,1,12,Costes Tb,32.00000015479698
+per-object-intensity,1,12,Costes Threshold Fitted?,1.0
+per-object-intensity,1,12,Object Voxels,64.0
+per-object-intensity,1,12,Correlation Defined?,1.0
+per-object-intensity,1,13,Pearson,0.937690859426438
+per-object-intensity,1,13,Manders M1,0.9841232227488151
+per-object-intensity,1,13,Manders M2,0.9933368869936035
+per-object-intensity,1,13,Manders Valid?,1.0
+per-object-intensity,1,13,Pearson r Thresholded,0.9269637599954424
+per-object-intensity,1,13,Costes Ta,31.246393989771605
+per-object-intensity,1,13,Costes Tb,30.00000015768801
+per-object-intensity,1,13,Costes Threshold Fitted?,1.0
+per-object-intensity,1,13,Object Voxels,64.0
+per-object-intensity,1,13,Correlation Defined?,1.0
+per-object-intensity,1,14,Pearson,0.9499525703951482
+per-object-intensity,1,14,Manders M1,0.9779376498800959
+per-object-intensity,1,14,Manders M2,0.9785637727759914
+per-object-intensity,1,14,Manders Valid?,1.0
+per-object-intensity,1,14,Pearson r Thresholded,0.942649625475443
+per-object-intensity,1,14,Costes Ta,39.91918309032917
+per-object-intensity,1,14,Costes Tb,30.000000006970566
+per-object-intensity,1,14,Costes Threshold Fitted?,1.0
+per-object-intensity,1,14,Object Voxels,64.0
+per-object-intensity,1,14,Correlation Defined?,1.0
+cross-k,0,0,0.25,0.0
+cross-k,0,0,0.5,25.64102564102564
+cross-k,0,0,0.75,25.64102564102564
+cross-k,0,0,1.0,51.95681511470984
+cross-k,0,0,1.25,51.95681511470984
+cross-k,0,0,1.5,78.98384214173687
+cross-k,0,0,1.75,78.98384214173687
+cross-k,0,0,2.0,106.76161991951464
+cross-k,0,0,2.25,106.76161991951464
+cross-k,0,0,2.5,106.76161991951464
+cross-k,0,0,2.75,106.76161991951464
+cross-k,0,0,3.0,106.76161991951464
+cross-k,0,0,3.25,106.76161991951464
+cross-k,0,0,3.5,106.76161991951464
+cross-k,0,0,3.75,106.76161991951464
+cross-k,0,0,4.0,106.76161991951464
+cross-k,0,0,4.25,106.76161991951464
+cross-k,0,0,4.5,106.76161991951464
+cross-k,0,0,4.75,106.76161991951464
+cross-k,0,0,5.0,106.76161991951464
+cross-k,1,0,0.25,0.0
+cross-k,1,0,0.5,25.64102564102564
+cross-k,1,0,0.75,25.64102564102564
+cross-k,1,0,1.0,51.95681511470984
+cross-k,1,0,1.25,51.95681511470984
+cross-k,1,0,1.5,78.98384214173687
+cross-k,1,0,1.75,78.98384214173687
+cross-k,1,0,2.0,106.76161991951464
+cross-k,1,0,2.25,106.76161991951464
+cross-k,1,0,2.5,106.76161991951464
+cross-k,1,0,2.75,106.76161991951464
+cross-k,1,0,3.0,106.76161991951464
+cross-k,1,0,3.25,106.76161991951464
+cross-k,1,0,3.5,106.76161991951464
+cross-k,1,0,3.75,106.76161991951464
+cross-k,1,0,4.0,106.76161991951464
+cross-k,1,0,4.25,106.76161991951464
+cross-k,1,0,4.5,106.76161991951464
+cross-k,1,0,4.75,106.76161991951464
+cross-k,1,0,5.0,106.76161991951464
+cross-g,0,0,0.25,0.0
+cross-g,0,0,0.5,0.25
+cross-g,0,0,0.75,0.25
+cross-g,0,0,1.0,0.5
+cross-g,0,0,1.25,0.5
+cross-g,0,0,1.5,0.75
+cross-g,0,0,1.75,0.75
+cross-g,0,0,2.0,1.0
+cross-g,0,0,2.25,1.0
+cross-g,0,0,2.5,1.0
+cross-g,0,0,2.75,1.0
+cross-g,0,0,3.0,1.0
+cross-g,0,0,3.25,1.0
+cross-g,0,0,3.5,1.0
+cross-g,0,0,3.75,1.0
+cross-g,0,0,4.0,1.0
+cross-g,0,0,4.25,1.0
+cross-g,0,0,4.5,1.0
+cross-g,0,0,4.75,1.0
+cross-g,0,0,5.0,1.0
+cross-g,1,0,0.25,0.0
+cross-g,1,0,0.5,0.25
+cross-g,1,0,0.75,0.25
+cross-g,1,0,1.0,0.5
+cross-g,1,0,1.25,0.5
+cross-g,1,0,1.5,0.75
+cross-g,1,0,1.75,0.75
+cross-g,1,0,2.0,1.0
+cross-g,1,0,2.25,1.0
+cross-g,1,0,2.5,1.0
+cross-g,1,0,2.75,1.0
+cross-g,1,0,3.0,1.0
+cross-g,1,0,3.25,1.0
+cross-g,1,0,3.5,1.0
+cross-g,1,0,3.75,1.0
+cross-g,1,0,4.0,1.0
+cross-g,1,0,4.25,1.0
+cross-g,1,0,4.5,1.0
+cross-g,1,0,4.75,1.0
+cross-g,1,0,5.0,1.0
+cross-l,0,0,0.25,0.0
+cross-l,0,0,0.5,2.8568850087867608
+cross-l,0,0,0.75,2.8568850087867608
+cross-l,0,0,1.0,4.066739222723231
+cross-l,0,0,1.25,4.066739222723231
+cross-l,0,0,1.5,5.014113860144657
+cross-l,0,0,1.75,5.014113860144657
+cross-l,0,0,2.0,5.829517911918431
+cross-l,0,0,2.25,5.829517911918431
+cross-l,0,0,2.5,5.829517911918431
+cross-l,0,0,2.75,5.829517911918431
+cross-l,0,0,3.0,5.829517911918431
+cross-l,0,0,3.25,5.829517911918431
+cross-l,0,0,3.5,5.829517911918431
+cross-l,0,0,3.75,5.829517911918431
+cross-l,0,0,4.0,5.829517911918431
+cross-l,0,0,4.25,5.829517911918431
+cross-l,0,0,4.5,5.829517911918431
+cross-l,0,0,4.75,5.829517911918431
+cross-l,0,0,5.0,5.829517911918431
+cross-l,1,0,0.25,0.0
+cross-l,1,0,0.5,2.8568850087867608
+cross-l,1,0,0.75,2.8568850087867608
+cross-l,1,0,1.0,4.066739222723231
+cross-l,1,0,1.25,4.066739222723231
+cross-l,1,0,1.5,5.014113860144657
+cross-l,1,0,1.75,5.014113860144657
+cross-l,1,0,2.0,5.829517911918431
+cross-l,1,0,2.25,5.829517911918431
+cross-l,1,0,2.5,5.829517911918431
+cross-l,1,0,2.75,5.829517911918431
+cross-l,1,0,3.0,5.829517911918431
+cross-l,1,0,3.25,5.829517911918431
+cross-l,1,0,3.5,5.829517911918431
+cross-l,1,0,3.75,5.829517911918431
+cross-l,1,0,4.0,5.829517911918431
+cross-l,1,0,4.25,5.829517911918431
+cross-l,1,0,4.5,5.829517911918431
+cross-l,1,0,4.75,5.829517911918431
+cross-l,1,0,5.0,5.829517911918431
+cross-pair-correlation,0,0,0.25,0.0
+cross-pair-correlation,0,0,0.5,43.529557084962825
+cross-pair-correlation,0,0,0.75,0.0
+cross-pair-correlation,0,0,1.0,19.14645931932575
+cross-pair-correlation,0,0,1.25,0.0
+cross-pair-correlation,0,0,1.5,12.513410759067941
+cross-pair-correlation,0,0,1.75,0.0
+cross-pair-correlation,0,0,2.0,9.431404035075278
+cross-pair-correlation,0,0,2.25,0.0
+cross-pair-correlation,0,0,2.5,0.0
+cross-pair-correlation,0,0,2.75,0.0
+cross-pair-correlation,0,0,3.0,0.0
+cross-pair-correlation,0,0,3.25,0.0
+cross-pair-correlation,0,0,3.5,0.0
+cross-pair-correlation,0,0,3.75,0.0
+cross-pair-correlation,0,0,4.0,0.0
+cross-pair-correlation,0,0,4.25,0.0
+cross-pair-correlation,0,0,4.5,0.0
+cross-pair-correlation,0,0,4.75,0.0
+cross-pair-correlation,0,0,5.0,0.0
+cross-pair-correlation,1,0,0.25,0.0
+cross-pair-correlation,1,0,0.5,43.529557084962825
+cross-pair-correlation,1,0,0.75,0.0
+cross-pair-correlation,1,0,1.0,19.14645931932575
+cross-pair-correlation,1,0,1.25,0.0
+cross-pair-correlation,1,0,1.5,12.513410759067941
+cross-pair-correlation,1,0,1.75,0.0
+cross-pair-correlation,1,0,2.0,9.431404035075278
+cross-pair-correlation,1,0,2.25,0.0
+cross-pair-correlation,1,0,2.5,0.0
+cross-pair-correlation,1,0,2.75,0.0
+cross-pair-correlation,1,0,3.0,0.0
+cross-pair-correlation,1,0,3.25,0.0
+cross-pair-correlation,1,0,3.5,0.0
+cross-pair-correlation,1,0,3.75,0.0
+cross-pair-correlation,1,0,4.0,0.0
+cross-pair-correlation,1,0,4.25,0.0
+cross-pair-correlation,1,0,4.5,0.0
+cross-pair-correlation,1,0,4.75,0.0
+cross-pair-correlation,1,0,5.0,0.0

@@ -109,7 +109,10 @@ def _scaled(a):
     return np.clip((a-lo)/max(hi-lo,1e-10),0,1)
 
 
-class Workspace(W.QMainWindow):
+from .tasks import Tasks
+
+
+class Workspace(Tasks,W.QMainWindow):
     stages=("Images","Macro Builder","Objects","Review","Results")
 
     def __init__(self):
@@ -162,7 +165,7 @@ class Workspace(W.QMainWindow):
         self.view=combo(["Original","Processed","Signal","Overlay"])
         self.view.currentIndexChanged.connect(self.render)
         self.canvas=Canvas()
-        self.canvas.clicked.connect(self.toggle_object)
+        self.canvas.clicked.connect(self.draw_point)
         preview.addWidget(row(self.field,self.view,button("Fit",self.canvas.fit)))
         preview.addWidget(self.canvas,1)
         self.slice=W.QSlider(Q.Qt.Horizontal)
@@ -221,12 +224,14 @@ class Workspace(W.QMainWindow):
         layout=self.section("Choose images","Use a two-channel TIFF or a sample table. The practice data are synthetic.")
         layout.addWidget(row(button("Open TIFF",self.open_image),button("Open CSV",self.open_manifest)))
         layout.addWidget(button("Load practice data",self.load_demo))
+        self.choose_task(layout)
         self.detection=combo([])
         self.signal=combo([])
         for title,w in (("Detect objects in",self.detection),("Measure intensity in",self.signal)):
             layout.addWidget(W.QLabel(title))
             layout.addWidget(w)
             w.currentTextChanged.connect(self.invalidate)
+        self.geometry(layout)
         self.sample=note("")
         layout.addWidget(self.sample)
         layout.addWidget(note("CSV columns: path, subject, condition. Optional labels, roi, image and region. Paths start at the CSV folder."))
@@ -267,6 +272,7 @@ class Workspace(W.QMainWindow):
         f=self.current()
         data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
         cfg.pop("threshold")
+        cfg.pop("measurements",None)
         cfg.pop("signal")
         if f.roi is not None:
             data=np.where(f.roi,data,0)
@@ -318,7 +324,7 @@ class Workspace(W.QMainWindow):
         self.table.setMinimumHeight(165)
         layout.addWidget(self.table,1)
         layout.addWidget(note("The preview shows up to 500 rows. Export includes every row, label map and analysis setting."))
-        layout.addWidget(button("Export tables and labels",self.export,True))
+        layout.addWidget(row(button("Compare groups",self.statistics),button("Build image panels",self.panels)))
         layout.addWidget(button("Save project and Python replay",self.replay))
 
     def message(self,text,error=False):
@@ -340,7 +346,13 @@ class Workspace(W.QMainWindow):
         channels=list(fields[0].channels)
         if any(list(f.channels)!=channels for f in fields):
             raise ValueError("Use the same channels and order in every field")
+        cfg=project.settings
+        if cfg.get("method",self.methods[0]) not in (*self.methods,"intensity"):
+            raise ValueError("This desktop does not support the selected method")
+        if any(cfg.get(key) and cfg[key] not in channels for key in ("detection","signal")):
+            raise ValueError("The saved channel selection is missing")
         self.busy=True
+        self.restore_task(cfg)
         self.provenance=project.provenance
         self.fields=fields
         self.origin.setText(origin)
@@ -360,7 +372,7 @@ class Workspace(W.QMainWindow):
         labelled=all(f.labels is not None for f in fields)
         self.method.model().item(6).setEnabled(labelled)
         self.method.setEnabled(not labelled)
-        self.method.setCurrentIndex(6 if labelled else self.methods.index(cfg.get("method",self.methods[0])))
+        self.method.setCurrentIndex(6 if labelled else 1 if cfg.get("method")=="intensity" else self.methods.index(cfg.get("method",self.methods[0])))
         self.threshold.setValue(cfg.get("threshold") or 0)
         self.min_size.setValue(cfg.get("min_size",1))
         self.max_size.setValue(cfg.get("max_size") or 0)
@@ -400,6 +412,8 @@ class Workspace(W.QMainWindow):
             return
         self.processed=None
         self.run_result=None
+        self.nav[1].setEnabled(self.task.currentIndex()!=1 and self.method.currentIndex()!=6)
+        self.nav[2].setEnabled(self.task.currentIndex()!=1)
         self.excluded={}
         self.count.setText("")
         self.nav[3].setEnabled(False)
@@ -412,15 +426,19 @@ class Workspace(W.QMainWindow):
         self.render()
 
     def project(self):
+        if self.task.currentIndex()==1:
+            return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
+                                            z_range=self.z_range),self.provenance)
+        measurements=self.measurement_options()
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance)
+            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       min_size=self.min_size.value(),max_size=self.max_size.value() or None,
                       exclude_xy_edges=self.edges.isChecked(),connectivity=self.connectivity)
         if self.method.currentIndex() in (0,7):
             settings["threshold"]=self.threshold.value()
-        return Project(self.fields,settings)
+        return Project(self.fields,dict(settings,measurements=measurements),self.provenance)
 
     def reviewed(self):
         project=self.project()
@@ -444,14 +462,14 @@ class Workspace(W.QMainWindow):
         mode=self.view.currentText()
         try:
             if self.processed is None:
-                self.processed=self.editor.recipe.run(raw,channels=f.channels)
+                self.processed=raw if self.task.currentIndex()==1 else self.editor.recipe.run(raw,channels=f.channels)
             a={"Processed":self.processed,"Signal":signal}.get(mode,raw)
             plane=_scaled(_plane(a,z))
             rgb=np.repeat(plane[...,None],3,axis=2)
             if mode=="Overlay":
                 other=_scaled(_plane(signal,z))
                 rgb=np.stack([other*.96,plane*.83+other*.21,plane+other*.38],axis=-1)
-                if self.run_result is not None:
+                if self.run_result is not None and self.run_result.segmentation:
                     labels=_plane(self.run_result.segmentation[f.key].labels,z)
                     edges=(labels!=0)&(ndi.minimum_filter(labels,size=3,mode="constant")!=
                                        ndi.maximum_filter(labels,size=3,mode="constant"))
@@ -466,9 +484,14 @@ class Workspace(W.QMainWindow):
                 elif f.labels is not None:
                     mask=_plane(f.labels,z)>0
                     rgb[mask&~ndi.binary_erosion(mask)]=[.35,1.,.74]
+            if f.roi is not None:
+                mask=_plane(f.roi,z)
+                rgb[~mask]*=.45
+                rgb[mask&~ndi.binary_erosion(mask)]=[.96,.82,.36]
             self.canvas.display(np.clip(255*rgb,0,255))
+            self.overlay_geometry()
             self.info.setText(f"{a.shape[-1]} × {a.shape[-2]} px  ·  {a.dtype}  ·  {f.region}  ·  {len(self.editor.recipe.steps)} filter steps")
-            if self.run_result is not None:
+            if self.run_result is not None and self.run_result.segmentation:
                 total=self.run_result.segmentation[f.key].count
                 removed=len(self.excluded.get(f.key,set()))
                 self.count.setText(f"{total} objects in this field")
@@ -499,7 +522,11 @@ class Workspace(W.QMainWindow):
         try:
             self.run_result=self.project().run()
             self.excluded.clear()
-            self.nav[3].setEnabled(True)
+            self.nav[3].setEnabled(bool(self.run_result.segmentation))
+            self.table_name.blockSignals(True)
+            self.table_name.clear()
+            self.table_name.addItems([name.capitalize() for name in self.run_result.table_names])
+            self.table_name.blockSignals(False)
             self.nav[4].setEnabled(True)
             self.view.setCurrentText("Overlay")
             self.render()
@@ -542,10 +569,12 @@ class Workspace(W.QMainWindow):
         self.back.setEnabled(i>0)
         target=self.next_stage(i,1)
         self.next.setText(("Measure and review" if i==2 else "Next · "+self.stages[target]) if i<4 else "Export results")
+        if self.task.currentIndex()==1 and i==0:
+            self.next.setText("Measure intensity")
         self.view.setCurrentText(["Original","Processed","Overlay","Overlay","Overlay"][i])
         self.render()
         if i==4:
-            self.message("Review the subject, field and object tables before export.")
+            self.message("Check the measurement tables before export.")
             self.show_table()
         if i==3:
             self.message("Review each label. Excluded objects are removed from the exported tables.")
@@ -554,6 +583,8 @@ class Workspace(W.QMainWindow):
                          if self.method.currentIndex() in (0,7) else "Measure to see the segmented objects.")
 
     def next_stage(self,i,delta):
+        if self.task.currentIndex()==1:
+            return 4 if delta==1 else 0
         target=i+delta
         if target==1 and not self.nav[1].isEnabled():
             target+=delta
@@ -563,6 +594,11 @@ class Workspace(W.QMainWindow):
         if self.stage==4:
             self.export()
             return
+        if self.stage==0 and self.drawing:
+            self.fail("Finish drawing or select Pan and zoom before continuing.")
+            return
+        if self.task.currentIndex()==1:
+            self.measure()
         if self.stage==2 and self.run_result is None:
             self.measure()
         self.goto(self.next_stage(self.stage,1))

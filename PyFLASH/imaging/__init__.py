@@ -8,7 +8,9 @@ from .measurement import measure_intensity, orient, select_region, read_regions,
 
 from .preparation import gaussian_psf, deconvolve, unmix, presentation, build_panels
 
-__all__ = ["gaussian_psf","deconvolve","unmix","presentation","build_panels","measure_intensity","orient","select_region","read_regions","save_region","line_distance","Project","Field","Macro","ImagingResult","read_tiff","read_manifest","demo_data","run_pipeline"]
+from .analysis import analyze, intensity_only
+
+__all__ = ["analyze","intensity_only","gaussian_psf","deconvolve","unmix","presentation","build_panels","measure_intensity","orient","select_region","read_regions","save_region","line_distance","Project","Field","Macro","ImagingResult","read_tiff","read_manifest","demo_data","run_pipeline"]
 
 def launch():
     """Open the guided desktop or return the window in an existing Qt session."""

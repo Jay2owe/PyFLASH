@@ -2,7 +2,12 @@
 
 [Summarise subjects and plot the group means](practice.md) with the offline practice data.
 
-## Use the app
+## Start with raw images
+
+- [Use the guided imaging desktop](imaging-desktop.md) or [review object labels in napari](napari.md).
+- [Measure images in Python](native-imaging.md), [build a reusable image recipe](image-recipes.md), [choose measurements](image-measurements.md) or [read a result](image-results.md).
+
+## Use the browser app
 
 [Open PyFLASH](getting-started/launch-the-ui.md) and [choose data, review results and save a figure](app.md).
 

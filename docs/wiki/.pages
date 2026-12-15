@@ -2,6 +2,13 @@ nav:
   - Home: README.md
   - Practice datasets: practice.md
   - Using the application: app.md
+  - Imaging desktop: imaging-desktop.md
+  - Review in napari: napari.md
+  - Image analysis in Python:
+      - Measure images: native-imaging.md
+      - Build macros: image-recipes.md
+      - Compare measurements: image-measurements.md
+      - Read results: image-results.md
   - Using Python: getting-started
   - Analysis functions: api-reference.md
   - Objects and results: object-model.md

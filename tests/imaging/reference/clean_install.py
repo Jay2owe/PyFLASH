@@ -23,7 +23,11 @@ def check(archive):
         dist=root/"wheels"
         dist.mkdir()
         python=root/("env/Scripts/python.exe" if os.name=="nt" else "env/bin/python")
-        run(sys.executable,"-m","venv",root/"env")
+        import shutil
+        if shutil.which("uv"):
+            run("uv","venv","--seed","--python","3.12",root/"env")
+        else:
+            run(sys.executable,"-m","venv",root/"env")
         pip=[python,"-m","pip","--disable-pip-version-check"]
         packages=["ObjectSegmentation","ObjectIntensityProfiling","ObjectColocalizationSuite"]
         run(*pip,"wheel","--no-deps","--wheel-dir",dist,*(src/p for p in packages),src)

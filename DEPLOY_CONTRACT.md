@@ -16,13 +16,17 @@ One combined test run must cover the analysis API, CLI/figure commands,
 publication artifact generation, and the documented notebook-style install.
 Do not publish notebooks, private paths, credentials, or raw lab data.
 
+## Imaging packages
+
+Build ObjectSegmentation first, then ObjectIntensityProfiling and ObjectColocalizationSuite, then PyFLASH-analysis. Check each candidate wheel and its licence. Pin the intended PyFLASH version for the desktop, imaging and napari extras. Install the selected candidate wheels together in isolation before publication. Confirm numerical imports leave Qt unloaded, test the guided workflow and the installed napari manifest, run the practice recipes, and compare against the frozen ImageJ outputs. Check the image actions through the installed control command and repeat a saved project after correcting labels. Publish each dependency and verify its availability before the consuming distribution. The Fiji release has a separate lifecycle.
+
 ## Documentation surfaces
 
 Every release reviews and updates the documents listed under `update` below;
 `ignore` lists records that are not release documentation (development logs,
 plans, frozen reproduction sources, tests and generated sites).
 
-<!-- deploy-doc-surfaces: {"update": ["README.md", "PyFLASH/README.md", "CHANGELOG.md", "CITATION.cff", "README_AI.md", "pyflash_context.json", "PyFLASH/README_AI.md", "PyFLASH/pyflash_context.json", "PyFLASH/aiify_map.md", "PyFLASH/aiify_prepared/*", "PyFLASH/ui/guide/*.md", "PyFLASH/ui/static/manual-pages.js", "PyFLASH/ui/static/tutorial-lessons.js", "mkdocs.yml", "docs/wiki/**", "docs/ui-workflow.md", "demo/README.md"], "ignore": ["docs/project-contracts.md", "docs/reproducibility-run.md", "docs/software-development-alignment.md", "docs/ui-function-usability-plan.md", "docs/ui-performance.md", "demo/ui-rework/**", "reproduce/**", "reproducibility/**", "tests/**", "site/**"]} -->
+<!-- deploy-doc-surfaces: {"update": ["ObjectSegmentation/README.md", "ObjectIntensityProfiling/README.md", "ObjectColocalizationSuite/README.md", "README.md", "PyFLASH/README.md", "CHANGELOG.md", "CITATION.cff", "README_AI.md", "pyflash_context.json", "PyFLASH/README_AI.md", "PyFLASH/pyflash_context.json", "PyFLASH/aiify_map.md", "PyFLASH/aiify_prepared/*", "PyFLASH/ui/guide/*.md", "PyFLASH/ui/static/manual-pages.js", "PyFLASH/ui/static/tutorial-lessons.js", "mkdocs.yml", "docs/wiki/**", "docs/ui-workflow.md", "demo/README.md"], "ignore": ["docs/project-contracts.md", "docs/reproducibility-run.md", "docs/software-development-alignment.md", "docs/ui-function-usability-plan.md", "docs/ui-performance.md", "demo/ui-rework/**", "reproduce/**", "reproducibility/**", "tests/**", "site/**"]} -->
 
 Gates before tagging:
 

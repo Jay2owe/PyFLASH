@@ -1,3 +1,16 @@
 # FLASH object reference
 
 The two-channel synthetic TIFF comes from [FLASH 5.4.0 demo data](https://github.com/Jay2owe/FLASH/tree/main/demo/data) under the [original licence](LICENSE). The Java capture calls the released FLASH interface at cutoff 100, measuring the unmodified second channel. Run capture.py with the TIFF, a system-separated Java classpath containing the three JARs in the hash manifest and a new empty destination path. Compare labels exactly and all table columns by integer object label to absolute tolerance 1e-9. This reference covers the native counter on one fixture only.
+
+
+## Spatial and filter references
+
+Compile SpatialReference.java with Object_Colocalization_Suite-0.1.1.jar and ij-1.54p.jar. Run SpatialReference with those same dependencies in a new directory using a headless JVM. The resulting spatial.csv contains primary values, partner and classification for seven methods on paired squares and extruded stacks in both directions. The metrics.csv file covers intensities on a fixed 40 by 40 field, plus four observed planar curves. The filters.csv file captures six float-image filters on 121 pixels. The test checks these fixtures in test_java_comparison.py. Scope is limited to these settings, including 100 intensity permutations and five-pixel blocks. Random generators differ across runtimes.
+
+## Optional real-image check
+
+The integration test uses the Allen Institute cells3d sample via scikit-image and pooch when PYFLASH_CELLS3D is 1. The input remains in scikit-image's cache. It checks total raw signal against array indexing and round-trip labels. The sample contains no reference segmentation. Set IMAGING_CAPTURE to an existing, private scratch directory for offscreen desktop captures.
+
+## Installation check
+
+Run clean_install.py with an archive of the candidate including all four source trees, the root project metadata, licence and readme. The check builds four wheels, tests the three independent imports, installs the matching PyFLASH imaging extra and checks that the headless measurement loads no user interface.

@@ -29,7 +29,11 @@ class Project:
     provenance: dict | None = None
 
     def run(self, *, output=None):
-        result=run_pipeline(self.fields, **self.settings)
+        if self.settings.get("method")=="intensity":
+            from .analysis import intensity_only
+            result=intensity_only(self.fields,self.settings["signal"],self.settings.get("z_range"))
+        else:
+            result=run_pipeline(self.fields, **self.settings)
         if self.provenance is not None:
             result.settings["before_review"]=self.provenance
         if output is not None:
@@ -44,7 +48,8 @@ class Project:
             raise ValueError("Labels and field identities do not agree")
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
-                        detection=self.settings.get("detection","Nuclei")),results.settings)
+                        detection=self.settings.get("detection","Nuclei"),
+                        measurements=self.settings.get("measurements")),results.settings)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -68,7 +73,7 @@ class Project:
                     archive.writestr(name,raw)
                     return {"path": name,"sha256":hashlib.sha256(raw).hexdigest()}
                 for i,f in enumerate(self.fields):
-                    records.append(dict(image=f.image,subject=f.subject,condition=f.condition,
+                    records.append(dict(image=f.image,frame=f.frame,subject=f.subject,condition=f.condition,
                         region=f.region,spacing_um=f.spacing_um,
                         channels={name:store(f"{i}/c{j}.npy",a) for j,(name,a) in enumerate(f.channels.items())},
                         labels=store(f"{i}/labels.npy",f.labels),roi=store(f"{i}/roi.npy",f.roi)))
@@ -81,13 +86,15 @@ class Project:
 
     @classmethod
     def load(cls,path):
+        from PyFLASH.image_io import _observe_read
+        _observe_read(path)
         with zipfile.ZipFile(path) as archive:
             meta=json.loads(archive.read("project.json"))
             if meta.get("schema")!="pyflash-images/1":
                 raise ValueError("Unknown project format")
             settings=meta["settings"]
             if settings.keys()-{"detection","signal","threshold","method","min_size","max_size",
-                                "exclude_xy_edges","connectivity"}:
+                                "exclude_xy_edges","connectivity","measurements","z_range"}:
                 raise ValueError("Unknown project settings")
             settings["macro"]=Macro.from_dict(meta["macro"])
             def read(ref):

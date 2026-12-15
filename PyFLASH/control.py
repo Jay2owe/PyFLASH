@@ -191,6 +191,8 @@ def main(argv=None):
                         data.image_fig_path = str(output/'Images')
                     from PyFLASH.actions import output_parameters as declared_outputs
                     output_parameters = declared_outputs(args.action)
+                    if args.action == 'PyFLASH.image_actions.measure' and parameters.get('destination') is None:
+                        parameters['destination'] = str(output / 'images')
                     if args.action in PLOT_REGISTRY:
                         for name in output_parameters:
                             if parameters.get(name) is None:

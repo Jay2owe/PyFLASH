@@ -43,3 +43,30 @@ def test_ij_filters(kind):
         ["mean","minimum","maximum","variance","median"][kind],radius=2)
     np.testing.assert_allclose(command.run(image).ravel(),data[data.Filter==kind].Value,
                                atol=2e-5,rtol=1e-6)
+
+
+def test_directional_intensity_and_curves():
+    a,b=ocs.demo_data()
+    i=np.arange(a.size).reshape(a.shape)
+    p=(31*i+i*i)%200+20
+    q=(31*i+i*i)%200+(53*i)%70
+    r=ocs.compare(a,b,signals=(p,q),spacing_um=(.5,.5),radii=np.arange(.25,5.1,.25),permutations=100)
+    data=pd.read_csv(REF/"metrics.csv")
+    assert len(data)==268
+    mapping={"Pearson r":"Pearson","Pearson":"Pearson","Pearson r Thresholded":"PearsonThresholded",
+             "Manders M1":"M1","Manders M2":"M2","Costes Ta":"ThresholdA","Costes Tb":"ThresholdB",
+             "Costes Threshold Fitted?":"CostesFitted","Costes p":"BlockP"}
+    curves={"cross-g":"CrossG","cross-k":"CrossK","cross-l":"CrossL","cross-pair-correlation":"PairCorrelation"}
+    checks=0
+    for row in data.itertuples():
+        d=["A to B","B to A"][row.Source]
+        if row.Method in curves:
+            value=r.curves.loc[(r.curves.Direction==d)&(r.curves.Radius==float(row.Metric)),curves[row.Method]].item()
+        elif row.Metric in mapping:
+            table=r.whole if row.Label==0 else r.objects[r.objects.Label==row.Label]
+            value=table.loc[table.Direction==d,mapping[row.Metric]].item()
+        else:
+            continue
+        checks+=1
+        assert float(value)==pytest.approx(row.Value,abs=1e-6),row
+    assert checks==232

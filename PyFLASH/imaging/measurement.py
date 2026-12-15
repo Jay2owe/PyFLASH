@@ -109,7 +109,7 @@ def measure_intensity(fields, *, channels=None, z_range=None, foreground=None):
                 values=plane.ravel() if mask is None else plane[take(mask)]
                 total=values.sum(dtype=float)
                 rows.append(dict(**dict(zip(IDENTITY,f.key)),Channel=list(f.channels).index(name)+1,
-                                 ChannelName=name,z=z,Pixels=values.size,Area=area*values.size,
+                                 ChannelName=name,z=z,Frame=f.frame,Pixels=values.size,Area=area*values.size,
                                  AreaUnit="um2" if f.spacing_um else "pixel",RawSum=total,
                                  IntDen_Unfiltered=total*area,Mean=total/values.size if values.size else np.nan))
     return pd.DataFrame(rows)

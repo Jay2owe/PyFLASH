@@ -1,6 +1,10 @@
 <!-- aiify app map: app=pyflash sources=4786b2e9166cf909 built=2026-10-21 by=claude -->
 # App map: pyflash
 
+## Native images
+
+Read the imaging context topic. Use PyFLASH.image_actions.commands for the recorded commands and PyFLASH.image_actions.measure for headless practice, sample sheets and saved projects. The imaging desktop and napari dock have separate controls from the browser.
+
 ## Overview
 PyFLASH turns immunofluorescence confocal microscopy measurements exported from FLASH/ImageJ into tables, statistics and figures. It is for lab scientists who have a set of FLASH experiment folders, or a CSV table with one row per subject, and want to compare groups, look at relationships between measurements, and make publication figures. In the browser app you open or build an analysis, define experimental groups, explore measurements, run plots and multi-figure analysis pipelines, and export CSV files, Excel workbooks or a saved analysis. Long jobs run in the background so you can keep working, and every result comes with a Python script that recreates it.
 

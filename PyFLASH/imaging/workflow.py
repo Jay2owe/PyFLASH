@@ -1,5 +1,5 @@
 """Image measurements with explicit field and subject units."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import json
 import tempfile
@@ -23,10 +23,19 @@ class ImagingResult:
     summary: pd.DataFrame
     segmentation: dict
     settings: dict
+    tables: dict = field(default_factory=dict)
+    partners: dict = field(default_factory=dict)
+
+    @property
+    def table_names(self):
+        base=("summary","fields","objects") if self.segmentation else ("summary","fields")
+        return (*base,*self.tables)
 
     def to_dataframe(self, table="summary"):
-        if table not in ("summary","fields","objects"):
-            raise ValueError("Choose summary, fields or objects")
+        if table in self.tables:
+            return self.tables[table].copy()
+        if table not in self.table_names:
+            raise ValueError(f"Choose from {self.table_names}")
         return getattr(self,table).copy()
 
     def to_csv(self, path=None, *, table="summary"):
@@ -61,15 +70,17 @@ class ImagingResult:
         with tempfile.TemporaryDirectory(dir=folder.parent) as work:
             out = Path(work)/"results"
             out.mkdir()
-            for name in ("objects","fields","summary"):
+            for name in self.table_names:
                 self.to_csv(out/(name+".csv"), table=name)
             if excel:
                 with pd.ExcelWriter(out/"tables.xlsx", engine="xlsxwriter",
                     engine_kwargs={"options":{"strings_to_formulas":False, "strings_to_urls":False}}) as writer:
-                    for name in ("objects","fields","summary"):
+                    for name in self.table_names:
                         self.to_dataframe(name).to_excel(writer,sheet_name=name,index=False)
             for i, result in enumerate(self.segmentation.values()):
                 result.save_labels(out/f"labels-{i+1:04}.tif")
+            for i, result in enumerate(self.partners.values()):
+                result.save_labels(out/f"partner-{i+1:04}.tif")
             (out/"settings.json").write_text(json.dumps(self.settings,indent=2,allow_nan=False),encoding="utf8")
             out.rename(folder)
         return folder
@@ -77,7 +88,7 @@ class ImagingResult:
 
 def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None, macro=None,
                  method="3d_objects_counter_plus", min_size=1, max_size=None,
-                 exclude_xy_edges=False, connectivity=None, output=None):
+                 exclude_xy_edges=False, connectivity=None, output=None, measurements=None):
     """Measure raw signal inside objects. Each subject contributes once per condition.
 
     A selected region clips foreground before labelling. Saved label inputs retain
@@ -131,11 +142,11 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         for col in reversed(IDENTITY):
             table.insert(0,col,identity[col])
         tables.append(table)
-        rows.append(dict(**identity,Count=result.count,MeanIntensity=float(values.mean(dtype=float)),
+        rows.append(dict(**identity,Frame=f.frame,Count=result.count,MeanIntensity=float(values.mean(dtype=float)),
                          IntDen=float(values.sum(dtype=float)),ObjectMean=table.Mean.mean(),
                          ForegroundFraction=float(result.mask.sum()/values.size),
                          LabelFile=f"labels-{len(rows)+1:04}.tif"))
-        records.append(dict(**identity,shape=list(raw.shape),segmentation=result.settings))
+        records.append(dict(**identity,Frame=f.frame,shape=list(raw.shape),segmentation=result.settings))
     field_table=pd.DataFrame(rows)
     summary=field_table.groupby(["Condition","AnimalName"],sort=False,as_index=False).agg(
         Fields=("Image","size"),FieldsWithObjects=("ObjectMean","count"),
@@ -145,6 +156,9 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
                   detection=None if labels_only else detection,signal=signal,fields=records,
                   macro=macro.to_dict(resolved=True),aggregation="equal_field_means")
     run=ImagingResult(pd.concat(tables,ignore_index=True),field_table,summary,results,settings)
+    if measurements:
+        from .analysis import analyze
+        run=analyze(fields,run,**measurements)
     if output is not None:
         run.export(output)
     return run

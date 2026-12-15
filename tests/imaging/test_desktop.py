@@ -68,6 +68,40 @@ def test_wizard(tmp_path,monkeypatch):
         assert win.run_result.fields.Count.iloc[0]==2
         win.threshold.setValue(120)
         assert win.run_result is None
+        win.load_demo()
+        win.task.setCurrentIndex(1)
+        win.next.click()
+        assert win.stage==4 and win.table_name.count()==3,win.status.text()
+        win.back.click()
+        assert win.stage==0
+        win.task.setCurrentIndex(2)
+        win.draw.setCurrentIndex(1)
+        for p in [(0,0),(45,0),(45,79),(0,79)]:
+            win.draw_point(*p)
+        win.finish_shape()
+        win.goto(2)
+        win.measure()
+        assert len(win.run_result.tables["profile_metrics"])==16,win.status.text()
+        win.load_demo()
+        win.task.setCurrentIndex(3)
+        win.radii.setText("1,2,5")
+        win.goto(2)
+        win.measure()
+        assert win.run_result is not None,win.status.text()
+        win.goto(4)
+        win.table_name.setCurrentText("Spatial")
+        assert win.table.rowCount()==34
+        win.load_demo()
+        win.task.setCurrentIndex(4)
+        for i in range(6):
+            win.field.setCurrentIndex(i)
+            win.draw.setCurrentIndex(2)
+            win.draw_point(2,5)
+            win.draw_point(80,5)
+            win.finish_shape()
+        win.goto(2)
+        win.measure()
+        assert len(win.run_result.tables["line_distance"])==17,win.status.text()
     finally:
         win.close()
         app.processEvents()
