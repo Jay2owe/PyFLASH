@@ -31,6 +31,11 @@ def test_dock(tmp_path):
         if installed:
             import PyFLASH
             assert "site-packages" in PyFLASH.__file__
+            manager=npe2.PluginManager.instance()
+            manager.discover()
+            plugin=manager.get_manifest("PyFLASH-analysis")
+            assert plugin.contributions.commands[0].python_name==manifest.contributions.commands[0].python_name
+        if installed and gpu:
             _,dock=viewer.window.add_plugin_dock_widget("PyFLASH-analysis","PyFLASH imaging")
         else:
             dock=ImagingDock(viewer)
