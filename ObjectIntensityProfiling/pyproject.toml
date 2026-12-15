@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ObjectIntensityProfiling"
+version = "0.1.0.dev0"
+description = "Measure intensity profiles and textures of labelled microscopy objects"
+requires-python = ">=3.10"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+readme = "README.md"
+dependencies = ["ObjectSegmentation>=0.1.0.dev0,<0.2", "numpy>=1.23", "pandas>=1.5", "scipy>=1.11", "scikit-image>=0.21", "tifffile>=2023.1.23"]
+
+[tool.setuptools]
+packages = ["ObjectIntensityProfiling"]
+package-dir = {"ObjectIntensityProfiling" = "."}

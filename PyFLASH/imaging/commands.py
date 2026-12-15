@@ -80,7 +80,9 @@ def _rank_3d(kind):
 
 
 def _gaussian(image, *, sigma=2):
-    return _planes(image, lambda a: ndi.gaussian_filter(a, sigma, mode="nearest"))
+    # Include the tail out to ImageJ's float-image accuracy cutoff.
+    radius=int(np.ceil(sigma*np.sqrt(-2*np.log(.0002))))
+    return _planes(image, lambda a: ndi.gaussian_filter(a, sigma, radius=radius, mode="nearest"))
 
 
 def _gaussian_3d(image, *, x=2, y=2, z=1):

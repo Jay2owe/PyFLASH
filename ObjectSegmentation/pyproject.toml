@@ -8,6 +8,8 @@ version = "0.1.0.dev0"
 description = "Count and measure labelled microscopy objects in calibrated images and stacks"
 requires-python = ">=3.10"
 license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+readme = "README.md"
 dependencies = ["numpy>=1.23", "pandas>=1.5", "scipy>=1.11", "scikit-image>=0.21", "tifffile>=2023.1.23"]
 
 [tool.setuptools]
