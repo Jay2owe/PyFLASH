@@ -41,6 +41,18 @@ class ImagingResult:
         from PyFLASH import run_group_summary_pipeline
         return run_group_summary_pipeline(self.summary, measurement=measurement)
 
+    def compare_groups(self, measurement, **options):
+        """Use the PyFLASH independent-groups pipeline on subject means, without plots by default."""
+        from PyFLASH import group_comparison
+        if self.summary.AnimalName.duplicated().any():
+            raise ValueError("Use a paired design for subjects measured across conditions")
+        if measurement not in self.summary.select_dtypes(include="number"):
+            raise ValueError("Choose a numeric subject measurement")
+        defaults=dict(save=False,write_manifest=False,montage=False,plot_volcano=False,
+                      plot_forest=False,plot_stats_matrix=False,plot_bars=False,plot_superplots=False)
+        defaults.update(options)
+        return group_comparison(self.to_experiment(),data_cols=[measurement],**defaults)
+
     def export(self, folder, *, excel=False):
         folder = Path(folder)
         if folder.exists():

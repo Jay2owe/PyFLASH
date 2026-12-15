@@ -60,3 +60,14 @@ def test_roi_and_empty():
         im.run_pipeline(im.demo_data(labelled=True),threshold=100)
     with pytest.raises(ValueError):
         im.run_pipeline([f,replace(f,region="other")],threshold=100)
+
+
+def test_group_comparison():
+    result=im.run_pipeline(im.demo_data(),threshold=100)
+    stats=result.compare_groups("MeanObjectIntensity",min_n=2,effect_ci=False,report_power=False)
+    assert stats["n_rows"]==4
+    assert [g["n_rows"] for g in stats["groups"]]==[2,2]
+    assert stats["n_tests"]==1
+    result.summary.loc[2,"AnimalName"]="01"
+    with pytest.raises(ValueError,match="paired"):
+        result.compare_groups("MeanCount")

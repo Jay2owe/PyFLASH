@@ -4,7 +4,11 @@ from .macro import Macro
 from .project import Project
 from .workflow import ImagingResult, run_pipeline
 
-__all__ = ["Project","Field","Macro","ImagingResult","read_tiff","read_manifest","demo_data","run_pipeline"]
+from .measurement import measure_intensity, orient, select_region, read_regions, save_region, line_distance
+
+from .preparation import gaussian_psf, deconvolve, unmix, presentation, build_panels
+
+__all__ = ["gaussian_psf","deconvolve","unmix","presentation","build_panels","measure_intensity","orient","select_region","read_regions","save_region","line_distance","Project","Field","Macro","ImagingResult","read_tiff","read_manifest","demo_data","run_pipeline"]
 
 def launch():
     """Open the guided desktop or return the window in an existing Qt session."""
