@@ -151,7 +151,7 @@ _LAZY_ATTRS = {
 
 # Heavy submodules exposed as lazy attributes of the package.  Accessing
 # ``PyFLASH.plotting`` (etc.) imports the submodule on first use and caches it.
-_LAZY_SUBMODULES = ("plotting", "pipeline", "modelling", "stats")
+_LAZY_SUBMODULES = ("plotting", "pipeline", "modelling", "stats", "imaging")
 
 
 def __getattr__(name):

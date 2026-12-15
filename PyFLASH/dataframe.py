@@ -373,7 +373,7 @@ def _map_series_values(series, mapping, allowed_values=None):
     return series.map(_map)
 
 
-def _normalise_animal_column(df, animal_col):
+def _normalise_animal_column(df, animal_col, *, preserve_subject_text=False):
     out = df.copy()
     if animal_col is not None and animal_col in out.columns:
         source = out[animal_col]
@@ -383,7 +383,12 @@ def _normalise_animal_column(df, animal_col):
     else:
         source = pd.Series(out.index, index=out.index)
         out["AnimalName"] = source
-    out["AnimalName"] = source.map(_format_animal_name)
+    def identifier(value):
+        if preserve_subject_text and isinstance(value, str):
+            return value.strip() or np.nan
+        return _format_animal_name(value)
+
+    out["AnimalName"] = source.map(identifier)
     keep = out["AnimalName"].notna() & out["AnimalName"].astype(str).str.strip().ne("")
     return out.loc[keep].copy()
 
@@ -397,11 +402,14 @@ def _normalise_frame(
     factor_mappings=None,
     require_condition=True,
     infer_condition=True,
+    preserve_subject_text=False,
 ):
     if not isinstance(df, pd.DataFrame):
         raise TypeError("from_dataframe inputs must be pandas DataFrames.")
 
-    out = _normalise_animal_column(df.dropna(how="all"), animal_col)
+    out = _normalise_animal_column(
+        df.dropna(how="all"), animal_col, preserve_subject_text=preserve_subject_text
+    )
     factors = [str(f) for f in (getattr(condition_list, "factor", []) or [])]
     factor_mappings = factor_mappings or {}
 
@@ -539,7 +547,11 @@ def _build_region_dict(summary, region_col=None):
 
 
 class DataFrameExperiment:
-    """PyFLASH-compatible object backed by user-supplied DataFrames."""
+    """PyFLASH-compatible object backed by user-supplied DataFrames.
+
+    Set preserve_subject_text=True to keep text IDs such as 01 and 1 distinct.
+    The default keeps historical numeric identifier conversion for older tables.
+    """
 
     data_layout = "dataframe"
 
@@ -557,6 +569,7 @@ class DataFrameExperiment:
         group_col=None,
         group_cols=None,
         subject_col=None,
+        preserve_subject_text=False,
         factor_mappings=None,
         condition_order=None,
         condition_labels=None,
@@ -700,6 +713,7 @@ class DataFrameExperiment:
             condition_list=self.condition_list,
             condition_col=None if factor_cols else condition_col,
             animal_col=animal_col,
+            preserve_subject_text=preserve_subject_text,
             factor_mappings=factor_mappings,
             require_condition=True,
         )
@@ -713,6 +727,7 @@ class DataFrameExperiment:
                     condition_list=self.condition_list,
                     condition_col=None if factor_cols else condition_col,
                     animal_col=animal_col,
+                    preserve_subject_text=preserve_subject_text,
                     factor_mappings=factor_mappings,
                     require_condition=True,
                 )
@@ -736,6 +751,7 @@ class DataFrameExperiment:
                 condition_list=self.condition_list,
                 condition_col="Condition",
                 animal_col=animal_col,
+                preserve_subject_text=preserve_subject_text,
                 factor_mappings=factor_mappings,
                 require_condition=False,
                 infer_condition=False,

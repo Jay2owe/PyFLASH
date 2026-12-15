@@ -1,0 +1,138 @@
+"""Image measurements with explicit field and subject units."""
+from dataclasses import dataclass
+from pathlib import Path
+import json
+import tempfile
+
+import numpy as np
+import pandas as pd
+
+import ObjectSegmentation as segmentation
+from .fields import Field
+from .macro import Macro
+
+
+IDENTITY = ["Condition","AnimalName","Image","Region"]
+
+
+@dataclass
+class ImagingResult:
+    """One row per object, field and subject in the corresponding DataFrames."""
+    objects: pd.DataFrame
+    fields: pd.DataFrame
+    summary: pd.DataFrame
+    segmentation: dict
+    settings: dict
+
+    def to_dataframe(self, table="summary"):
+        if table not in ("summary","fields","objects"):
+            raise ValueError("Choose summary, fields or objects")
+        return getattr(self,table).copy()
+
+    def to_csv(self, path=None, *, table="summary"):
+        return self.to_dataframe(table).to_csv(path,index=False,mode="x")
+
+    def to_experiment(self, **kwargs):
+        from PyFLASH import from_dataframe
+        return from_dataframe(self.summary.copy(), group_col="Condition",
+                              subject_col="AnimalName", preserve_subject_text=True, **kwargs)
+
+    def group_summary(self, measurement):
+        from PyFLASH import run_group_summary_pipeline
+        return run_group_summary_pipeline(self.summary, measurement=measurement)
+
+    def export(self, folder, *, excel=False):
+        folder = Path(folder)
+        if folder.exists():
+            raise FileExistsError("Choose a new results directory")
+        folder.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder.parent) as work:
+            out = Path(work)/"results"
+            out.mkdir()
+            for name in ("objects","fields","summary"):
+                self.to_csv(out/(name+".csv"), table=name)
+            if excel:
+                with pd.ExcelWriter(out/"tables.xlsx", engine="xlsxwriter",
+                    engine_kwargs={"options":{"strings_to_formulas":False, "strings_to_urls":False}}) as writer:
+                    for name in ("objects","fields","summary"):
+                        self.to_dataframe(name).to_excel(writer,sheet_name=name,index=False)
+            for i, result in enumerate(self.segmentation.values()):
+                result.save_labels(out/f"labels-{i+1:04}.tif")
+            (out/"settings.json").write_text(json.dumps(self.settings,indent=2,allow_nan=False),encoding="utf8")
+            out.rename(folder)
+        return folder
+
+
+def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None, macro=None,
+                 method="3d_objects_counter_plus", min_size=1, max_size=None,
+                 exclude_xy_edges=False, connectivity=None, output=None):
+    """Measure raw signal inside objects. Each subject contributes once per condition.
+
+    A selected region clips foreground before labelling. Saved label inputs retain
+    identifiers. A subject summary gives equal weight to each field, including
+    zero counts. Mean object signal excludes empty fields and reports coverage.
+    """
+    from PyFLASH import __version__
+    fields = [fields] if isinstance(fields,Field) else list(fields)
+    if not fields or not all(isinstance(f,Field) for f in fields):
+        raise ValueError("Provide one or more image fields")
+    if len({f.key for f in fields})!=len(fields):
+        raise ValueError("Duplicate condition, subject, image and region")
+    if len({f.region for f in fields})!=1:
+        raise ValueError("Analyse one region name at a time to keep subject summaries separate")
+    if macro is None:
+        macro=Macro()
+    if not isinstance(macro,Macro):
+        raise TypeError("Supply a Macro")
+    labels_only=all(f.labels is not None for f in fields)
+    if any(f.labels is not None for f in fields) and not labels_only:
+        raise ValueError("Provide labels for every field or use raw channels throughout")
+    filters = dict(min_size=min_size,max_size=max_size,exclude_xy_edges=exclude_xy_edges,
+                   connectivity=connectivity)
+    if labels_only:
+        if (threshold is not None or macro.steps or min_size!=1 or max_size is not None
+                or exclude_xy_edges or connectivity is not None or method not in ("labels","3d_objects_counter_plus")):
+            raise ValueError("Saved labels bypass detection. Remove segmentation settings.")
+    elif method=="3d_objects_counter_plus":
+        if threshold is None:
+            raise ValueError("Set a detection threshold")
+        filters["threshold"]=threshold
+    elif threshold is not None or method=="labels":
+        raise ValueError("Use threshold only for the counter and provide labels for label mode")
+    tables,rows,results,records=[],[],{},[]
+    for f in fields:
+        raw=f.channels[signal]
+        mask=f.roi
+        if labels_only:
+            lab = f.labels if mask is None else np.where(mask,f.labels,0)
+            result = segmentation.measure_objects(lab,raw,spacing_um=f.spacing_um)
+        else:
+            im=macro.run(f.channels[detection],channels=f.channels)
+            if mask is not None:
+                im=np.where(mask,im,0)
+            result=segmentation.segment(im,method=method,spacing_um=f.spacing_um,
+                                        intensity=raw,**filters)
+        values=raw if mask is None else raw[mask]
+        identity=dict(zip(IDENTITY,f.key))
+        results[f.key]=result
+        table=result.to_dataframe()
+        for col in reversed(IDENTITY):
+            table.insert(0,col,identity[col])
+        tables.append(table)
+        rows.append(dict(**identity,Count=result.count,MeanIntensity=float(values.mean(dtype=float)),
+                         IntDen=float(values.sum(dtype=float)),ObjectMean=table.Mean.mean(),
+                         ForegroundFraction=float(result.mask.sum()/values.size),
+                         LabelFile=f"labels-{len(rows)+1:04}.tif"))
+        records.append(dict(**identity,shape=list(raw.shape),segmentation=result.settings))
+    field_table=pd.DataFrame(rows)
+    summary=field_table.groupby(["Condition","AnimalName"],sort=False,as_index=False).agg(
+        Fields=("Image","size"),FieldsWithObjects=("ObjectMean","count"),
+        MeanCount=("Count","mean"),MeanIntensity=("MeanIntensity","mean"),
+        MeanObjectIntensity=("ObjectMean","mean"),MeanForegroundFraction=("ForegroundFraction","mean"))
+    settings=dict(version=__version__,segmentation_version=segmentation.__version__,
+                  detection=None if labels_only else detection,signal=signal,fields=records,
+                  macro=macro.to_dict(resolved=True),aggregation="equal_field_means")
+    run=ImagingResult(pd.concat(tables,ignore_index=True),field_table,summary,results,settings)
+    if output is not None:
+        run.export(output)
+    return run

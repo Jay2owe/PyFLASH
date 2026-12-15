@@ -1,0 +1,137 @@
+"""Single-field microscopy inputs. A field contains one time point."""
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import MappingProxyType
+
+import numpy as np
+import pandas as pd
+import tifffile
+
+
+def _text(value, key):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Give {key} as nonempty text")
+    return value.strip()
+
+
+@dataclass(frozen=True, eq=False)
+class Field:
+    """Aligned raw channels with experiment identity and optional object or region labels."""
+    image: str
+    subject: str
+    condition: str
+    channels: dict = field(repr=False)
+    region: str = "Whole image"
+    spacing_um: tuple | None = None
+    labels: np.ndarray | None = field(default=None, repr=False)
+    roi: np.ndarray | None = field(default=None, repr=False)
+
+    def __post_init__(self):
+        for key in ("image", "subject", "condition", "region"):
+            object.__setattr__(self, key, _text(getattr(self,key),key))
+        channels = {_text(k,"channel"): np.asarray(v) for k,v in self.channels.items()}
+        if not channels or len(channels)!=len(self.channels):
+            raise ValueError("Channel names must be unique")
+        shape = next(iter(channels.values())).shape
+        for a in channels.values():
+            if (a.shape!=shape or a.ndim not in (2,3) or not a.size or
+                    a.dtype.kind not in "uif" or not np.isfinite(a).all()):
+                raise ValueError("Each channel must be finite, grayscale and aligned in YX or ZYX order")
+        object.__setattr__(self,"channels",MappingProxyType(channels))
+        if self.spacing_um is not None:
+            pitch = np.asarray(self.spacing_um,dtype=float)
+            if pitch.shape!=(len(shape),) or not np.isfinite(pitch).all() or (pitch<=0).any():
+                raise ValueError("Supply positive spacing in micrometres for each axis")
+            object.__setattr__(self, "spacing_um", tuple(pitch.tolist()))
+        if self.labels is not None:
+            labels = np.asarray(self.labels)
+            if labels.shape!=shape or labels.dtype.kind not in "iu" or (labels<0).any():
+                raise ValueError("Object labels must be aligned nonnegative integers")
+            object.__setattr__(self,"labels",labels)
+        if self.roi is not None:
+            mask = np.asarray(self.roi)
+            if mask.dtype.kind!="b" or mask.shape not in (shape,shape[-2:]) or not mask.any():
+                raise ValueError("Use a nonempty aligned boolean region mask")
+            object.__setattr__(self,"roi",np.broadcast_to(mask,shape))
+
+    @property
+    def key(self):
+        return self.condition, self.subject, self.image, self.region
+
+
+def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
+              spacing_um=None, image=None, region="Whole image", roi=None, labels=None):
+    """Split a single-series TIFF into named channels. Time indices start at one."""
+    path = Path(path)
+    with tifffile.TiffFile(path) as tif:
+        if len(tif.series)!=1:
+            raise ValueError("Select one series before loading")
+        series = tif.series[0]
+        dims = series.axes if axes is None else axes.upper()
+        if (len(dims)!=len(series.shape) or len(set(dims))!=len(dims) or
+                not set("YX")<=set(dims)<=set("TCZYX")):
+            raise ValueError(f"Check axes {dims!r} and give explicit T, C, Z, Y, X order")
+        data = series.asarray()
+        meta = tif.imagej_metadata or {}
+        if spacing_um is None and meta.get("unit") in ("um","micron","microns","µm"):
+            tags=tif.pages[0].tags
+            if all(k in tags for k in ("YResolution","XResolution")) and ("Z" not in dims or "spacing" in meta):
+                spacing_um = ([meta["spacing"]] if "Z" in dims else []) + [
+                    tags[k].value[1]/tags[k].value[0] for k in ("YResolution","XResolution")]
+    if "T" in dims:
+        t = dims.index("T")
+        if type(frame) is not int or not 1<=frame<=data.shape[t]:
+            raise ValueError("Choose a frame starting at 1")
+        data = np.take(data,frame-1,axis=t)
+        dims = dims.replace("T","")
+    elif frame is not None and frame!=1:
+        raise ValueError("Image has only one time point")
+    if "C" not in dims:
+        data,dims = data[None], "C"+dims
+    data = data.transpose([dims.index(k) for k in "CZYX" if k in dims])
+    names = [f"Channel {i+1}" for i in range(len(data))] if channels is None else channels
+    if isinstance(names,str) or len(names)!=len(data) or len(set(names))!=len(data):
+        raise ValueError("Give one unique name per channel")
+    return Field(path.name if image is None else image,subject,condition,dict(zip(names,data)),
+                 region,spacing_um,labels,roi)
+
+
+def read_manifest(path, *, channels, **options):
+    """Load TIFF paths relative to a CSV manifest. Preserve identifiers such as 01 and NA."""
+    path = Path(path)
+    table = pd.read_csv(path,dtype=str,keep_default_na=False)
+    required = {"path","subject","condition"}
+    if table.empty or not required<=set(table):
+        raise ValueError("Manifest requires path, subject and condition")
+    fields = []
+    for row in table.to_dict("records"):
+        args = options.copy()
+        for key in ("image","region","axes","frame","labels","roi"):
+            if row.get(key):
+                value = row[key]
+                if key in ("labels","roi"):
+                    value = tifffile.imread(path.parent/value)
+                    if key=="roi":
+                        value = value != 0
+                if key=="frame":
+                    value = int(value)
+                args[key]=value
+        fields.append(read_tiff(path.parent/row["path"], subject=row["subject"],
+                                 condition=row["condition"],channels=channels,**args))
+    return fields
+
+
+def demo_data(*, labelled=False):
+    """Six deterministic two-channel fields from four synthetic subjects."""
+    fields = []
+    for i,(condition,subject,n) in enumerate([("A","01",1),("A","1",2),("B","02",2),("B","2",1)]):
+        for j in range(n):
+            z,y,x = np.ogrid[:5,:80,:96]
+            mask = np.zeros((5,80,96),np.uint16)
+            for k,(cy,cx) in enumerate(((22,22),(22,66),(56,22),(56,66))[:2+j+i%2]):
+                mask[((z-2)**2/4+(y-cy)**2/64+(x-cx)**2/64)<=1] = k+1
+            nuclei = np.where(mask,200,10).astype(np.uint16)
+            signal = np.where(mask,30+10*i+4*j+mask,5).astype(np.uint16)
+            fields.append(Field(f"F{j+1}",subject,condition,{"Nuclei":nuclei,"Signal":signal},
+                                "Tissue",(2,.5,.5),mask if labelled else None))
+    return fields
