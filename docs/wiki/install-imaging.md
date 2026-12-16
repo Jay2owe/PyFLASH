@@ -10,7 +10,7 @@ python -m pip check
 python -m PyFLASH.imaging
 ```
 
-The [desktop](imaging-desktop.md) opens with a practice image already loaded. This installation includes FigurePanelBuilder.
+The [desktop](imaging-desktop.md) opens at FLASH Home. Choose **Use practice images** to load the synthetic dataset. This installation includes FigurePanelBuilder.
 
 ## Python without a viewer
 
@@ -63,6 +63,14 @@ To rerun a saved project, supply only the project_file parameter with its path. 
 ```bash
 python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"
 python -m MacroBuilder
+```
+
+**Build Macro** opens the visual editor. **Macro Recorder** records native filters on a copy of the selected image. [Follow the practice workflow](imaging-desktop.md#use-the-standalone-macrobuilder).
+
+For microscopy containers such as CZI, LIF and ND2, add the optional Bio-Formats reader. Set `FIJI_HOME` to your Fiji.app directory or `BIOFORMATS_JAR` to bioformats_package.jar. For grayscale TIFFs you can skip this installation.
+
+```bash
+python -m pip install "MacroBuilder-imaging[desktop,bioformats]"
 ```
 
 Omit `[desktop]` for scripts. Run `macro-run --list` to inspect the installed operations. See [build a recipe](image-recipes.md).

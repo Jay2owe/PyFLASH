@@ -4,7 +4,11 @@
 
 ## Start with practice data
 
-Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Keep the synthetic images selected. In **Images**, choose **Count and measure objects**. Use **Nuclei** to detect objects and **Signal** for fluorescence.
+Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to rename it, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to start from a TIFF or CSV sample sheet.
+
+![FLASH Home with a saved practice project](imaging-assets/flash-home.png)
+
+Keep the synthetic images selected for this tutorial. In **Images**, choose **Count and measure objects**. Use **Nuclei** to detect objects and **Signal** for fluorescence.
 
 ![Select images, task and channels](imaging-assets/inputs.png)
 
@@ -57,7 +61,23 @@ Choose **Results**. The practice data use four distinct subject names, `01`, `1`
 
 ## Use the standalone MacroBuilder
 
-Open the [standalone desktop](install-imaging.md#macro-builder-alone). Select **Practice** or **Open TIFF**. Drag the depth slider to inspect matching planes. The source and preview use independent display ranges.
+Open the [standalone desktop](install-imaging.md#macro-builder-alone). It starts with a seven-plane practice stack. **Use current image** returns to the image supplied at launch, or that practice stack. **Open Image/Container** chooses a file. **Open folder...** lets you pick an image from a directory. **Open Last Image/Container** reopens the last location.
+
+![Macro Builder with the practice filter loaded and all six macro actions enabled](imaging-assets/macro-home.png)
+
+### Record a filter
+
+1. Select **Macro Recorder**. If a previous macro is loaded, choose **Start over** for a fresh recording.
+2. Search for **Gaussian Blur**, choose the smoothing filter and set sigma to 2 pixels. Select **Apply and record**. Compare the original above with the smoothed plane below. Move the depth slider to inspect other planes.
+3. **Undo** removes the last change. **Preview** replays all recorded steps on a copy. **Use this filter** returns the recipe to the home screen. **Cancel** leaves the loaded recipe unchanged.
+
+![Gaussian blur on the practice stack with the recorded command underneath](imaging-assets/macro-record.png)
+
+Recording captures filters applied in this window. To reuse a recording from Fiji, select **Load saved macro...** and browse to an ImageJ macro file. The importer translates supported filter statements and reports unsupported commands.
+
+### Build and edit a filter
+
+Select **Build Macro** or **Edit Macro...**. The first practice recipe smooths the image and selects pixels above a threshold. Drag the depth slider to inspect matching planes. The source and preview use independent display ranges.
 
 ![Original synthetic plane and processed mask](imaging-assets/studio.png)
 
@@ -67,6 +87,26 @@ Open the [standalone desktop](install-imaging.md#macro-builder-alone). Select **
 4. **Edit graph...** shows the primary channel and parallel branches. Add a branch under the current node, edit its channel, steps and merge operation, then choose **Apply branches**. Undo restores the previous recipe as a single change.
 5. **Create Variations** compares a numeric setting from one step. Enter values, select **Generate** and inspect the output tiles. **Apply selected** updates the recipe and **Undo** restores the previous one.
 6. **Save** writes the recipe. **Load** reads JSON or supported ImageJ filter statements. **Python** generates equivalent calls. **Export processed TIFF** runs the full recipe. **Batch TIFF files** applies a single-input recipe to multiple files.
+
+7. Choose **Save Macro** to return to the home screen. **Save Macro...** there writes a new JSON recipe. The app remembers the last loaded recipe and recent files.
+
+### Compare object counts
+
+Choose **Test Counts** on the home screen. Try **3D stack objects** and **Auto grid (recommended)** on the original practice image or after smoothing. Start before applying a binary threshold so that the sweep can compare intensity levels. Select **Run**. Inspect the counts across thresholds and open the mask preview for a row before using **Apply to macro**. Reopen **Edit Macro...** to see the threshold at the end of the chain.
+
+![Test Counts on the original practice stack with five objects at the selected threshold](imaging-assets/macro-counts.png)
+
+The highlighted row gives five objects at about 119 intensity units on the unfiltered practice stack. The same count persists over neighbouring thresholds. Use **Scrub...** to inspect the mask as you adjust the threshold. **Export CSV...** saves the comparison.
+
+### Process a folder
+
+**Run as batch...** takes multiple grayscale TIFFs and a new output folder. **Save as batch macro...** creates a Python script for repeating the loaded single-input recipe. For a script saved as `batch.py`, run the following from the folder containing the script. The first argument names your TIFF folder. The second names a new output folder.
+
+```bash
+python batch.py input_images processed_images
+```
+
+Each output folder contains the processed TIFFs, a JSON recipe and equivalent Python code. Existing folders are protected.
 
 ## Choose a trained detector in PyFLASH
 

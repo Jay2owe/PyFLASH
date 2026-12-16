@@ -15,7 +15,7 @@ def read_image(source):
     return _array(source)
 
 
-def run_pipeline(source,recipe,*,channels=None,output=None,until=None):
+def run_pipeline(source,recipe,*,channels=None,output=None,until=None,progress=None):
     """Return one processed array or a mapping. Export a new folder atomically."""
     if not isinstance(recipe,Macro):
         path=Path(recipe)
@@ -36,6 +36,8 @@ def run_pipeline(source,recipe,*,channels=None,output=None,until=None):
             raise ValueError("Use simple image names")
         mapping=(channels or {}).get(name,{}) if batch else (channels or {})
         result[name]=recipe.run(read_image(raw),channels={k:read_image(v) for k,v in mapping.items()},until=until)
+        if progress is not None:
+            progress(len(result),len(sources))
     if output is not None:
         output.parent.mkdir(parents=True,exist_ok=True)
         with TemporaryDirectory(dir=output.parent) as temp:

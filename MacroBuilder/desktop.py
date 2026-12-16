@@ -11,7 +11,7 @@ _windows=set()
 class Studio(W.QWidget):
     applied=C.Signal()
 
-    def __init__(self,image=None,*,embedded=False):
+    def __init__(self,image=None,*,embedded=False,managed=False):
         super().__init__()
         self.setWindowTitle("Filter Builder")
         self.resize(1220,790)
@@ -60,7 +60,8 @@ class Studio(W.QWidget):
         left.addWidget(row(button("Large view",self.large_view),button("Brightness/Contrast",self.contrast)))
         left.addWidget(self.result,1)
         self.variation_log=[]
-        left.addWidget(row(button("Create Variations",self.variations),button("Variation Log",self.log)))
+        self.variation_actions=row(button("Create Variations",self.variations),button("Variation Log",self.log))
+        left.addWidget(self.variation_actions)
         self.editor=MacroEditor(split=True)
         self.primary=W.QComboBox()
         self.primary.currentIndexChanged.connect(self.switch_channel)
@@ -72,11 +73,17 @@ class Studio(W.QWidget):
             scroll.setWidget(pane)
             scroll.setMinimumWidth(215)
             outer.addWidget(scroll)
+            if pane is self.editor.pipeline:
+                self.chain_scroll=scroll
         outer.setSizes([410,430,350])
         outer.splitterMoved.connect(lambda *_:self.draw())
         self.status=note("")
         root.addWidget(self.status)
-        if embedded:
+        if managed:
+            self.actions=row(button("Batch TIFF files",self.batch),button("Export processed TIFF",self.export),
+                             button("Save Macro",self.apply,True),button("Cancel",self.close))
+            root.addWidget(self.actions)
+        elif embedded:
             root.addWidget(row(button("Save Macro",self.apply,True),button("Cancel",self.close)))
         else:
             root.addWidget(row(button("Batch TIFF files",self.batch),button("Export processed TIFF",self.export),
@@ -105,6 +112,7 @@ class Studio(W.QWidget):
         self.channels={}
         self.variation_log.clear()
         self.editor.set_channels([])
+        self.practice=image is None
         self.original=a
         self.input=a
         self.display_range=None
@@ -289,7 +297,8 @@ def launch(image=None):
     app=W.QApplication.instance()
     own=app is None
     app=app or W.QApplication([])
-    studio=Studio(image)
+    from .session import Session
+    studio=Session(image)
     _windows.add(studio)
     studio.setAttribute(C.Qt.WA_DeleteOnClose)
     studio.destroyed.connect(lambda *_:_windows.discard(studio))

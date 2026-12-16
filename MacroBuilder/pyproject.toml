@@ -13,7 +13,8 @@ readme = "README.md"
 dependencies = ["numpy>=1.23", "scipy>=1.11", "scikit-image>=0.21", "tifffile>=2023.1.23","pandas>=1.5"]
 
 [project.optional-dependencies]
-desktop = ["QtPy>=2.4","PySide6-Essentials>=6.6,<7"]
+bioformats = ["JPype1>=1.5,<2"]
+desktop = ["QtPy>=2.4","PySide6-Essentials>=6.6,<7","roifile>=2024.1.10"]
 
 [project.gui-scripts]
 macro-builder = "MacroBuilder:launch"

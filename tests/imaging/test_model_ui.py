@@ -24,7 +24,12 @@ def test_editors(tmp_path,monkeypatch):
     if os.name=="nt":
         for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
             G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
-    m=MacroBuilder.launch()
+    from qtpy import QtCore as C
+    monkeypatch.setattr("MacroBuilder.session.session_settings",
+                        lambda:C.QSettings(str(tmp_path/"home.ini"),C.QSettings.IniFormat))
+    home=MacroBuilder.launch()
+    home.tiles[0].click()
+    m=home.child
     app.processEvents()
     m.draw()
     assert m.output.dtype.kind=="b"
@@ -45,6 +50,7 @@ def test_editors(tmp_path,monkeypatch):
     m.resize(810,570)
     capture(app,m,"studiosmall")
     m.close()
+    home.close()
     w=im.launch()
     w.goto(2)
     w.method.setCurrentText("StarDist · 2D + TrackMate")
