@@ -98,9 +98,15 @@ def check_original_failures():
 def assert_parameter_inventory():
     from PyFLASH.dataframe import DataFrameExperiment,coerce_dataframe_input
     fixture=check_identity()
-    actual=set(inspect.signature(DataFrameExperiment).parameters)
-    if actual!=set(fixture['constructor_parameters']):
-        raise ValueError('Unclassified constructor parameters: '+str(actual ^ set(fixture['constructor_parameters'])))
+    parameters = inspect.signature(DataFrameExperiment).parameters
+    # The v6 archive predates the imaging opt-in. Its three behaviours are
+    # exercised separately by test_image_subject_text_across_all_tables.
+    expected = set(fixture['constructor_parameters']) | {'preserve_subject_text'}
+    if set(parameters) != expected:
+        raise ValueError('Unclassified constructor parameters: '+str(set(parameters) ^ expected))
+    preserve = parameters['preserve_subject_text']
+    if preserve.kind != inspect.Parameter.KEYWORD_ONLY or preserve.default is not False:
+        raise ValueError('Subject text preservation must remain an explicit opt-in')
     actual=set(inspect.signature(coerce_dataframe_input).parameters)
     if actual!=set(fixture['coerce_parameters']):
         raise ValueError('Unclassified dataframe adapter parameters: '+str(actual ^ set(fixture['coerce_parameters'])))
