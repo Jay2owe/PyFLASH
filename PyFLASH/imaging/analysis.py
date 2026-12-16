@@ -53,7 +53,11 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
             extra[name].append(table)
         seg=result.segmentation[f.key]
         if profiles is not None:
-            p=profile(seg,{signal:f.channels[signal]},**profiles)
+            config=dict(profiles)
+            channels=config.pop("channels",[signal])
+            if not isinstance(channels,(tuple,list)) or not channels or len(set(channels))!=len(channels) or any(k not in f.channels for k in channels):
+                raise ValueError("Choose distinct raw profile channels present in every field")
+            p=profile(seg,{k:f.channels[k] for k in channels},**config)
             add("profiles",p.profiles)
             add("profile_metrics",p.objects)
             add("profile_means",p.aggregate)
@@ -61,6 +65,18 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
             add("line_distance",line_distance(seg,lines[index]))
         if spatial is not None:
             opts=dict(spatial)
+            from .method_catalog import METHODS,CURVES,outputs
+            selected=opts.pop("methods",None)
+            if selected is not None:
+                if not selected or set(selected)-set(METHODS):
+                    raise ValueError("Choose supported colocalization methods.")
+                opts["territory"]="territory-occupancy" in selected
+                if not set(selected)&CURVES.keys():
+                    opts["radii"]=None
+                elif not opts.get("radii"):
+                    raise ValueError("Specify XY radii for the selected spatial curves.")
+                if "whole-image-intensity" not in selected:
+                    opts["permutations"]=0
             primary=opts.pop("primary",result.settings.get("detection"))
             partner=opts.pop("channel",signal)
             if primary is None:
@@ -72,10 +88,8 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
             other=segment(target,spacing_um=f.spacing_um,**detection)
             partners[f.key]=other
             comparison=compare(seg,other,signals=(f.channels[primary],f.channels[partner]),roi=f.roi,**opts)
-            add("spatial",comparison.objects)
-            add("pairs",comparison.pairs)
-            add("curves",comparison.curves)
-            add("whole",comparison.whole)
+            for name,table in outputs(comparison,selected).items():
+                add(name,table)
             add("partners",other.measurements)
             settings.setdefault("spatial_fields",[]).append(dict(skipped=comparison.skipped,
                         settings=comparison.settings,segmentation=other.settings,

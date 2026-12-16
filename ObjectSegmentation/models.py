@@ -121,6 +121,9 @@ def segment_model(image, *, method, model=None, spacing_um=None, intensity=None,
     if method not in MODELS:
         raise ValueError("Choose a named model method")
     model=MODELS[method][0] if model is None else model
+    custom=options.pop("model_folder",None) if method=="stardist_3d" else None
+    if custom is not None and (not isinstance(custom,str) or not custom.strip() or gpu):
+        raise ValueError("Choose a local StarDist3D model folder and CPU inference")
     if model not in MODELS[method] or type(gpu)!=bool:
         raise ValueError(f"Choose a supported model from {MODELS[method]} and a boolean gpu flag")
     if connectivity is not None:
@@ -136,6 +139,9 @@ def segment_model(image, *, method, model=None, spacing_um=None, intensity=None,
         raise ValueError("Provide an aligned binary region")
     links={}
     if method=="stardist_trackmate":
+        min_slices=options.pop("min_slices",1)
+        if type(min_slices)!=int or min_slices<1:
+            raise ValueError("Minimum slices must be a positive whole number")
         links=dict(distance=options.pop("distance",5.),gap_distance=options.pop("gap_distance",5.),
                    gap=options.pop("gap",1))
         if type(links["gap"])!=int or any(type(x) not in (float,int) or not np.isfinite(x) or x<0 for x in links.values()):
@@ -162,7 +168,13 @@ def segment_model(image, *, method, model=None, spacing_um=None, intensity=None,
     raw=data if intensity is None else _image(intensity)
     if raw.shape!=data.shape:
         raise ValueError("Intensity must match the detection grid")
-    labels,release=_predict(data if roi is None else np.where(roi,data,0),params)
+    source=data if roi is None else np.where(roi,data,0)
+    if custom is not None:
+        from .stardist_bridge import predict
+        params.update(model_folder=custom,model=Path(custom).name)
+        labels,release=predict(source,custom,params,spacing_um)
+    else:
+        labels,release=_predict(source,params)
     labels=_image(labels)
     if labels.shape!=data.shape or labels.dtype.kind not in "ui" or labels.min()<0:
         raise ValueError("The model must return integer instance labels on the input grid")
@@ -170,6 +182,13 @@ def segment_model(image, *, method, model=None, spacing_um=None, intensity=None,
         labels=np.where(roi,labels,0)
     if links:
         labels,params["linking"]=link_slices(labels,spacing_um=spacing_um,return_info=True,**links)
+        if min_slices>1:
+            # Count occupied planes, excluding any gap bridged by the tracker.
+            counts=np.zeros(int(labels.max())+1,dtype=np.int64)
+            for plane in labels:
+                counts[np.unique(plane)]+=1
+            labels=np.where(counts[labels]>=min_slices,labels,0)
+            params["linking"]["min_slices"]=min_slices
     result=filter_objects(labels,intensity=raw,spacing_um=spacing_um,
                           limits={"Voxels":(min_size,max_size)},exclude_xy_edges=exclude_xy_edges)
     result.settings.update(**params,model_version=release)

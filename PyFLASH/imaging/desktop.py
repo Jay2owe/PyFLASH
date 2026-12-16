@@ -9,38 +9,38 @@ import pandas as pd
 from scipy import ndimage as ndi
 from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 
-from .model_controls import MODELS, TITLES, ModelOptions, measure_project
+from .model_controls import SizeFilters, MODELS, TITLES, ModelOptions, measure_project
 from .editor import MacroEditor, button, combo, heading, note, row
 from .fields import Field, demo_data, read_tiff, read_manifest
 from .macro import Macro
 from .project import Project
 
 STYLE = """
-QWidget { color:#1b3441; font-family:'Segoe UI'; font-size:13px; }
-QMainWindow, QWidget#root { background:#f2f5f7; }
+QWidget { color:#212121; font-family:'Segoe UI'; font-size:12px; }
+QMainWindow, QWidget#root { background:#f5f5f5; }
 QWidget#section, QWidget#editor { background:#ffffff; }
-QFrame#panel { background:#ffffff; border:1px solid #d3dfe5; border-radius:9px; }
-QLabel[heading="true"] { color:#133948; font-size:18px; font-weight:650; }
-QLabel[hint="true"] { color:#506976; }
+QFrame#panel { background:#ffffff; border:1px solid #e1e4e8; border-radius:3px; }
+QLabel[heading="true"] { color:#37474f; font-size:15px; font-weight:650; }
+QLabel[hint="true"] { color:#5a5a5a; }
 QLabel#status {color:#2b5d65; padding:4px 0;}
 QLabel#status[error="true"] { color:#a33e24; }
-QLabel#brand {font-size:21px; font-weight:700; color:#0c4556;}
+QLabel#brand {font-size:17px; font-weight:700; color:#37474f;}
 QPushButton,QComboBox,QSpinBox,QDoubleSpinBox,QLineEdit {
-  background:white; border:1px solid #c5d4dd; border-radius:5px; padding:5px 9px; min-height:20px; }
+  background:white; border:1px solid #c3c8cd; border-radius:3px; padding:3px 7px; min-height:20px; }
 QPushButton:hover {background:#edf7f7; border-color:#6abbba;}
-QPushButton:checked {color:#08675f; background:#d8efeb; border:1px solid #389c97; font-weight:600;}
-QPushButton[primary="true"] {color:white; background:#086962; border-color:#086962;font-weight:600;}
-QPushButton[primary="true"]:hover {background:#085750;}
+QPushButton:checked {color:#25673e; background:#deefe7; border:1px solid #6fad82; font-weight:600;}
+QPushButton[primary="true"] {color:#25673e; background:#ebf8ef; border-color:#6fad82;font-weight:600;}
+QPushButton[primary="true"]:hover {background:#deefe7;}
 QPushButton:disabled {color:#738995; background:#edf2f4; border-color:#d8e1e5;}
 QListWidget,QTableWidget {background:white;border:1px solid #d8e3ea; border-radius:4px;}
 QListWidget::item {padding:5px;}
 QListWidget::item:selected {background:#def3f0;color:#084e52;}
 QHeaderView::section {background:#edf3f6; border:0; padding:6px;}
 QScrollArea {border:none;background:white;}
-QGroupBox { border:1px solid #dae4e8; border-radius:5px; margin-top:10px; padding-top:8px;}
+QGroupBox { border:1px solid #dae4e8; border-radius:3px; margin-top:10px; padding-top:8px;}
 QGroupBox::title {subcontrol-origin:margin; left:6px;}
 QSlider::groove:horizontal {height:4px;background:#cbdce2;}
-QSlider::handle:horizontal {width:14px;margin:-5px 0;background:#0d7972;border-radius:7px;}
+QSlider::handle:horizontal {width:14px;margin:-5px 0;background:#478ebd;border-radius:7px;}
 """
 
 
@@ -122,6 +122,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.resize(1200,790)
         self.setMinimumSize(790,550)
         self.setStyleSheet(STYLE)
+        self.preview_result=None
         self.busy=True
         self.stage=0
         self.fields=[]
@@ -150,6 +151,10 @@ class Workspace(Tasks,W.QMainWindow):
         for i,name in enumerate(self.stages):
             w=button(f"{i+1}   {name}",partial(self.goto,i))
             w.setCheckable(True)
+            if i:
+                arrow=W.QLabel()
+                arrow.setPixmap(self.style().standardIcon(W.QStyle.SP_ArrowRight).pixmap(12,12))
+                nav.addWidget(arrow)
             nav.addWidget(w,1)
             self.nav.append(w)
         outer.addLayout(nav)
@@ -176,13 +181,19 @@ class Workspace(Tasks,W.QMainWindow):
         self.info=note("")
         preview.addWidget(self.info)
         self.pages=W.QStackedWidget()
-        self.pages.setFixedWidth(340)
+        self.pages.setFixedWidth(354)
         main.addWidget(self.pages)
         self.make_inputs()
+        from .pipeline_panel import Pipeline
+        self.pipeline=Pipeline(self)
+        main.insertWidget(0,self.pipeline,1)
+        self.pipeline_button=button("Pipeline",self.open_pipeline)
+        bar.insertWidget(1,self.pipeline_button)
         self.editor=MacroEditor()
         self.editor.setObjectName("editor")
         self.editor.changed.connect(self.invalidate)
         self.editor.error.connect(self.fail)
+        self.editor.layout().insertWidget(1,button("Open Filter Builder...",self.filter_builder))
         self.editor.layout().insertWidget(self.editor.layout().count()-1,button("Export processed TIFFs",self.process_images))
         self.add_page(self.editor)
         self.make_objects()
@@ -195,9 +206,28 @@ class Workspace(Tasks,W.QMainWindow):
         self.back=button("Back",lambda:self.goto(self.next_stage(self.stage,-1)))
         self.next=button("Continue",self.advance,True)
         bottom.addWidget(self.back)
+        bottom.addWidget(button("Cancel",self.close))
         bottom.addWidget(self.next)
         outer.addLayout(bottom)
         self.load_demo()
+        self.show_pipeline(True)
+
+    def show_pipeline(self,show):
+        self.pipeline.setVisible(show)
+        self.preview_panel.setVisible(not show and self.stage!=4)
+        self.pipeline_button.setText("View image" if show else "Pipeline")
+        if show:
+            self.pipeline.update_status()
+
+    def open_pipeline(self):
+        if self.pipeline.isVisible():
+            self.show_pipeline(False)
+        else:
+            self.goto(0)
+            self.show_pipeline(True)
+
+    def intensity_only(self):
+        return self.pipeline.selected()=={1}
 
     def add_page(self,content):
         panel=W.QFrame()
@@ -240,7 +270,7 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addStretch()
 
     def make_objects(self):
-        layout=self.section("Detect objects","Apply the same settings to every field. Review the boundaries before using the measurements.")
+        layout=self.section("Object segmentation","Preview this field before measuring the full set.")
         self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed",*TITLES])
         self.model_settings=ModelOptions()
         self.model_settings.changed.connect(self.invalidate)
@@ -251,26 +281,71 @@ class Workspace(Tasks,W.QMainWindow):
         self.threshold=W.QDoubleSpinBox()
         self.threshold.setRange(-1e9,1e9)
         self.threshold.setDecimals(3)
-        self.min_size=W.QSpinBox()
-        self.min_size.setRange(1,2147483647)
-        self.max_size=W.QSpinBox()
-        self.max_size.setRange(0,2147483647)
-        self.max_size.setSpecialValueText("No upper limit")
-        for title,w in (("Threshold · image units",self.threshold),("Minimum size · voxels",self.min_size),
-                        ("Maximum size · voxels",self.max_size)):
-            layout.addWidget(W.QLabel(title))
-            layout.addWidget(w)
-            w.valueChanged.connect(self.invalidate)
-        self.edges=W.QCheckBox("Exclude objects on XY edges")
-        self.edges.toggled.connect(self.invalidate)
-        layout.addWidget(self.edges)
-        self.sweep_button=button("Compare thresholds on this field",self.sweep_dialog)
+        self.threshold_slider=W.QSlider(Q.Qt.Horizontal)
+        self.threshold_slider.setRange(0,1000)
+        self.threshold_slider.valueChanged.connect(self.slide_threshold)
+        self.threshold.valueChanged.connect(self.invalidate)
+        self.cutoff=row(W.QLabel("Threshold"),self.threshold_slider,self.threshold)
+        layout.addWidget(self.cutoff)
+        self.filters=SizeFilters()
+        self.min_size,self.max_size,self.edges=self.filters.min_size,self.filters.max_size,self.filters.edges
+        self.filters.changed.connect(self.invalidate)
+        layout.addWidget(self.filters)
+        self.maps=W.QGroupBox("Preview output")
+        maps=W.QGridLayout(self.maps)
+        self.outputs=[]
+        for i,title in enumerate(("Objects","Surfaces","Centroids","Centers of mass")):
+            check=W.QCheckBox(title)
+            check.setChecked(i==1)
+            check.toggled.connect(self.render)
+            maps.addWidget(check,i//2,i%2)
+            self.outputs.append(check)
+        layout.addWidget(self.maps)
+        self.sweep_button=button("Object Segmentation Sweep...",self.sweep_dialog)
         layout.addWidget(self.sweep_button)
         self.calculate=button("Measure all fields",self.measure,True)
-        layout.addWidget(self.calculate)
+        layout.addWidget(row(button("Preview",self.preview_field),self.calculate))
         self.count=heading("")
         layout.addWidget(self.count)
         layout.addStretch()
+
+    def filter_builder(self):
+        from MacroBuilder.desktop import Studio
+        channels=self.current().channels
+        name=self.detection.currentText()
+        builder=Studio(channels[name],embedded=True)
+        builder.setParent(self,Q.Qt.Window)
+        builder.setAttribute(Q.Qt.WA_DeleteOnClose)
+        builder.setWindowModality(Q.Qt.WindowModal)
+        builder.name.setText(name)
+        builder.channels=dict(channels)
+        builder.editor.set_channels(channels)
+        builder.editor.set_recipe(self.editor.recipe,reset=True)
+        builder.process()
+        builder.applied.connect(lambda:self.editor.set_recipe(builder.editor.recipe))
+        builder.show()
+        self.builder=builder
+
+    def slide_threshold(self,value):
+        if self.processed is not None:
+            lo,hi=float(self.processed.min()),float(self.processed.max())
+            self.threshold.setValue(lo+value*(hi-lo)/1000)
+
+    def preview_field(self):
+        try:
+            project=self.project()
+            field=self.current()
+            opts=dict(project.settings)
+            opts.pop("measurements",None)
+            self.preview_result=measure_project(self,Project([field],opts)).segmentation[field.key]
+            self.view.setCurrentText("Overlay")
+            self.render()
+            self.count.setText(f"{self.preview_result.count} objects in this field")
+            self.message("Preview only. Measure all fields to review and export.")
+        except Exception as exc:
+            self.preview_result=None
+            self.render()
+            self.fail(exc)
 
     def process_images(self):
         folder=W.QFileDialog.getExistingDirectory(self,"Choose parent for a new processed images folder")
@@ -283,42 +358,29 @@ class Workspace(Tasks,W.QMainWindow):
         except Exception as exc:
             self.fail(exc)
 
-    def thresholds(self,values):
-        from ObjectSegmentation import sweep
+    def sweep_input(self):
         cfg=self.project().settings.copy()
         f=self.current()
         data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
-        cfg.pop("threshold")
         cfg.pop("measurements",None)
         cfg.pop("signal")
         if f.roi is not None:
             data=np.where(f.roi,data,0)
-        return sweep(data,values,spacing_um=f.spacing_um,**cfg)
+        if cfg["method"] in MODELS:
+            cfg.update(cfg.pop("model_options"))
+            cfg["roi"]=f.roi
+        return data,dict(spacing_um=f.spacing_um,**cfg)
+
+    def thresholds(self,values):
+        from ObjectSegmentation import sweep
+        data,cfg=self.sweep_input()
+        cfg.pop("threshold")
+        return sweep(data,values,**cfg)
 
     def sweep_dialog(self):
-        values,ok=W.QInputDialog.getText(self,"Compare thresholds","Comma-separated values in image units")
-        if not ok:
-            return
+        from .sweep_dialog import SweepDialog
         try:
-            result=self.thresholds([float(v) for v in values.split(",")])
-            dialog=W.QDialog(self)
-            dialog.setWindowTitle("Threshold comparison")
-            layout=W.QVBoxLayout(dialog)
-            layout.addWidget(note(f"Count curve bend · {result.knee if result.knee is not None else result.reason}     "
-                                  f"Most stable foreground · {result.stable if result.stable is not None else 'none'}"))
-            layout.addWidget(note("Stability compares foreground overlap at adjacent thresholds. Inspect the labels before deciding."))
-            table=W.QTableWidget(len(result.table),4)
-            table.setHorizontalHeaderLabels(["Threshold","Objects","Pixels / voxels","Stability"])
-            table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
-            table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
-            for i,values in enumerate(result.table.itertuples(index=False,name=None)):
-                for j,value in enumerate(values):
-                    table.setItem(i,j,W.QTableWidgetItem(f"{value:.6g}"))
-            layout.addWidget(table)
-            layout.addWidget(button("Use selected threshold",dialog.accept))
-            dialog.resize(520,410)
-            if dialog.exec() and table.currentRow()>=0:
-                self.threshold.setValue(result.table.threshold.iloc[table.currentRow()])
+            SweepDialog(self).exec()
         except Exception as exc:
             self.fail(str(exc))
 
@@ -373,10 +435,16 @@ class Workspace(Tasks,W.QMainWindow):
             raise ValueError("Use saved labels for every field or raw channels throughout")
         if cfg.get("method")=="labels" and not all(f.labels is not None for f in fields):
             raise ValueError("This project is missing label maps")
+        profile=(cfg.get("measurements") or {}).get("profiles") or {}
+        raw=profile.get("channels")
+        if raw is not None and (not isinstance(raw,(list,tuple)) or not 1<=len(raw)<=4 or
+                                len(set(raw))!=len(raw) or any(k not in channels for k in raw) or
+                                raw[0]!=(cfg.get("signal") or channels[min(1,len(channels)-1)])):
+            raise ValueError("Select up to four distinct raw channels, starting with the signal channel")
         self.busy=True
+        self.fields=fields
         self.restore_task(cfg)
         self.provenance=project.provenance
-        self.fields=fields
         self.origin.setText(origin)
         self.excluded={}
         self.run_result=None
@@ -403,7 +471,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.connectivity=cfg.get("connectivity")
         self.editor.setEnabled(not labelled)
         self.nav[1].setEnabled(not labelled)
-        self.detection.setEnabled(not labelled or self.task.currentIndex()==3)
+        self.detection.setEnabled(not labelled or 3 in self.pipeline.selected())
         self.busy=False
         self.goto(0)
         self.select_field()
@@ -419,6 +487,8 @@ class Workspace(Tasks,W.QMainWindow):
         if self.busy or not self.fields:
             return
         f=self.current()
+        self.preview_result=None
+        self.count.clear()
         self.processed=None
         shape=next(iter(f.channels.values())).shape
         z=shape[0] if len(shape)==3 else 1
@@ -434,23 +504,29 @@ class Workspace(Tasks,W.QMainWindow):
         if self.busy:
             return
         self.processed=None
+        self.preview_result=None
         self.run_result=None
-        self.detection.setEnabled(self.task.currentIndex()!=1 and (self.method.currentIndex()!=6 or self.task.currentIndex()==3))
-        self.nav[1].setEnabled(self.task.currentIndex()!=1 and self.method.currentIndex()!=6)
-        self.nav[2].setEnabled(self.task.currentIndex()!=1)
+        self.pipeline.update_status()
+        self.next.setEnabled(bool(self.pipeline.selected()))
+        self.detection.setEnabled(not self.intensity_only() and (self.method.currentIndex()!=6 or 3 in self.pipeline.selected()))
+        self.nav[1].setEnabled(0 in self.pipeline.selected() and self.method.currentIndex()!=6)
+        self.nav[2].setEnabled(0 in self.pipeline.selected())
         self.excluded={}
         self.count.setText("")
         self.nav[3].setEnabled(False)
         self.nav[4].setEnabled(False)
         self.threshold.setEnabled(self.method.currentIndex() in (0,7))
-        self.sweep_button.setEnabled(self.threshold.isEnabled())
+        self.cutoff.setVisible(self.threshold.isEnabled())
+        can_sweep=self.method.currentIndex()!=6
+        self.sweep_button.setVisible(can_sweep)
+        self.sweep_button.setEnabled(can_sweep)
         for w in (self.min_size,self.max_size,self.edges):
             w.setEnabled(self.method.currentIndex()!=6)
         self.message("Settings changed. Measure all fields to update the results.")
         self.render()
 
     def project(self):
-        if self.task.currentIndex()==1:
+        if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
                                             z_range=self.z_range),self.provenance)
         measurements=self.measurement_options()
@@ -458,8 +534,7 @@ class Workspace(Tasks,W.QMainWindow):
             return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
-                      min_size=self.min_size.value(),max_size=self.max_size.value() or None,
-                      exclude_xy_edges=self.edges.isChecked(),connectivity=self.connectivity)
+                      **self.filters.options(),connectivity=self.connectivity)
         if self.method.currentIndex() in (0,7):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
@@ -488,25 +563,51 @@ class Workspace(Tasks,W.QMainWindow):
         mode=self.view.currentText()
         try:
             if self.processed is None:
-                self.processed=raw if self.task.currentIndex()==1 else self.editor.recipe.run(raw,channels=f.channels)
+                self.processed=raw if self.intensity_only() else self.editor.recipe.run(raw,channels=f.channels)
+            if self.stage==2 and self.threshold.isEnabled():
+                lo,hi=float(self.processed.min()),float(self.processed.max())
+                with Q.QSignalBlocker(self.threshold_slider):
+                    self.threshold_slider.setEnabled(hi>lo)
+                    self.threshold_slider.setValue(max(0,min(1000,round(1000*(self.threshold.value()-lo)/(hi-lo)))) if hi>lo else 0)
             a={"Processed":self.processed,"Signal":signal}.get(mode,raw)
             plane=_scaled(_plane(a,z))
             rgb=np.repeat(plane[...,None],3,axis=2)
             if mode=="Overlay":
                 other=_scaled(_plane(signal,z))
                 rgb=np.stack([other*.96,plane*.83+other*.21,plane+other*.38],axis=-1)
-                if self.run_result is not None and self.run_result.segmentation:
-                    labels=_plane(self.run_result.segmentation[f.key].labels,z)
+                seg=self.run_result.segmentation[f.key] if self.run_result is not None and self.run_result.segmentation else self.preview_result
+                if seg is not None:
+                    labels=_plane(seg.labels,z)
                     edges=(labels!=0)&(ndi.minimum_filter(labels,size=3,mode="constant")!=
                                        ndi.maximum_filter(labels,size=3,mode="constant"))
-                    rgb[edges]=[.35,1.,.74]
+                    if self.stage==2 and self.outputs[0].isChecked():
+                        ids=labels[labels>0].astype(float)
+                        rgb[labels>0]=.25+.75*((ids[:,None]*[.17,.41,.63])%1)
+                    if self.stage!=2 or self.outputs[1].isChecked():
+                        rgb[edges]=[.35,1.,.74]
+                    if self.stage==2:
+                        for checkbox,suffix,color in ((self.outputs[2],"",[1,1,0]),(self.outputs[3],"M",[1,0,1])):
+                            if checkbox.isChecked():
+                                coords=seg.measurements[[axis+suffix for axis in "XYZ"]].to_numpy()
+                                for x,y,depth in np.rint(coords[np.isfinite(coords).all(axis=1)]).astype(int):
+                                    if depth==z and 0<=x<labels.shape[1] and 0<=y<labels.shape[0]:
+                                        rgb[y,max(0,x-2):x+3]=color
+                                        rgb[max(0,y-2):y+3,x]=color
+                    if self.run_result is not None and f.key in self.run_result.partners:
+                        other_labels=_plane(self.run_result.partners[f.key].labels,z)
+                        boundary=(other_labels!=0)&(ndi.minimum_filter(other_labels,size=3,mode="constant")!=
+                                                     ndi.maximum_filter(other_labels,size=3,mode="constant"))
+                        rgb[boundary]=[1.,.25,.75]
+                        rgb[boundary&edges]=[1.,1.,1.]
                     rejected=np.isin(labels,list(self.excluded.get(f.key,set())))
                     rgb[rejected]*=.3
                     rgb[rejected&edges]=[1.,.68,.21]
                 elif self.stage==2 and self.method.currentIndex() in (0,7):
                     p=_plane(self.processed,z)
                     mask=(p>=self.threshold.value())&(p!=0)
-                    rgb[mask&~ndi.binary_erosion(mask)]=[.35,1.,.74]
+                    if f.roi is not None:
+                        mask&=_plane(f.roi,z)
+                    rgb[mask]=[1.,0.,0.]
                 elif f.labels is not None:
                     mask=_plane(f.labels,z)>0
                     rgb[mask&~ndi.binary_erosion(mask)]=[.35,1.,.74]
@@ -586,16 +687,18 @@ class Workspace(Tasks,W.QMainWindow):
         if not 0<=i<len(self.stages) or (i>=3 and self.run_result is None):
             return
         self.stage=i
-        self.preview_panel.setVisible(i!=4)
-        self.pages.setMinimumWidth(0 if i==4 else 340)
-        self.pages.setMaximumWidth(16777215 if i==4 else 340)
+        self.show_pipeline(False)
+        self.pages.setMinimumWidth(0 if i==4 else 354)
+        self.pages.setMaximumWidth(16777215 if i==4 else 354)
         self.pages.setCurrentIndex(i)
+        if i==2:
+            self.model_settings.sync_height()
         for k,btn in enumerate(self.nav):
             btn.setChecked(k==i)
         self.back.setEnabled(i>0)
         target=self.next_stage(i,1)
         self.next.setText(("Measure and review" if i==2 else "Next · "+self.stages[target]) if i<4 else "Export results")
-        if self.task.currentIndex()==1 and i==0:
+        if self.intensity_only() and i==0:
             self.next.setText("Measure intensity")
         self.view.setCurrentText(["Original","Processed","Overlay","Overlay","Overlay"][i])
         self.render()
@@ -609,7 +712,7 @@ class Workspace(Tasks,W.QMainWindow):
                          if self.method.currentIndex() in (0,7) else "Measure to see the segmented objects.")
 
     def next_stage(self,i,delta):
-        if self.task.currentIndex()==1:
+        if self.intensity_only():
             return 4 if delta==1 else 0
         target=i+delta
         if target==1 and not self.nav[1].isEnabled():
@@ -620,10 +723,13 @@ class Workspace(Tasks,W.QMainWindow):
         if self.stage==4:
             self.export()
             return
+        if not self.pipeline.selected():
+            self.fail("Choose an analysis to run.")
+            return
         if self.stage==0 and self.drawing:
             self.fail("Finish drawing or select Pan and zoom before continuing.")
             return
-        if self.task.currentIndex()==1:
+        if self.intensity_only():
             self.measure()
         if self.stage==2 and self.run_result is None:
             self.measure()

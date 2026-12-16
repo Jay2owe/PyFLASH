@@ -4,7 +4,7 @@ Build a recipe once and replay it on a plane, a stack or multiple TIFFs. The Pyt
 
 ## Start with a practice stack
 
-Install the editor with `python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"`. Start the editor with `python -m MacroBuilder`. Select a filter and **Add step**. Double-click a step to edit its values and choose **Replace selected**. **Stop at selected step** previews an intermediate output. Export always runs the entire recipe. Compare original and processed ranges before interpreting contrast.
+Install the editor with `python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"`. Start the editor with `python -m MacroBuilder`. Select a filter and **Add step**. Double-click a step to edit its values and choose **Replace selected**. **Preview to selected point** previews an intermediate output. **Preview full filter** restores the final image. Drag a step to reorder it, or use **Up** and **Down**. Use **+ Add parallel branch** to edit another channel independently. Select a branch and choose **+ Add parallel branch** again for a nested merge. **Apply branches** commits the graph. Consecutive **avg** merges have equal input weights. As in the Java plugin, **and** uses the minimum and **or** uses the maximum. Export always runs the entire recipe. Compare original and processed ranges before interpreting contrast.
 
 ## Python
 

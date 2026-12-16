@@ -10,24 +10,34 @@ Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** la
 
 For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs path, subject and condition columns. Select each field above the preview and check its channels, depth and spacing. Use **Orient, calibrate or prepare images** before drawing.
 
+## Run a selection
+
+The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. Adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.
+
+Use **Settings...** beside an analysis to change its controls. The profile and spatial dialogs apply edits on **OK**. **Cancel** leaves their controls unchanged. Spatial settings include translation edge correction and either automatic Costes or manual reference and partner thresholds for the intensity comparison. **View image** returns to the field preview. The task dropdown selects a single workflow and resets the pipeline selection. Save the project to keep the current settings and selection together.
+
 ## Choose what to measure
 
 - **Intensity only** goes straight to measurement. Use the Signal preview to check the raw channel. The planes table gives each slice's sum and mean.
-- **Object intensity profiles** adds radial and directional tables. Increase radial bins for finer partitions. With small objects more bins can be empty.
-- **Compare two object channels** detects the second channel using its own threshold. For the practice fields enter 10. Optional XY radii request planar distance curves over the complete rectangular image.
+- **Object intensity profiles** uses the measurement channel as **Raw 1**. Choose up to three more distinct raw channels, then choose the object mask or a bounding box. **Box margin** uses pixels on each axis and includes neighbouring signal. Set the radial and angular bins, shells, ring threshold and texture levels. With small objects more bins can be empty.
+- **Compare two object channels** detects the second channel using its own threshold. For the practice fields enter 10. In **Settings...**, open **Methods...** to select a preset or individual result columns. **Quick look** keeps centroid coincidence and volume overlap. Use **Spatial arrangement** with explicit radii. Presets select outputs only. Set permutation counts separately. Set distance tolerance, volume overlap, Jaccard index and containment for the pair. Choose whether to include territories. Optional XY radii request planar distance curves over the complete rectangular image. For volumetric comparisons, a positive permutation count enables a block test with the specified seed. In Review the partner outlines are pink and shared outlines are white.
 - **Distance to a line** requires a line in each field. Select **Draw line**, click points along the reference and press **Finish**. Change field and repeat.
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
 
 ## Prepare and count
 
-1. Select **Next · Macro Builder**. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. Double-click a step, edit its values and choose **Replace selected**. **Undo** restores the previous recipe. **Export processed TIFFs** applies the recipe to the complete selected channel in every field without object detection. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.
+1. Select **Next · Macro Builder**. **Open Filter Builder...** opens the full editor. **Save Macro** returns its recipe to this field workflow. **Cancel** discards the draft. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. Double-click a step, edit its values and choose **Replace selected**. **Undo** restores the previous recipe. **Export processed TIFFs** applies the recipe to the complete selected channel in every field without object detection. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.
 2. Select **Next · Objects**. Use **3D Objects Counter+**, threshold 100, minimum size 1 and no maximum. The threshold includes equality. For touching objects try **Watershed**.
-3. Select **Measure all fields**. Expect 17 objects across six fields. For an unfamiliar input choose **Compare thresholds on this field** before measuring the batch.
+3. Select **Measure all fields**. Expect 17 objects across six fields. For an unfamiliar input, use **Preview** before measuring the batch. Select objects, surfaces, centroids or centres of mass to change the display. The red threshold preview comes before size filtering.
 
 ![Preview a recorded filter](imaging-assets/recipe.png)
 
 ![Two objects outlined after detection](imaging-assets/detection.png)
+
+## Compare settings on one field
+
+**Object Segmentation Sweep...** compares the current field across thresholds, size limits and parameters exposed by the selected model. **Also sweep** adds a second parameter. Each grid tile reports its two settings in axis order. The stability score compares adjacent foreground masks within the same second-axis value. Enter a start, end and step or type comma-separated values. Choose **Run**. Up to 100 combinations can be displayed at once. The grid shows the current slice, while the table reports complete field counts. Select a tile or a result row and choose **Use selected value** to apply both coordinates. Cancel leaves the current setting unchanged.
 
 ## Correct a label
 
@@ -47,14 +57,16 @@ Choose **Results**. The first subject now has one object. The subject named 1 ha
 
 ## Use the standalone MacroBuilder
 
-Open the [standalone desktop](install-imaging.md#macro-builder-alone). Select **Practice** or **Open TIFF**. Drag the depth slider to inspect matching planes. The display contrast is independent on each side.
+Open the [standalone desktop](install-imaging.md#macro-builder-alone). Select **Practice** or **Open TIFF**. Drag the depth slider to inspect matching planes. The source and preview use independent display ranges.
 
 ![Original synthetic plane and processed mask](imaging-assets/studio.png)
 
-1. Search by name or select a category and command. Adjust the parameters and choose **Add step**.
+1. Search by name or category, or browse **All filters**. The plus button adds a filter directly. Adjust the parameters and choose **Add step**.
 2. Double-click a recorded step to load its values, edit and choose **Replace selected**. Reorder, remove, undo or redo as needed.
-3. Select **Stop at selected step** to inspect the intermediate image. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
-4. **Save** writes the recipe. **Load** reads JSON or supported ImageJ filter statements. **Python** generates equivalent calls. **Export processed TIFF** runs the full recipe. **Batch TIFF files** applies a single-input recipe to multiple files.
+3. Select **Preview to selected point** to inspect the intermediate image. **Preview full filter** returns to the end. Drag a step to reorder it. **Large view** shares the slice position. **Brightness/Contrast** changes only the output display. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
+4. **Edit graph...** shows the primary channel and parallel branches. Add a branch under the current node, edit its channel, steps and merge operation, then choose **Apply branches**. Undo restores the previous recipe as a single change.
+5. **Create Variations** compares a numeric setting from one step. Enter values, select **Generate** and inspect the output tiles. **Apply selected** updates the recipe and **Undo** restores the previous one.
+6. **Save** writes the recipe. **Load** reads JSON or supported ImageJ filter statements. **Python** generates equivalent calls. **Export processed TIFF** runs the full recipe. **Batch TIFF files** applies a single-input recipe to multiple files.
 
 ## Choose a trained detector in PyFLASH
 
@@ -62,7 +74,15 @@ After [installing the optional models](install-imaging.md#trained-models), open 
 
 ![StarDist with TrackMate distances and maximum frame gap](imaging-assets/controls.png)
 
-For slice-by-slice detection select **StarDist · 2D + TrackMate**. Confirm the horizontal calibration. **Link distance** limits motion between adjacent planes. **Gap distance** limits connections across missing detections. The example uses a maximum frame gap of 2 to allow one empty plane. The default is 1. Increase **Probability** to retain fewer candidates. Lower **Overlap limit** to suppress more overlapping detections. Scroll to set size and edge exclusions, then select **Measure and review**. Inspect the boundaries at several depths.
+For slice-by-slice detection select **StarDist · 2D + TrackMate**. Confirm the horizontal calibration. **Linking max distance** limits motion between adjacent planes. **Gap closing max distance** limits connections across missing detections. The example uses a maximum frame gap of 2 to allow one empty plane. The default is 1. Increase **Probability** to retain fewer candidates. **Min. slices per object** counts planes with detections, excluding empty gaps. Lower **Overlap (NMS)** to suppress more overlapping detections. Scroll to set size and edge exclusions, then select **Measure and review**. Inspect the boundaries at several depths.
+
+## Train a StarDist3D model
+
+Choose **StarDist · 3D**, then **StarDist Options...**. This optional workflow calls the separately installed [StarDist3D training runtime](install-imaging.md#stardist3d-training). If detection fails, use **Locate plugin...** and select the trusted Fiji plugin JAR or its Python settings registry.
+
+Use **Create example** in an empty output folder for six synthetic annotated stacks. To use your own data, load a settings file and select an annotated pairs CSV with image, labels, specimen_id and split columns. Keep specimens separate across train, validation and test. Choose **Validate data** before **Train** and select a new output folder. **Resume** reuses the training folder and matching checkpoints. **Fine-tune** starts in a new output folder from the selected model.
+
+For **Evaluate test**, choose the trained model and a separate empty output folder. **Review TIFFs** compares raw, labelled and predicted volumes at a shared slice. **Use model** applies the selected model path and its recorded thresholds. Keep this model available for replay. Sample training verifies the workflow and does not establish biological accuracy.
 
 ## Review the linked objects
 

@@ -129,7 +129,7 @@ class SweepResult:
 
 
 def _value(parameter,value):
-    if parameter in ("min_size","max_size"):
+    if parameter in ("min_size","max_size","gap","min_slices"):
         if int(value)!=value:
             raise ValueError("Use whole voxel counts")
         return int(value)
@@ -138,7 +138,18 @@ def _value(parameter,value):
 
 def sweep(image,values,*,parameter="threshold",method="3d_objects_counter_plus",**options):
     """Sweep one axis. Compare neighbouring foreground masks, retaining only the previous mask."""
-    if parameter not in ("threshold","min_size","max_size","prominence") or parameter in options:
+    return _series(image,values,parameter,method,options)
+
+
+def _series(image,values,parameter,method,options,on_result=None):
+    keys={"threshold","min_size","max_size","prominence"}
+    if method.startswith("stardist"):
+        keys.update(("probability","nms","low","high"))
+        if method=="stardist_trackmate":
+            keys.update(("distance","gap_distance","gap","min_slices"))
+    if method=="cellpose":
+        keys.update(("diameter","flow_threshold","cellprob_threshold"))
+    if parameter not in keys or parameter in options:
         raise ValueError("Specify one distinct sweep parameter")
     x=np.sort(np.asarray(list(values),float))
     if x.ndim!=1 or len(x)<2 or not np.isfinite(x).all() or not (np.diff(x)>0).all():
@@ -150,6 +161,8 @@ def sweep(image,values,*,parameter="threshold",method="3d_objects_counter_plus",
     scores=np.zeros(len(x))
     for i,v in enumerate(x):
         result=segment(a,method=method,**options,**{parameter:_value(parameter,v)})
+        if on_result is not None:
+            on_result(result)
         counts.append(result.count)
         mask=result.mask
         sizes.append(int(mask.sum()))

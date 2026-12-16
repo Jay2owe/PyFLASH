@@ -2,9 +2,32 @@
 from concurrent.futures import ThreadPoolExecutor
 from qtpy import QtCore as C, QtWidgets as W
 from ObjectSegmentation import MODELS
-from .editor import combo, note
+from .editor import combo, note, button
 
 TITLES=["StarDist · 2D","StarDist · 2D + TrackMate","StarDist · 3D","Cellpose · 2D or 3D"]
+
+
+class SizeFilters(W.QGroupBox):
+    changed=C.Signal()
+
+    def __init__(self):
+        super().__init__("Filters")
+        form=W.QFormLayout(self)
+        self.min_size=W.QSpinBox()
+        self.min_size.setRange(1,2147483647)
+        self.max_size=W.QSpinBox()
+        self.max_size.setRange(0,2147483647)
+        self.max_size.setSpecialValueText("Infinity")
+        for title,w in (("Min size (voxels)",self.min_size),("Max size (voxels)",self.max_size)):
+            form.addRow(title,w)
+            w.valueChanged.connect(lambda *_:self.changed.emit())
+        self.edges=W.QCheckBox("Exclude objects on XY edges")
+        self.edges.toggled.connect(lambda *_:self.changed.emit())
+        form.addRow(self.edges)
+
+    def options(self):
+        return dict(min_size=self.min_size.value(),max_size=self.max_size.value() or None,
+                    exclude_xy_edges=self.edges.isChecked())
 
 
 class ModelOptions(W.QWidget):
@@ -39,8 +62,8 @@ class ModelOptions(W.QWidget):
         self.gpu.toggled.connect(lambda *_:self.changed.emit())
 
         def add(key,title,start,low=0.,high=1.):
-            w=W.QSpinBox() if key=="gap" else W.QDoubleSpinBox()
-            if key!="gap":
+            w=W.QSpinBox() if key in ("gap","min_slices") else W.QDoubleSpinBox()
+            if isinstance(w,W.QDoubleSpinBox):
                 w.setDecimals(5)
                 w.setSingleStep(.05 if high<=1 else 1.)
             w.setRange(low,high)
@@ -59,24 +82,77 @@ class ModelOptions(W.QWidget):
             self.form.addRow(note("A stack uses 3D inference and calibrated Z/XY spacing. Cellpose 3 supports cyto3, cyto2 and nuclei. cpsam requires Cellpose 4."))
         else:
             add("probability","Probability",.5)
-            add("nms","Overlap limit",.4)
+            add("nms","Overlap (NMS)",.4)
             add("low","Lower percentile",1.,0.,100.)
             add("high","Upper percentile",99.8,0.,100.)
             if method=="stardist_trackmate":
-                add("distance","Link distance",5.,0.,100000.)
-                add("gap_distance","Gap distance",5.,0.,100000.)
-                add("gap","Max frame gap",1,0,10000)
+                self.form.addRow(W.QLabel("<b>Linking through Z</b>"))
+                add("distance","Linking max distance",5.,0.,100000.)
+                add("gap_distance","Gap closing max distance",5.,0.,100000.)
+                add("gap","Max slice gap",1,0,10000)
+                add("min_slices","Min. slices per object",1,1,10000)
                 self.form.addRow(note("Z acts as time. Distances use µm with calibration, otherwise pixels. Use 2 to bridge one empty slice."))
+        model_folder=values.pop("model_folder",None) if method=="stardist_3d" else None
         if values:
             raise ValueError(f"Use Python for these settings: {sorted(values)}")
+        if method=="stardist_3d":
+            self.folder=W.QLineEdit()
+            self.folder.setPlaceholderText("Use pretrained model")
+            self.folder.setReadOnly(True)
+            self.folder.setText(model_folder or "")
+            self.form.addRow("3D model folder",self.folder)
+            self.form.addRow(button("StarDist Options...",self.training))
+            self.form.addRow(button("Use pretrained model",lambda:self.select_model("",{})))
+            self.folder.textChanged.connect(lambda *_:self.changed.emit())
+            self.selector.setEnabled(not self.folder.text())
+            self.gpu.setEnabled(not self.folder.text())
+            for key in ("low","high"):
+                self.params[key].setEnabled(not self.folder.text())
         self.form.addRow(self.gpu)
         self.form.addRow(note("First use downloads the selected weights. Review predictions before measuring."))
+        self.ensurePolished()
         self.form.invalidate()
-        self.setMinimumHeight(max(self.form.heightForWidth(267),self.form.sizeHint().height())+12)
-        self.updateGeometry()
+        self.form.activate()
+        self.sync_height()
+        C.QTimer.singleShot(0,self.sync_height)
+
+    def sync_height(self):
+        if self.method in MODELS:
+            height=max(self.form.heightForWidth(max(220,self.width())),self.form.sizeHint().height())
+            self.setMinimumHeight(max(height,32*self.form.rowCount())+12)
+            self.updateGeometry()
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self.sync_height()
+
+    def training(self):
+        from .training import Training
+        dialog=Training(self)
+        dialog.model.setText(self.folder.text())
+        dialog.selected.connect(self.select_model)
+        dialog.exec()
+
+    def select_model(self,folder,metadata):
+        self.selector.setEnabled(not folder)
+        self.gpu.setEnabled(not folder)
+        for key in ("low","high"):
+            self.params[key].setEnabled(not folder)
+        if folder:
+            self.gpu.setChecked(False)
+        self.folder.setText(folder)
+        limits=metadata.get("thresholds",{})
+        data=metadata.get("training_config",{}).get("data",{})
+        for source,key,name in ((limits,"probability","probability"),(limits,"overlap","nms"),
+                                (data,"lower_percentile","low"),(data,"upper_percentile","high")):
+            if key in source:
+                self.params[name].setValue(source[key])
 
     def options(self):
-        return dict(model=self.selector.currentText(),gpu=self.gpu.isChecked(),
+        kwargs={}
+        if self.method=="stardist_3d" and self.folder.text():
+            kwargs["model_folder"]=self.folder.text()
+        return dict(model=self.selector.currentText(),gpu=self.gpu.isChecked(),**kwargs,
                     **{k:w.value() for k,w in self.params.items()})
 
 

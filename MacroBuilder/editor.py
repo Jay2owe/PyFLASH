@@ -46,24 +46,41 @@ class MacroEditor(W.QWidget):
     changed=QtCore.Signal()
     error=QtCore.Signal(str)
 
-    def __init__(self):
+    def __init__(self, *, split=False):
         super().__init__()
         self.recipe=Macro()
         self.history=[]
         self.future=[]
         layout=W.QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
-        layout.addWidget(heading("Macro Builder"))
+        if split:
+            self.pipeline=W.QWidget()
+            layout=W.QVBoxLayout(self.pipeline)
+            layout.setContentsMargins(0,0,0,0)
+        layout.addWidget(heading("Filter chain" if split else "Macro Builder"))
         self.preset=combo(Macro.presets())
         layout.addWidget(row(self.preset,button("Use preset",lambda:self.set_recipe(Macro.preset(self.preset.currentText())))))
         self.steps=W.QListWidget()
+        if split:
+            self.steps.setStyleSheet("""
+                QListWidget {background:#fafafa;border:1px solid #b4b4b4;}
+                QListWidget::item {background:white;border:2px solid #cdcdcd;padding:7px;margin:3px;}
+                QListWidget::item:selected {background:#e8f2ff;color:#212121;border:2px solid #4678c8;}
+            """)
+            self.steps.setWordWrap(True)
         self.steps.setMinimumHeight(80)
-        self.steps.setMaximumHeight(140)
+        self.steps.setMaximumHeight(16777215 if split else 140)
+        self.steps.setDragDropMode(W.QAbstractItemView.InternalMove)
+        self.steps.model().rowsMoved.connect(self.reordered)
         self.steps.setToolTip("Double-click an operation to edit its values")
         self.steps.itemDoubleClicked.connect(self.edit_step)
         layout.addWidget(self.steps)
         layout.addWidget(row(button("Up",lambda:self.move(-1)),button("Down",lambda:self.move(1)),
                              button("Remove",self.remove),button("Undo",self.undo),button("Redo",self.redo)))
+        chain=layout
+        if split:
+            layout=self.layout()
+            layout.addWidget(heading("Filters"))
         self.category=combo(dict.fromkeys(c.category for c in COMMANDS.values()))
         self.command=combo([])
         self.category.currentTextChanged.connect(self.list_commands)
@@ -74,7 +91,21 @@ class MacroEditor(W.QWidget):
         self.search.textChanged.connect(self.list_commands)
         layout.addWidget(self.search)
         layout.addWidget(self.category)
-        layout.addWidget(self.command)
+        if split:
+            self.category.blockSignals(True)
+            self.category.insertItem(0,"All filters")
+            self.category.setCurrentIndex(0)
+            self.category.blockSignals(False)
+            self.catalog=W.QListWidget()
+            self.catalog.setMinimumHeight(100)
+            self.catalog.currentRowChanged.connect(self.command.setCurrentIndex)
+            self.catalog.itemDoubleClicked.connect(lambda *_:self.add())
+            self.command.currentIndexChanged.connect(self.catalog.setCurrentRow)
+            self.command.setParent(self)
+            self.command.hide()
+            layout.addWidget(self.catalog,1)
+        else:
+            layout.addWidget(self.command)
         self.description=note("")
         layout.addWidget(self.description)
         self.form=W.QFormLayout()
@@ -90,12 +121,18 @@ class MacroEditor(W.QWidget):
         box=W.QVBoxLayout(self.combine)
         box.addWidget(row(self.channel,self.merge))
         box.addWidget(self.branch_name)
-        box.addWidget(row(button("Branch recipe",self.load_branch),button("Combine",self.add_branch)))
+        box.addWidget(row(button("Load branch",self.load_branch),button("Edit branch",self.edit_branch),
+                          button("Combine",self.add_branch)))
         self.combine.toggled.connect(lambda visible:[box.itemAt(i).widget().setVisible(visible) for i in range(box.count())])
         self.combine.setChecked(False)
+        layout=chain
+        if split:
+            layout.addWidget(row(button("+ Add parallel branch",lambda:self.graph(True)),
+                                 button("Edit graph...",self.graph)))
         layout.addWidget(self.combine)
         layout.addWidget(row(button("Load",self.load),button("Save",self.save),button("Python",self.code)))
-        layout.addStretch()
+        if not split:
+            layout.addStretch()
         self.refresh()
 
     def set_channels(self,names):
@@ -107,10 +144,54 @@ class MacroEditor(W.QWidget):
     def list_commands(self):
         term=self.search.text().strip().casefold()
         self.category.setEnabled(not term)
+        if hasattr(self,"catalog"):
+            self.catalog.clear()
         self.command.clear()
-        for cmd in COMMANDS.values():
-            if (not term and cmd.category==self.category.currentText()) or (term and term in (cmd.title+" "+cmd.name).casefold()):
+        commands=list(COMMANDS.values())
+        if hasattr(self,"catalog"):
+            commands.sort(key=lambda c:self.category.findText(c.category))
+        previous=None
+        for cmd in commands:
+            if (not term and self.category.currentText() in ("All filters",cmd.category)) or (term and term in (cmd.title+" "+cmd.name+" "+cmd.category).casefold()):
                 self.command.addItem(cmd.title,cmd.name)
+                if hasattr(self,"catalog"):
+                    index=self.catalog.count()
+                    item=W.QListWidgetItem()
+                    item.setToolTip(cmd.help)
+                    self.catalog.addItem(item)
+                    group=cmd.category!=previous
+                    label=W.QLabel(("<b>"+cmd.category+"</b><br>" if group else "")+cmd.title)
+                    label.setWordWrap(True)
+                    label.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
+                    label.setStyleSheet("background:transparent")
+                    plus=button("+",lambda i=index:self.append_catalogue(i))
+                    plus.setAccessibleName("Add "+cmd.title)
+                    plus.setFixedWidth(24)
+                    widget=row(plus,label)
+                    item.setSizeHint(QtCore.QSize(165,52 if group else 38))
+                    self.catalog.setItemWidget(item,widget)
+                    previous=cmd.category
+        if hasattr(self,"catalog"):
+            self.catalog.setCurrentRow(self.command.currentIndex())
+
+    def append_catalogue(self,index):
+        self.catalog.setCurrentRow(index)
+        self.add()
+
+    def reordered(self,parent,first,last,target,destination):
+        if first==last and 0<=first<len(self.recipe.steps):
+            position=destination-int(destination>first)
+            data=self.recipe.to_dict()
+            steps=data["steps"]
+            steps.insert(position,steps.pop(first))
+            self.history.append(self.recipe)
+            self.recipe=Macro.from_dict(data)
+            self.future.clear()
+            for i in range(self.steps.count()):
+                item=self.steps.item(i)
+                item.setText(f"{i+1}. "+item.text().split(". ",1)[-1])
+                item.setToolTip(item.text())
+            self.changed.emit()
 
     def parameters(self):
         while self.form.rowCount():
@@ -141,7 +222,8 @@ class MacroEditor(W.QWidget):
             else:
                 label=s.name.title()
                 args=f"{s.channel} ({len(s.branch.steps)} steps)"
-            self.steps.addItem(f"{i}. {label}  {args}")
+            separator="\n" if hasattr(self,"catalog") else "  "
+            self.steps.addItem(f"{i}. {label}{separator}{args}")
             self.steps.item(i-1).setToolTip(self.steps.item(i-1).text())
         if self.steps.count():
             self.steps.setCurrentRow(self.steps.count()-1)
@@ -247,6 +329,30 @@ class MacroEditor(W.QWidget):
                     self.set_recipe(Macro.load(path))
             except Exception as exc:
                 self.error.emit(str(exc))
+
+    def graph(self,add=False):
+        from .branches import BranchGraph
+        BranchGraph(self,add=add).exec()
+
+    def edit_branch(self):
+        dialog=W.QDialog(self)
+        dialog.setWindowTitle("Edit parallel branch")
+        layout=W.QVBoxLayout(dialog)
+        editor=MacroEditor()
+        editor.set_channels([self.channel.itemText(i) for i in range(1,self.channel.count())])
+        editor.set_recipe(self.branch,reset=True)
+        scroll=W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(editor)
+        layout.addWidget(scroll)
+        status=note("")
+        editor.error.connect(status.setText)
+        layout.addWidget(status)
+        layout.addWidget(row(button("OK",dialog.accept,True),button("Cancel",dialog.reject)))
+        dialog.resize(400,630)
+        if dialog.exec():
+            self.branch=editor.recipe
+            self.branch_name.setText(f"{len(self.branch.steps)} steps on this branch")
 
     def load_branch(self):
         path=W.QFileDialog.getOpenFileName(self,"Open branch recipe","","JSON recipe (*.json)")[0]

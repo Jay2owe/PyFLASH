@@ -11,6 +11,8 @@ from .commands import COMMANDS
 
 MERGES = {"add": np.add, "subtract": np.subtract, "multiply": np.multiply,
           "minimum": np.minimum, "maximum": np.maximum,
+          "and": np.minimum, "or": np.maximum, "difference": lambda a,b:np.abs(a-b),
+          "avg": lambda a,b:(a+b)/2,
           "mask": lambda a, b: np.where(b != 0, a, 0)}
 SCHEMA = "pyflash-macro/1"
 
@@ -81,7 +83,10 @@ class Macro:
         result = _array(image).copy()
         if until is not None and (type(until) is not int or not 0 <= until <= len(self.steps)):
             raise ValueError("until must specify a number of steps")
+        average_count=1
         for i, step in enumerate(self.steps[:until],1):
+            if step.branch is None or step.name!="avg":
+                average_count=1
             try:
                 data = result.astype(np.float64,copy=False)
                 if step.branch is None:
@@ -97,7 +102,12 @@ class Macro:
                     other = step.branch.run(source,channels=channels)
                     if other.shape != data.shape:
                         raise ValueError("Cannot combine unaligned channel shapes")
-                    result = MERGES[step.name](data,other)
+                    if step.name=="avg":
+                        # Consecutive averages form one multi-input mean.
+                        result=(data*average_count+other)/(average_count+1)
+                        average_count+=1
+                    else:
+                        result = MERGES[step.name](data,other)
                 _array(result)
             except (ValueError, TypeError, FloatingPointError) as exc:
                 raise ValueError(f"Step {i} ({step.name}): {exc}") from exc

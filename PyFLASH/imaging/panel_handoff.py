@@ -1,0 +1,106 @@
+"""Transfer whole fields to the PySide6 editor without mixing Qt libraries."""
+import json
+import os
+import subprocess
+import sys
+from threading import Thread
+
+import numpy as np
+
+
+class ArrayPipe:
+    """Expose only sequential operations so NumPy never seeks on the pipe."""
+    def __init__(self,stream):
+        self.read=stream.read
+        self.write=stream.write
+
+
+def open_editor(images,channels,identities,pitch,ready=None):
+    from PySide6.QtCore import QTimer
+    import FigurePanelBuilder as panels
+    window=panels.launch(images)
+    timer=QTimer(window)
+
+    def initialise():
+        if window.base is None and window.job is not None:
+            return
+        timer.stop()
+        if window.base is None or window.source is not images:
+            if ready:
+                ready(None)
+            return
+        for i,name in enumerate(channels):
+            window.channels.item(i,0).setText(name)
+        for i,(condition,subject) in enumerate(identities):
+            window.meta.item(i,1).setText(condition)
+            window.meta.item(i,2).setText(subject)
+        if pitch is not None:
+            window.pixel.setText(str(pitch))
+        window.source_label.setToolTip("PyFLASH whole fields")
+        if ready:
+            ready(window)
+
+    timer.timeout.connect(initialise)
+    timer.start(50)
+    return window
+
+
+def separate_editor(images,channels,identities,pitch,*,check=False):
+    # An anonymous pipe keeps the raw image data and identifiers out of the
+    # command line, temporary files, and user clipboard.
+    command=[sys.executable,"-m","PyFLASH.imaging.panel_handoff"]
+    env=dict(os.environ,QT_API="pyside6")
+    env.pop("QT_PLUGIN_PATH",None)
+    env.pop("QT_QPA_PLATFORM_PLUGIN_PATH",None)
+    if check:
+        env["QT_QPA_PLATFORM"]="offscreen"
+        command.append("--check")
+    child=subprocess.Popen(command,stdin=subprocess.PIPE,
+                           stdout=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),env=env)
+
+    def send():
+        try:
+            with child.stdin as stream:
+                stream.write((json.dumps([list(images),channels,identities,pitch])+"\n").encode())
+                for image in images.values():
+                    np.lib.format.write_array(ArrayPipe(stream),image,allow_pickle=False)
+        except BrokenPipeError:
+            pass
+    Thread(target=send,daemon=True).start()
+    return child
+
+
+def main():
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import QTimer
+    app=QApplication([])
+    stream=sys.stdin.buffer
+    names,channels,identities,pitch=json.loads(stream.readline())
+    images={name:np.lib.format.read_array(ArrayPipe(stream),allow_pickle=False) for name in names}
+    check="--check" in sys.argv
+    def verify(window):
+        if window is None:
+            app.exit(1)
+            return
+        def inspect():
+            if window.job is not None:
+                QTimer.singleShot(50,inspect)
+                return
+            ok=(window.status.text()=="Ready" and bool(window.preview.scene().items())
+                and window.meta.rowCount()==len(identities)
+                and all(window.channels.item(i,0).text()==name for i,name in enumerate(channels))
+                and all(window.meta.item(i,1).text()==condition and window.meta.item(i,2).text()==subject
+                        for i,(condition,subject) in enumerate(identities))
+                and (pitch is None or float(window.pixel.text())==pitch))
+            window.close()
+            app.exit(0 if ok else 1)
+        QTimer.singleShot(100,inspect)
+    window=open_editor(images,channels,identities,pitch,verify if check else None)
+    if check:
+        QTimer.singleShot(45000,lambda:app.exit(2))
+    return app.exec()
+
+
+if __name__=="__main__":
+    sys.exit(main())

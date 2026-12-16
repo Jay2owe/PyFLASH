@@ -22,6 +22,11 @@ def test_dock(tmp_path):
         from qtpy.QtWidgets import QApplication
         from napari.components import ViewerModel
         app=QApplication.instance() or QApplication([])
+        if os.name=="nt":
+            from qtpy import QtGui as G
+            for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+                G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+            app.setFont(G.QFont("Segoe UI",9))
         viewer=ViewerModel()
     try:
         field=demo_data()[0]
@@ -46,7 +51,28 @@ def test_dock(tmp_path):
         opts=dock.project().settings
         assert opts["method"]=="stardist_trackmate" and opts["model_options"]["gap"]==1
         dock.method.setCurrentIndex(0)
-        labels=dock.count()
+        if not gpu:
+            from qtpy import QtWidgets as W
+            dock.show()
+            dock.tabs.setCurrentIndex(2)
+            dock.filters.min_size.setValue(5)
+            assert dock.project().settings["min_size"]==5
+            dock.filters.min_size.setValue(1)
+            next(w for w in dock.findChildren(W.QPushButton) if w.text()=="Count into new labels").click()
+            assert dock.tabs.currentIndex()==3,dock.status.text()
+            labels=viewer.layers[dock.labels.currentText()]
+            dest=os.getenv("BACKGROUND_CHECKS_OUTPUT")
+            if dest:
+                for width in (360,540):
+                    dock.resize(width,570)
+                    for i in range(dock.tabs.count()):
+                        dock.tabs.setCurrentIndex(i)
+                        app.processEvents()
+                        app.processEvents()
+                        assert dock.tabs.currentWidget().horizontalScrollBar().maximum()==0,dock.tabs.tabText(i)
+                        assert dock.grab().save(str(Path(dest)/f"napari-{i}-{width}.png"))
+        else:
+            labels=dock.count()
         assert labels is not None,dock.status.text()
         assert len(dock.measure().objects)==2
         assert np.array_equal(labels.data,run_pipeline(field,threshold=100).segmentation[field.key].labels)
@@ -75,3 +101,5 @@ def test_dock(tmp_path):
     finally:
         if gpu:
             viewer.close()
+        elif "dock" in locals():
+            dock.close()

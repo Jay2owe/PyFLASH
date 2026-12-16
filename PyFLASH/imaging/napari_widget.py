@@ -3,7 +3,7 @@ import numpy as np
 from qtpy import QtWidgets as W
 import napari
 from napari.layers import Image, Labels
-from .model_controls import MODELS, TITLES, ModelOptions, measure_project
+from .model_controls import SizeFilters, MODELS, TITLES, ModelOptions, measure_project
 from .editor import MacroEditor, button, combo, note, row
 from .fields import Field
 from .project import Project
@@ -17,15 +17,13 @@ def _aligned(base, layer):
         raise ValueError("The selected layers have different positions, units or scales")
 
 
-class ImagingDock(W.QScrollArea):
+class ImagingDock(W.QWidget):
     """Select source layers and measure current labels, including napari brush edits."""
     def __init__(self, napari_viewer: napari.Viewer):
         super().__init__()
         self.viewer=napari_viewer
-        self.setWidgetResizable(True)
-        content=W.QWidget()
-        self.setWidget(content)
-        form=W.QVBoxLayout(content)
+        form=W.QVBoxLayout(self)
+        form.setContentsMargins(4,4,4,4)
         self.detect,self.signal,self.labels=(combo([]) for _ in range(3))
         self.subject=W.QLineEdit()
         self.condition=W.QLineEdit()
@@ -42,18 +40,33 @@ class ImagingDock(W.QScrollArea):
             self.threshold.setEnabled(index==0)
             self.model_settings.configure((None,*MODELS)[index])
         self.method.currentIndexChanged.connect(configure)
+        self.filters=SizeFilters()
         self.editor=MacroEditor()
         self.status=note("Select grayscale layers. Refresh after adding or renaming layers.")
         self.editor.error.connect(self.status.setText)
-        for w in (button("Refresh layers",self.refresh),note("Detect objects in"),self.detect,
-                  note("Measure raw intensity in"),self.signal,row(self.subject,self.condition),
-                  self.calibration,self.editor,button("Preview as new layer",self.preview),
-                  self.method,self.model_settings,row(note("Threshold"),self.threshold),button("Count into new labels",self.count),
-                  note("Edit labels in napari, then measure again."),self.labels,
-                  button("Measure labels",self.measure),self.status,
-                  row(button("Export tables",self.export),button("Save project",self.save))):
-            form.addWidget(w)
-        form.addStretch()
+        self.tabs=W.QTabWidget()
+        form.addWidget(self.tabs,1)
+        for title,widgets in (
+            ("Images",[button("Refresh layers",self.refresh),note("Image"),self.detect,
+                       note("Redirect measurements to"),self.signal,row(self.subject,self.condition),self.calibration]),
+            ("Macro Builder",[self.editor,button("Preview as new layer",self.preview)]),
+            ("Objects",[self.method,self.model_settings,row(note("Threshold"),self.threshold),
+                        self.filters,button("Count into new labels",self.count)]),
+            ("Review",[note("Edit labels in napari, then measure again."),self.labels,
+                       button("Measure labels",self.measure),row(button("Export tables",self.export),
+                       button("Save project",self.save))])):
+            page=W.QWidget()
+            layout=W.QVBoxLayout(page)
+            for widget in widgets:
+                layout.addWidget(widget)
+            layout.addStretch()
+            scroll=W.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(page)
+            scroll.setFrameShape(W.QFrame.NoFrame)
+            self.tabs.addTab(scroll,title)
+        self.editor.setStyleSheet("QPushButton { min-width:0px; padding:4px 5px; }")
+        form.addWidget(self.status)
         self.refresh()
 
     def refresh(self):
@@ -113,6 +126,8 @@ class ImagingDock(W.QScrollArea):
             settings.update(macro=self.editor.recipe,method=self.model_settings.method,model_options=self.model_settings.options())
         else:
             settings.update(macro=self.editor.recipe,threshold=self.threshold.value())
+        if not review:
+            settings.update(self.filters.options())
         return Project([field],settings,history)
 
     def add(self,data,*,history=None):
@@ -140,6 +155,7 @@ class ImagingDock(W.QScrollArea):
             result=measure_project(self,self.project())
             seg=next(iter(result.segmentation.values()))
             layer=self.add(seg.labels,history=result.settings)
+            self.tabs.setCurrentIndex(3)
             self.status.setText(f"{seg.count} objects. Edit the labels or measure now.")
             return layer
         except Exception as e:

@@ -67,6 +67,18 @@ def test_editors(tmp_path,monkeypatch):
     assert w.run_result is not None,w.status.text()
     w.goto(4)
     capture(app,w,"newresults")
+    from qtpy import API_NAME
+    if API_NAME!="PySide6":
+        process=w.panel_editor(check=True)
+        assert process is not None,w.status.text()
+        try:
+            assert process.wait(timeout=75)==0
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            w.close()
+        return
     panel=w.panel_editor()
     assert panel is not None,w.status.text()
     try:

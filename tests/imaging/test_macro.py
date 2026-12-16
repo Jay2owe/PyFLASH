@@ -40,6 +40,14 @@ def test_branch_and_partial_replay():
         both.run(a,channels={channel:np.ones((1,2))})
 
 
+def test_java_merge_operations():
+    a=np.array([[5.0]])
+    channels={"b":np.array([[8.0]]),"c":np.array([[2.0]])}
+    for name,expected in (("and",2),("or",8),("avg",5),("difference",1)):
+        recipe=Macro().combine("b",operation=name).combine("c",operation=name)
+        assert Macro.from_dict(recipe.to_dict()).run(a,channels=channels).item()==expected
+
+
 def test_invalid_steps():
     with pytest.raises(ValueError):
         Macro().divide(value=0)

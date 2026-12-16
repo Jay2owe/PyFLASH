@@ -1,0 +1,159 @@
+"""Main FLASH analysis chooser. Reuse the workspace settings and pipeline."""
+from qtpy import QtWidgets as W, QtCore as Q, QtGui as G
+from .editor import button, heading, note, row
+
+
+class Toggle(W.QCheckBox):
+    """Keep native keyboard and accessibility behaviour for the FLASH switch."""
+    def sizeHint(self):
+        return Q.QSize(self.fontMetrics().horizontalAdvance(self.text())+54,26)
+
+    def hitButton(self,point):
+        return self.rect().contains(point)
+
+    def paintEvent(self,event):
+        p=G.QPainter(self)
+        p.setRenderHint(G.QPainter.Antialiasing)
+        p.setPen(self.palette().windowText().color())
+        p.drawText(self.rect().adjusted(2,0,-48,0),Q.Qt.AlignLeft|Q.Qt.AlignVCenter,self.text())
+        x,y=self.width()-44,self.height()//2-10
+        p.setPen(Q.Qt.NoPen)
+        p.setBrush(G.QColor("#4caf50" if self.isChecked() else "#bdbdbd"))
+        p.drawRoundedRect(x,y,42,20,10,10)
+        p.setBrush(G.QColor("white"))
+        p.drawEllipse(x+(24 if self.isChecked() else 2),y+2,16,16)
+        if self.hasFocus():
+            p.setPen(self.palette().highlight().color())
+            p.setBrush(Q.Qt.NoBrush)
+            p.drawRect(self.rect().adjusted(0,0,-1,-1))
+        p.end()
+
+
+class Pipeline(W.QFrame):
+    analyses=("3D Object Analysis","Fluorescence Intensity Analysis","Object Intensity Profiling",
+              "Spatial Analysis","Line Distance Analysis")
+    keys={2:"profiles",3:"spatial",4:"lines"}
+
+    def __init__(self,workspace):
+        super().__init__()
+        self.setObjectName("panel")
+        self.workspace=workspace
+        self.checks=[]
+        outer=W.QVBoxLayout(self)
+        self.summary=note("")
+        outer.addWidget(row(self.summary,button("Edit setup...",lambda:workspace.show_pipeline(False))))
+        scroll=W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        body=W.QWidget()
+        body.setObjectName("section")
+        content=W.QVBoxLayout(body)
+        scroll.setWidget(body)
+        outer.addWidget(scroll,1)
+        content.addWidget(heading("Setup"))
+        content.addWidget(row(button("Set Up Configuration",lambda:workspace.goto(2)),
+                              button("Draw ROIs",lambda:workspace.show_pipeline(False))))
+        content.addWidget(heading("Image Preparation"))
+        content.addWidget(row(button("Macro Builder",lambda:workspace.goto(1)),
+                              button("Prepare images...",workspace.prepare)))
+        content.addWidget(heading("Display"))
+        content.addWidget(row(button("Make Presentation Images",workspace.panels),
+                              button("FigurePanelBuilder",workspace.panel_editor)))
+        content.addWidget(heading("Image Analysis"))
+        for i,name in enumerate(self.analyses):
+            toggle=Toggle(name)
+            toggle.toggled.connect(lambda checked,index=i:self.toggle(index,checked))
+            self.checks.append(toggle)
+            detail=button("Settings...",lambda index=i:self.focus(index))
+            detail.setAccessibleName(name+" settings")
+            detail.setFixedWidth(85)
+            content.addWidget(row(toggle,detail))
+        content.addWidget(heading("Results and Validation"))
+        self.results=button("Combine results per condition / animal",lambda:workspace.goto(4))
+        self.stats=button("Statistical Analysis",workspace.statistics)
+        content.addWidget(self.results)
+        content.addWidget(self.stats)
+        content.addStretch()
+        outer.addWidget(row(button("Clear selection",self.clear),button("Run",self.run,True)))
+
+    def update_status(self):
+        w=self.workspace
+        self.summary.setText(f"{len(w.fields)} images  /  {len({f.subject for f in w.fields})} subjects")
+        self.results.setEnabled(w.run_result is not None)
+        self.stats.setEnabled(w.run_result is not None)
+        self.results.setToolTip("Measure fields to see the subject tables.")
+
+    def selected(self):
+        return {i for i,w in enumerate(self.checks) if w.isChecked()}
+
+    def set_selection(self,indices):
+        for i,w in enumerate(self.checks):
+            with Q.QSignalBlocker(w):
+                w.setChecked(i in indices)
+        self.update_status()
+
+    def restore(self,kind,opts):
+        indices={kind}
+        if kind!=1:
+            indices.add(0)
+            indices.update(i for i,key in self.keys.items() if opts.get(key) is not None)
+            if opts.get("planes"):
+                indices.add(1)
+        self.set_selection(indices)
+
+    def clear(self):
+        self.set_selection(set())
+        self.change_focus(0)
+        self.workspace.invalidate()
+        self.workspace.message("Choose an analysis to run.")
+
+    def toggle(self,index,checked):
+        active=self.selected()
+        if checked and index>=2:
+            active.add(0)
+        if index==0 and not checked:
+            active.intersection_update({1})
+        self.set_selection(active)
+        focus=index if checked and index!=1 else 1 if active=={1} else max(active-{1},default=0)
+        self.change_focus(focus)
+        self.workspace.invalidate()
+        if active=={1}:
+            self.workspace.next.setText("Measure intensity")
+        else:
+            target=self.workspace.next_stage(0,1)
+            self.workspace.next.setText("Next - "+self.workspace.stages[target])
+
+    def change_focus(self,index):
+        w=self.workspace
+        with Q.QSignalBlocker(w.task):
+            w.task.setCurrentIndex(index)
+        w.details.setVisible(index in (2,3))
+        w.params.setCurrentIndex(index)
+        w.params.setFixedHeight(w.params.currentWidget().sizeHint().height()+10)
+
+    def focus(self,index):
+        if index in (2,3):
+            from .measurement_settings import MeasurementSettings
+            if not MeasurementSettings(self.workspace,index).exec():
+                return
+        if not self.checks[index].isChecked():
+            self.checks[index].setChecked(True)
+        if index in (2,3):
+            self.change_focus(index)
+        elif index==0:
+            self.workspace.goto(2)
+        else:
+            self.change_focus(index)
+            self.workspace.show_pipeline(False)
+
+    def run(self):
+        w=self.workspace
+        if not self.selected():
+            w.fail("Choose an analysis to run.")
+            return
+        if w.drawing:
+            w.fail("Finish drawing before running the pipeline.")
+            return
+        if w.run_result is None:
+            w.measure()
+        if w.run_result is not None:
+            w.goto(3 if w.run_result.segmentation else 4)

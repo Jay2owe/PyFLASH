@@ -14,5 +14,9 @@ __all__ = ["analyze","intensity_only","gaussian_psf","deconvolve","unmix","prese
 
 def launch():
     """Open the guided desktop or return the window in an existing Qt session."""
+    import os,sys
+    from importlib.util import find_spec
+    if not any(name in sys.modules for name in ("qtpy","PyQt5","PyQt6","PySide2")) and find_spec("PySide6"):
+        os.environ.setdefault("QT_API","pyside6")
     from .desktop import launch as start
     return start()

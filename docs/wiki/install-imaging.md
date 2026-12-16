@@ -96,3 +96,7 @@ python -m PyFLASH.imaging
 ```
 
 Use trusted environments only. First use needs internet access for the selected network. The SAM weights alone are about 1.15 GB. Subsequent runs use the provider cache. Models run on your machine. See [model choices, code and outputs](trained-models.md).
+
+## StarDist3D training
+
+The training dialog uses the StarDist3D workflow supplied with the Fiji 3D Objects Counter StarDist plugin. Install that plugin and initialise its CPU training environment first. The desktop looks for its JAR in the configured Fiji plugins directory and for the Appose environment named `oc3d-stardist3d-cpu`. You can instead set `PYFLASH_STARDIST3D_HOME` to a trusted plugin JAR or the directory containing `oc3d_stardist3d`. The path can also be registered in `stardist3d-home.txt` beside the existing Fiji path in the Python installation. Set `PYFLASH_STARDIST3D_PYTHON` to the workflow's Python interpreter when the environment is in another location. Training and custom-model inference run in that environment as separate processes. The standard pretrained model remains available independently.

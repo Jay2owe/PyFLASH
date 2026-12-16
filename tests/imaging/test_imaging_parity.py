@@ -1,0 +1,274 @@
+"""Interaction checks for the Java-style imaging windows."""
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+if os.environ["QT_QPA_PLATFORM"]!="offscreen":
+    pytest.skip("Offscreen Qt required",allow_module_level=True)
+pytest.importorskip("qtpy")
+from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
+from qtpy.QtTest import QTest
+from MacroBuilder.desktop import Studio
+from PyFLASH.imaging.desktop import Workspace
+
+
+@pytest.fixture
+def app():
+    app=W.QApplication.instance() or W.QApplication([])
+    if os.name=="nt":
+        for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+    return app
+
+
+def capture(w,name):
+    for width,height in ((810,570),(1200,790)):
+        w.resize(width,height)
+        QTest.qWait(50)
+        if name=="linking":
+            fields=[w.model_settings.selector,*w.model_settings.params.values()]
+            assert all(a.geometry().bottom()<b.geometry().top() for a,b in zip(fields,fields[1:]))
+        assert w.width()==width
+        dest=os.getenv("IMAGING_CAPTURE") or os.getenv("BACKGROUND_CHECKS_OUTPUT")
+        if dest:
+            assert w.grab().save(str(Path(dest)/f"{name}-{width}.png"))
+
+
+def click(w,text):
+    target=next(b for b in w.findChildren(W.QPushButton) if b.text()==text and b.isVisible())
+    QTest.mouseClick(target,Q.Qt.LeftButton)
+    W.QApplication.processEvents()
+
+
+def test_studio(app):
+    w=Studio()
+    w.show()
+    try:
+        capture(w,"builder")
+        from MacroBuilder.branches import BranchGraph
+        from MacroBuilder.commands import COMMANDS
+        assert w.editor.catalog.count()==len(COMMANDS)
+        first=next(b for b in w.editor.catalog.findChildren(W.QPushButton) if b.accessibleName()=="Add Gaussian Blur")
+        first.click()
+        assert len(w.editor.recipe.steps)==3
+        click(w,"Undo")
+        graph=BranchGraph(w.editor,add=True)
+        graph.show()
+        click(graph.editor,"Add step")
+        click(graph,"+ Add parallel branch")
+        graph.operation.setCurrentText("maximum")
+        click(graph.editor,"Add step")
+        capture(graph,"branches")
+        click(graph,"Delete branch")
+        click(graph,"Undo graph")
+        click(graph,"Apply branches")
+        assert w.editor.recipe.steps[-1].branch.steps[-1].name=="maximum"
+        w.process()
+        assert w.output is not None,w.status.text()
+        click(w,"Undo")
+        assert len(w.editor.recipe.steps)==2
+        w.editor.steps.setCurrentRow(0)
+        click(w,"Preview to selected point")
+        assert w.output.dtype.kind=="f"
+        click(w,"Preview full filter")
+        from MacroBuilder.variations import Variations
+        variants=Variations(w)
+        variants.show()
+        variants.values.setText("1,2,3")
+        click(variants,"Generate")
+        assert variants.grid.count()==3,variants.info.text()
+        capture(variants,"variations")
+        variants.grid.setCurrentRow(1)
+        click(variants,"Apply selected")
+        assert w.editor.recipe.steps[0].params["sigma"]==2
+        click(w,"Undo")
+        assert w.output.dtype.kind=="b"
+        w.editor.search.setText("Scharr")
+        click(w,"Add step")
+        assert w.editor.recipe.steps[-1].name=="scharr"
+        click(w,"Undo")
+        assert w.editor.steps.model().moveRow(Q.QModelIndex(),1,Q.QModelIndex(),0)
+        assert w.editor.recipe.steps[0].name=="threshold"
+        click(w,"Undo")
+        assert w.editor.recipe.steps[0].name=="gaussian"
+    finally:
+        w.close()
+
+
+def test_counter_and_measurements(app,tmp_path,monkeypatch):
+    w=Workspace()
+    w.show()
+    try:
+        capture(w,"pipeline")
+        click(w,"Clear selection")
+        assert not w.next.isEnabled()
+        click(w,"Run")
+        assert w.run_result is None
+        w.pipeline.checks[2].click()
+        w.pipeline.checks[3].click()
+        w.pipeline.checks[1].click()
+        click(w,"Run")
+        assert w.stage==3,w.status.text()
+        assert {"planes","profiles","spatial"}<=set(w.run_result.tables)
+        w.load_demo()
+        capture(w,"images")
+        w.nav[1].click()
+        click(w,"Open Filter Builder...")
+        click(w.builder,"Add step")
+        click(w.builder,"Cancel")
+        assert not w.editor.recipe.steps
+        click(w,"Open Filter Builder...")
+        click(w.builder,"Add step")
+        click(w.builder,"Save Macro")
+        assert len(w.editor.recipe.steps)==1
+        w.editor.undo()
+        w.nav[2].click()
+        click(w,"Preview")
+        assert w.preview_result.count==2,w.status.text()
+        assert w.run_result is None
+        for check in w.outputs:
+            check.click()
+        capture(w,"counter")
+        from PyFLASH.imaging.sweep_dialog import SweepDialog
+        dialog=SweepDialog(w)
+        dialog.show()
+        dialog.custom.setText("30,30")
+        click(dialog,"Run")
+        assert not dialog.apply.isEnabled()
+        dialog.custom.setText("50,100,200,250")
+        click(dialog,"Run")
+        assert dialog.grid.count()==4,dialog.status.text()
+        capture(dialog,"sweep")
+        dialog.table.selectRow(2)
+        click(dialog,"Use selected value")
+        assert w.threshold.value()==200
+        w.threshold_slider.setValue(800)
+        assert w.preview_result is None
+        w.load_demo()
+        w.goto(2)
+        w.method.setCurrentIndex(w.methods.index("stardist_trackmate"))
+        w.model_settings.params["min_slices"].setValue(2)
+        capture(w,"linking")
+        assert w.project().settings["model_options"]["min_slices"]==2
+        from ObjectSegmentation import models
+        w.method.setCurrentIndex(w.methods.index("stardist_3d"))
+        monkeypatch.setattr(models,"_predict",lambda data,params:((data>params["probability"]*255).astype("int32"),"test"))
+        dialog=SweepDialog(w)
+        dialog.show()
+        dialog.axis.setCurrentText("probability")
+        dialog.custom.setText("0.4,0.9")
+        dialog.second.setCurrentText("nms")
+        dialog.other.setText("0.2,0.5")
+        click(dialog,"Run")
+        assert dialog.grid.count()==4,dialog.status.text()
+        assert dialog.table.item(1,2).text()=="0"
+        capture(dialog,"model-sweep")
+        dialog.table.selectRow(3)
+        click(dialog,"Use selected value")
+        assert w.model_settings.params["nms"].value()==.5
+        assert w.model_settings.params["probability"].value()==.9
+        w.load_demo()
+        w.task.setCurrentIndex(2)
+        from PyFLASH.imaging.measurement_settings import MeasurementSettings
+        dialog=MeasurementSettings(w,2)
+        dialog.show()
+        dialog.raw[0].setCurrentText("Nuclei")
+        capture(dialog,"profile-settings")
+        click(dialog,"Cancel")
+        assert w.raw_channels[0].currentIndex()==0
+        dialog=MeasurementSettings(w,2)
+        dialog.show()
+        dialog.raw[0].setCurrentText("Nuclei")
+        click(dialog,"OK")
+        assert w.raw_channels[0].currentText()=="Nuclei"
+        w.region_mode.setCurrentIndex(1)
+        w.extra["margin"].setValue(1)
+        w.extra["shells"].setValue(4)
+        capture(w,"profiles")
+        w.goto(2)
+        click(w,"Measure all fields")
+        assert len(w.run_result.tables["profile_metrics"])==34,w.status.text()
+        saved=w.project().save(tmp_path/"profiles.zip")
+        from PyFLASH.imaging import Project
+        w.load(Project.load(saved),"Profiles")
+        assert w.raw_channels[0].currentText()=="Nuclei"
+        assert w.extra["shells"].value()==4
+        w.goto(0)
+        w.task.setCurrentIndex(3)
+        dialog=MeasurementSettings(w,3)
+        dialog.show()
+        def choose():
+            menu=app.activeModalWidget()
+            menu.findChild(W.QComboBox).setCurrentText("Quick look")
+            capture(menu,"methods")
+            click(menu,"OK")
+        Q.QTimer.singleShot(30,choose)
+        dialog.method_button.click()
+        assert dialog.methods==["cpc","volume-overlap"]
+        mode=next(c for c in dialog.findChildren(W.QComboBox) if c.findText("Manual")>=0)
+        mode.setCurrentText("Manual")
+        capture(dialog,"spatial-settings")
+        click(dialog,"OK")
+        assert w.project().settings["measurements"]["spatial"]["thresholds"]==[0,0]
+        w.territory.setChecked(False)
+        w.extra["overlap"].setValue(45)
+        capture(w,"comparison")
+        w.goto(2)
+        click(w,"Measure all fields")
+        assert len(w.run_result.tables["spatial"])==34,w.status.text()
+        assert "Coincident" in w.run_result.tables["spatial"] and "Dice" not in w.run_result.tables["spatial"]
+        w.next.click()
+        capture(w,"review")
+        w.next.click()
+        w.table_name.setCurrentText("Spatial")
+        capture(w,"tables")
+        assert w.table.rowCount()==34
+    finally:
+        w.close()
+
+
+def test_min_slices(monkeypatch):
+    from ObjectSegmentation import models
+    data=np.zeros((3,8,8),dtype=np.uint16)
+    data[0,2,2]=1
+    data[2,2,2]=1
+    data[0,5,5]=2
+    monkeypatch.setattr(models,"_predict",lambda *a:(data,"fixture"))
+    monkeypatch.setattr(models,"link_slices",lambda labels,**opts:(labels,{}))
+    def run(n):
+        return models.segment_model(data,method="stardist_trackmate",min_slices=n)
+    assert run(1).count==2
+    assert run(2).count==1
+    assert run(3).count==0
+    with pytest.raises(ValueError):
+        run(0)
+
+@pytest.mark.skipif(not os.getenv("PYFLASH_STARDIST3D_HOME"),reason="optional Fiji training workflow")
+def test_training_controls(app,tmp_path):
+    from PyFLASH.imaging.training import Training
+    dialog=Training()
+    dialog.show()
+    def wait():
+        import time
+        deadline=time.monotonic()+55
+        while dialog.job is not None and time.monotonic()<deadline:
+            QTest.qWait(40)
+        assert dialog.job is None,dialog.log.toPlainText()
+    try:
+        assert len(dialog.inputs)==19,dialog.log.toPlainText()
+        dialog.output.setText(str(tmp_path/"examples"))
+        click(dialog,"Create example")
+        wait()
+        assert Path(dialog.config_path.text()).is_file(),dialog.log.toPlainText()
+        capture(dialog,"training")
+        click(dialog,"Validate data")
+        wait()
+        assert "passed validation" in dialog.log.toPlainText()
+        dialog.inputs["training.epochs"][0].setText("1000")
+        click(dialog,"Load settings")
+        assert dialog.inputs["training.epochs"][0].text()=="20"
+    finally:
+        dialog.close()

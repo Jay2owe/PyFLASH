@@ -9,9 +9,9 @@ Use a napari environment with the PyFLASH imaging packages and a compatible Qt b
 ## Detect and edit
 
 1. In **Plugins** open **PyFLASH imaging**. Select **Refresh layers** after adding or renaming layers.
-2. Choose the detection and raw intensity layers. Enter a subject ID and condition. Select **Layer scale is in µm** only when the layer scale is calibrated in micrometres.
-3. Optionally choose a Macro Builder filter and **Preview as new layer**. Keep the original detection layer selected to avoid applying the filter twice.
-4. Set the threshold for the counter, or select a [trained detector](install-imaging.md#trained-models). For 2D detections linked through depth, select **StarDist · 2D + TrackMate**, confirm the distance units and set the maximum frame gap. Choose **Count into new labels**. The label layer contains one positive integer for each object. Zero is background.
+2. In **Images**, choose the detection and raw intensity layers. Enter a subject ID and condition. Select **Layer scale is in µm** only when the layer scale is calibrated in micrometres.
+3. In **Macro Builder**, optionally choose a filter and **Preview as new layer**. Keep the original detection layer selected to avoid applying the filter twice.
+4. In **Objects**, choose size limits in voxels and whether to exclude objects on the image edges in XY. Set the threshold for the counter, or select a [trained detector](install-imaging.md#trained-models). For 2D detections linked through depth, select **StarDist · 2D + TrackMate**, confirm the distance units and set the maximum frame gap. Choose **Count into new labels**. The dock switches to **Review**. The label layer contains one positive integer for each object. Zero is background.
 
 ![Two separately coloured object IDs over the central practice plane](imaging-assets/napari.png)
 

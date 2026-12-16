@@ -19,12 +19,51 @@ class Tasks:
         layout.addWidget(self.task)
         self.params=W.QStackedWidget()
         self.params.addWidget(note("Review objects and compare subjects."))
-        self.params.addWidget(note("Measure raw planes in the selected channel and region. Detection is skipped."))
+        self.params.addWidget(note("Intensity alone measures the selected raw channel. With object analysis, the planes table covers all raw channels."))
         self.bins=W.QSpinBox()
         self.bins.setRange(1,512)
         self.bins.setValue(20)
         self.bins.valueChanged.connect(self.invalidate)
-        self.params.addWidget(row(note("Radial bins"),self.bins))
+        self.extra={}
+        self.defaults={}
+        from inspect import signature
+        from ObjectIntensityProfiling import profile
+        from ObjectColocalizationSuite import compare
+        def options(action,group,fields):
+            box=W.QGroupBox(group)
+            form=W.QFormLayout(box)
+            for key,label,low,high in fields:
+                default=signature(action).parameters[key].default
+                self.defaults[key]=default
+                spin=W.QDoubleSpinBox() if low==0 else W.QSpinBox()
+                if low==0:
+                    spin.setDecimals(5)
+                spin.setRange(max(0,low),high)
+                spin.setValue(default)
+                spin.valueChanged.connect(self.invalidate)
+                self.extra[key]=spin
+                form.addRow(label,spin)
+            return box
+        profiles=W.QWidget()
+        profile_layout=W.QVBoxLayout(profiles)
+        profile_layout.setContentsMargins(0,0,0,0)
+        self.raw_channels=[combo([]) for _ in range(3)]
+        profile_layout.addWidget(note("Raw 1 uses the measurement channel."))
+        for i,box in enumerate(self.raw_channels,2):
+            box.currentIndexChanged.connect(self.invalidate)
+            profile_layout.addWidget(row(W.QLabel(f"Raw {i}"),box))
+        self.region_mode=combo(["Object mask","Bounding box"])
+        profile_layout.addWidget(row(note("Region"),self.region_mode))
+        profile_layout.addWidget(row(note("Radial bins"),self.bins))
+        profile_layout.addWidget(options(profile,"Object Intensity Profiling",[
+            ("angular_bins","Angular bins",1,512),("shells","Shells",1,512),
+            ("ring_percent","Ring threshold (%)",0,100),("texture_levels","Texture levels",1,512),
+            ("margin","Box margin (px)",-1,100000)]))
+        self.profile_keys=tuple(self.extra)
+        self.extra["margin"].setEnabled(False)
+        self.region_mode.currentIndexChanged.connect(lambda i:self.extra["margin"].setEnabled(bool(i)))
+        self.region_mode.currentIndexChanged.connect(self.invalidate)
+        self.params.addWidget(profiles)
         spatial=W.QWidget()
         form=W.QFormLayout(spatial)
         form.setContentsMargins(0,0,0,0)
@@ -39,8 +78,27 @@ class Tasks:
         form.addRow("Second threshold",self.partner_cut)
         form.addRow("XY radii",self.radii)
         form.addRow(note("The second channel is measured raw. Radii use µm when calibrated, otherwise pixels."))
+        form.addRow(options(compare,"Object Colocalization Suite",[
+            ("tolerance","Distance tolerance",0,1e9),("overlap","Volume overlap (%)",0,100),
+            ("jaccard","Jaccard index",0,1),("containment","Containment (%)",0,100)]))
+        self.territory=W.QCheckBox("Object territories")
+        self.territory.setChecked(signature(compare).parameters["territory"].default)
+        self.territory.toggled.connect(self.invalidate)
+        form.addRow(self.territory)
+        form.addRow(options(compare,"Volumetric colocalization",[
+            ("permutations","Permutations",-1,100000),("block","Block size",1,100000),
+            ("seed","Seed",-1,2147483647)]))
+        self.spatial_methods=None
+        self.edge_mode=combo(["translation","none"])
+        self.intensity_mode=combo(["Costes","Manual"])
+        self.intensity_cuts=[W.QDoubleSpinBox() for _ in range(2)]
+        for value in self.intensity_cuts:
+            value.setRange(-1e12,1e12)
+            value.setDecimals(8)
         self.params.addWidget(spatial)
         self.params.addWidget(note("Pick two or more points per field to trace the reference line."))
+        self.details=button("Settings...",self.measurement_dialog)
+        layout.addWidget(self.details)
         layout.addWidget(self.params)
         self.lines={}
         self.polygons={}
@@ -56,13 +114,19 @@ class Tasks:
         layout.addWidget(row(button("Open ROI",self.open_roi),button("Save ROI",self.save_roi)))
         layout.addWidget(button("Orient, calibrate or prepare images",self.prepare))
 
+    def measurement_dialog(self):
+        from .measurement_settings import MeasurementSettings
+        return MeasurementSettings(self,self.task.currentIndex()).exec()
+
     def task_changed(self,*_):
         idx=self.task.currentIndex()
+        self.details.setVisible(idx in (2,3))
         self.params.setCurrentIndex(idx)
         self.params.setFixedHeight(self.params.currentWidget().sizeHint().height()+10)
         if self.busy:
             return
         self.advanced={}
+        self.pipeline.restore(idx,{})
         self.invalidate()
         self.goto(0)
 
@@ -77,24 +141,79 @@ class Tasks:
         self.draw.setCurrentIndex(0)
         self.task.setCurrentIndex(kind)
         self.task_changed()
+        self.pipeline.restore(kind,opts)
         self.bins.setValue((opts.get("profiles") or {}).get("bins",20))
         spatial=opts.get("spatial") or {}
-        self.partner_cut.setValue(spatial.get("segmentation",{}).get("threshold",10))
+        profile=opts.get("profiles") or {}
+        names=profile.get("channels") or []
+        for i,box in enumerate(self.raw_channels,1):
+            box.clear()
+            box.addItem("<none>")
+            box.addItems(self.fields[0].channels.keys())
+            if i<len(names):
+                box.setCurrentText(names[i])
+        self.region_mode.setCurrentIndex(int(profile.get("region")=="box"))
+        self.territory.setChecked(spatial.get("territory",True))
+        self.spatial_methods=spatial.get("methods")
+        self.edge_mode.setCurrentText(spatial.get("edge","translation"))
+        thresholds=spatial.get("thresholds")
+        self.intensity_mode.setCurrentIndex(int(thresholds is not None))
+        for box,value in zip(self.intensity_cuts,thresholds if thresholds is not None else (0,0)):
+            box.setValue(value)
+        for key,spin in self.extra.items():
+            value=(profile if key in self.profile_keys else spatial).get(key,self.defaults[key])
+            spin.setValue(value)
+            if spin.value()!=value:
+                raise ValueError(f"Desktop cannot represent {key}={value}")
+        detection=spatial.get("segmentation",{})
+        self.partner_cut.setEnabled(detection.get("method","3d_objects_counter_plus") in ("3d_objects_counter_plus","watershed"))
+        self.partner_cut.setValue(detection.get("threshold",10))
         self.radii.setText(", ".join(map(str,spatial.get("radii") or [])))
 
     def measurement_options(self):
-        idx=self.task.currentIndex()
+        active=self.pipeline.selected()
         opts=self.advanced.copy()
-        if idx==2:
+        for index,key in self.pipeline.keys.items():
+            if index not in active:
+                opts.pop(key,None)
+        if 1 in active:
+            opts["planes"]=True
+        else:
+            opts.pop("planes",None)
+        if 2 in active:
             opts["profiles"]={**(opts.get("profiles") or {}),"bins":self.bins.value()}
-        if idx==3:
+            group=opts["profiles"]
+            channels=[self.signal.currentText()]+[w.currentText() for w in self.raw_channels if w.currentIndex()>0]
+            if len(set(channels))!=len(channels):
+                raise ValueError("Choose each raw channel once")
+            if len(channels)>1:
+                group["channels"]=channels
+            else:
+                group.pop("channels",None)
+            group.update({k:self.extra[k].value() for k in self.profile_keys})
+            group["region"]="box" if self.region_mode.currentIndex() else "object"
+            if group["region"]=="object":
+                group["margin"]=0
+        if 3 in active:
             if self.detection.currentText()==self.signal.currentText():
                 raise ValueError("Choose different channels to compare")
             r=self.radii.text().strip()
-            opts["spatial"]={**(opts.get("spatial") or {}),"primary":self.detection.currentText(),
-                             "channel":self.signal.currentText(),"segmentation":{"threshold":self.partner_cut.value()},
+            previous=opts.get("spatial") or {}
+            detection=dict(previous.get("segmentation") or {})
+            if detection.get("method","3d_objects_counter_plus") in ("3d_objects_counter_plus","watershed"):
+                detection["threshold"]=self.partner_cut.value()
+            opts["spatial"]={**previous,"primary":self.detection.currentText(),
+                             **{k:w.value() for k,w in self.extra.items() if k not in self.profile_keys},
+                             "territory":self.territory.isChecked(),"edge":self.edge_mode.currentText(),
+                             "thresholds":[box.value() for box in self.intensity_cuts] if self.intensity_mode.currentIndex() else None,
+                             "channel":self.signal.currentText(),"segmentation":detection,
                              "radii":[float(v) for v in r.split(",")] if r else None}
-        if idx==4:
+            if self.spatial_methods is not None:
+                methods=[key for key in self.spatial_methods if key!="territory-occupancy"]
+                if self.territory.isChecked():
+                    methods.append("territory-occupancy")
+                opts["spatial"]["methods"]=methods
+        if 4 in active:
             if any(len(self.lines.get(i,[]))<2 for i in range(len(self.fields))):
                 raise ValueError("Draw a reference line for each field first")
             opts["lines"]=[self.lines[i] for i in range(len(self.fields))]
@@ -104,6 +223,7 @@ class Tasks:
         self.drawing=self.draw.currentIndex()
         if not self.busy:
             if self.drawing:
+                self.show_pipeline(False)
                 self.message("Click on the image to place vertices. Finish the selection before measuring.")
             self.render()
 
@@ -230,35 +350,29 @@ class Tasks:
         except Exception as e:
             self.fail(e)
 
-    def panel_editor(self):
+    def panel_editor(self,*,check=False):
         """Hand off aligned whole fields to the separately installed editor."""
         try:
-            import FigurePanelBuilder as panels
+            from qtpy import API_NAME
+            from .panel_handoff import open_editor,separate_editor
             from qtpy.QtCore import QTimer
             from .preparation import _panel_inputs
             channels=list(dict.fromkeys((self.detection.currentText(),self.signal.currentText())))
             images,pitch=_panel_inputs(self.fields,channels)
             identities=[(f.condition,f.subject) for f in self.fields]
-            window=panels.launch(images)
-            # The standalone editor reads the collection on its own worker.
-            timer=QTimer(window)
-            def initialise():
-                if window.base is None and window.job is not None:
-                    return
-                timer.stop()
-                if window.base is None or window.source is not images:
-                    return
-                for i,name in enumerate(channels):
-                    window.channels.item(i,0).setText(name)
-                for i,(condition,subject) in enumerate(identities):
-                    window.meta.item(i,1).setText(condition)
-                    window.meta.item(i,2).setText(subject)
-                if pitch is not None:
-                    window.pixel.setText(str(pitch))
-                window.source_label.setToolTip("PyFLASH whole fields")
-            timer.timeout.connect(initialise)
-            timer.start(50)
-            return window
+            if API_NAME=="PySide6":
+                return open_editor(images,channels,identities,pitch)
+            process=separate_editor(images,channels,identities,pitch,check=check)
+            timer=QTimer(self)
+            def watch():
+                if process.poll() is not None:
+                    timer.stop()
+                    timer.deleteLater()
+                    if process.returncode:
+                        self.fail("The panel editor could not open the fields. Check the PySide6 installation.")
+            timer.timeout.connect(watch)
+            timer.start(500)
+            return process
         except Exception as e:
             self.fail(e)
 
