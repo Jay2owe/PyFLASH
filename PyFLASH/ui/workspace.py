@@ -255,6 +255,20 @@ def recovery_path():
     return root / "PyFLASH" / identity / "workspace.json"
 
 
+def _workspace_relative_path(path, root):
+    """Compare resolved paths even when Windows expanded just one drive prefix."""
+    from pathlib import PureWindowsPath
+
+    def drive_path(value):
+        if isinstance(value, PureWindowsPath):
+            text = str(value)
+            if text.startswith("\\\\?\\") and text[4:5].isalpha() and text[5:7] == ":\\":
+                return type(value)(text[4:])
+        return value
+
+    return drive_path(path).relative_to(drive_path(root)).as_posix()
+
+
 def _portable_workspace_paths(payload):
     """Mark exact internal path locations; labels and outside paths stay intact."""
     root = Path.cwd().resolve()
@@ -273,7 +287,7 @@ def _portable_workspace_paths(payload):
         if path_field and isinstance(value,str) and Path(value).is_absolute():
             if value not in resolved:
                 try:
-                    resolved[value] = Path(value).resolve().relative_to(root).as_posix()
+                    resolved[value] = _workspace_relative_path(Path(value).resolve(), root)
                 except ValueError:
                     resolved[value] = None
             relative = resolved[value]

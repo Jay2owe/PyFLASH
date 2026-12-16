@@ -270,3 +270,16 @@ def test_queue_record_requires_an_explicit_supported_integer_version(tmp_path, v
     with pytest.raises(ValueError, match='schema version'):
         queue._read_queue_record(path)
     assert path.read_bytes() == before
+
+
+def test_workspace_relativizes_mixed_windows_drive_paths():
+    from pathlib import PureWindowsPath
+    from PyFLASH.ui.workspace import _workspace_relative_path
+    normal = PureWindowsPath(r"D:\projects\Study")
+    extended = PureWindowsPath(r"\\?\D:\projects\Study")
+    for root, source in ((extended, normal), (normal, extended)):
+        assert _workspace_relative_path(source / "inputs" / "a.csv", root) == "inputs/a.csv"
+        with pytest.raises(ValueError):
+            _workspace_relative_path(source.parent / "Study2" / "a.csv", root)
+        with pytest.raises(ValueError):
+            _workspace_relative_path(PureWindowsPath(r"E:\projects\Study\a.csv"), root)
