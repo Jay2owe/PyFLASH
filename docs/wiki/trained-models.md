@@ -33,6 +33,8 @@ print(run.fields[["Image", "Count"]])
 print(run.summary[["AnimalName", "MeanCount"]])
 ```
 
+The sample produced 124 detections, 103 links and 21 objects in the test run. [Inspect the linked overlay](imaging-desktop.md#review-the-linked-objects).
+
 Each Z plane becomes a tracking frame. TrackMate pairs XY centroids within the link distance in micrometres when calibrated, pixels otherwise. Gap distance limits the separate gap-closing step. On TrackMate 7.14, use 0 to disable gap closing or 2 to bridge one missing plane. The FLASH default is 1. Original masks remain intact, including isolated detections. No missing pixels are interpolated. Links cannot split or merge. Choose only one acquisition time per stack.
 
 `seg.settings["linking"]` records the tracker, units, settings, detections, links and object count before size or edge exclusion. `seg.count` counts retained IDs. Use `seg.labels` for the mask with one integer per object or `seg.to_dataframe()` for measurements. `run.objects` adds field and subject identifiers. For precomputed 2D label stacks use `ObjectSegmentation.link_slices(labels, return_info=True)` directly.

@@ -64,6 +64,14 @@ After [installing the optional models](install-imaging.md#trained-models), open 
 
 For slice-by-slice detection select **StarDist · 2D + TrackMate**. Confirm the horizontal calibration. **Link distance** limits motion between adjacent planes. **Gap distance** limits connections across missing detections. The example uses a maximum frame gap of 2 to allow one empty plane. The default is 1. Increase **Probability** to retain fewer candidates. Lower **Overlap limit** to suppress more overlapping detections. Scroll to set size and edge exclusions, then select **Measure and review**. Inspect the boundaries at several depths.
 
+## Review the linked objects
+
+In the [guided desktop](imaging-desktop.md#choose-a-trained-detector-in-pyflash), open a two-channel TIFF containing planes 26 through 31 of the sample and choose **StarDist · 2D + TrackMate**. Confirm Z, Y and X spacing of 0.29, 0.26 and 0.26 µm as in the [Python example](trained-models.md#link-2d-detections-through-depth). Choose **Measure and review** and drag the depth slider. Select an outlined object to exclude its whole linked ID, then select it again to restore it.
+
+![StarDist detections linked across six depth planes and shown over the raw channels](imaging-assets/linked.png)
+
+The [Allen Institute for Cell Science sample supplied through scikit-image](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.cells3d) is shown with the PyFLASH display colours and outlines. In this six-plane example 124 detections formed 21 linked objects. The count covers the entire stack, including objects outside the displayed plane. No reference annotation is supplied for this comparison.
+
 ## Arrange panels in FigurePanelBuilder
 
 In **Results**, choose **Open FigurePanelBuilder editor**. The separate window receives whole fields, detection and signal channels, group, subject and horizontal pixel size. It starts with a maximum projection. Check **Channels**, choose the images, set the layout and export. **Build image panels** remains available for immediate export without opening the editor. Object exclusions affect measurements and leave the source pixels unchanged.

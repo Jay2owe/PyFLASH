@@ -19,6 +19,10 @@ def check():
     two=imaging.run_pipeline([sample,replace(sample,image="copy")],method="stardist_trackmate")
     assert len(two.fields)==2 and two.fields.Count.tolist()==[scope["seg"].count]*2
     app=W.QApplication.instance() or W.QApplication([])
+    if os.name=="nt" and os.getenv("IMAGING_CAPTURE"):
+        from qtpy.QtGui import QFontDatabase
+        for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+            QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
     win=imaging.launch()
     try:
         win.load(imaging.Project([sample],dict(method="stardist_trackmate")),"Allen Institute · cells3d")
