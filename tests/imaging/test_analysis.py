@@ -31,3 +31,26 @@ def test_intensity_only(tmp_path):
     assert rows.table_names==("summary","fields","planes")
     assert len(rows.tables["planes"])==12 and len(rows.summary)==4
     assert not rows.segmentation
+
+
+def test_java_method_checks(tmp_path):
+    import os
+    from dataclasses import replace
+    import pytest
+    from PyFLASH.imaging.method_catalog import PRESETS
+    if not os.environ.get("PYFLASH_OCS_JAR"):
+        pytest.skip("requires the separately installed Object Colocalization Suite")
+    field=im.demo_data()[0]
+    field=replace(field,roi=np.ones_like(field.channels["Nuclei"],dtype=bool))
+    checks=dict(chance=True,agreement=True,sweep=True,discovery=True,shuffles=3,seed=20260812)
+    spatial=dict(primary="Nuclei",channel="Signal",segmentation={"threshold":10},radii=[1,2,5],
+                 methods=list(PRESETS["Discovery - everything"]),checks=checks,
+                 tolerance=5,overlap=50,jaccard=.5,containment=98)
+    project=im.Project([field],dict(detection="Nuclei",threshold=100,signal="Signal",
+                       measurements=dict(spatial=spatial)))
+    result=im.Project.load(project.save(tmp_path/"checks.zip")).run()
+    assert result.settings["measurements"]["spatial"]["checks"]==checks
+    for key in ("ocs_chance","ocs_agreement","ocs_sweep","ocs_discovery"):
+        assert not result.tables[key].empty
+        assert set(result.tables[key].AnimalName)=={"01"}
+    assert (result.export(tmp_path/"out")/"ocs_discovery.csv").is_file()

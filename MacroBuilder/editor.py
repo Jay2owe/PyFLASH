@@ -42,6 +42,31 @@ def heading(text):
     return label
 
 
+def source_label(channel):
+    return "Shared output "+channel[6:] if channel.startswith("@node:") else channel
+
+
+def fiji_commands():
+    """Inspect an existing in-process ImageJ menu without starting Java or a window."""
+    import sys
+    bridge=sys.modules.get("jpype")
+    if bridge is None or not bridge.isJVMStarted():
+        return {}
+    try:
+        if bridge.JClass("ij.IJ").getInstance() is None:
+            return {}
+        registry=bridge.JClass("ij.Menus").getCommands()
+        if registry is None:
+            return {}
+        from .presets import imagej_commands
+        titles=imagej_commands()
+        names=sorted((str(name) for name in registry.keySet().toArray()),key=str.casefold)
+        return {name:titles.get(name.removesuffix("...").casefold()) for name in names}
+    except Exception:
+        # Other Java hosts can use JPype without loading ImageJ.
+        return {}
+
+
 class MacroEditor(W.QWidget):
     changed=QtCore.Signal()
     error=QtCore.Signal(str)
@@ -89,7 +114,10 @@ class MacroEditor(W.QWidget):
         self.search.setPlaceholderText("Search all commands")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.list_commands)
-        layout.addWidget(self.search)
+        if fiji_commands():
+            layout.addWidget(row(self.search,button("Fiji commands...",self.browse_fiji)))
+        else:
+            layout.addWidget(self.search)
         layout.addWidget(self.category)
         if split:
             self.category.blockSignals(True)
@@ -174,6 +202,45 @@ class MacroEditor(W.QWidget):
         if hasattr(self,"catalog"):
             self.catalog.setCurrentRow(self.command.currentIndex())
 
+    def browse_fiji(self):
+        commands=fiji_commands()
+        dialog=W.QDialog(self)
+        dialog.setWindowTitle("Fiji commands")
+        dialog.resize(450,480)
+        layout=W.QVBoxLayout(dialog)
+        search=W.QLineEdit()
+        search.setPlaceholderText("Search the current Fiji menu")
+        layout.addWidget(search)
+        names=W.QListWidget()
+        layout.addWidget(names,1)
+        status=note("")
+        layout.addWidget(status)
+        def select(name):
+            key=commands.get(name)
+            add.setEnabled(key in COMMANDS)
+            status.setText("Uses "+COMMANDS[key].title+" on the whole stack." if key in COMMANDS
+                           else "This command is available in Fiji only.")
+        def use():
+            key=commands.get(names.currentItem().text())
+            if key in COMMANDS:
+                self.search.clear()
+                self.category.setCurrentText(COMMANDS[key].category)
+                self.command.setCurrentIndex(self.command.findData(key))
+                dialog.accept()
+        add=button("Select filter",use,True)
+        layout.addWidget(row(button("Cancel",dialog.reject),add))
+        names.currentTextChanged.connect(select)
+        def populate(term):
+            names.clear()
+            names.addItems([name for name in commands if term.casefold() in name.casefold()])
+            names.setCurrentRow(0)
+            if names.count()==0:
+                add.setEnabled(False)
+                status.setText("No matching commands.")
+        search.textChanged.connect(populate)
+        populate("")
+        dialog.exec()
+
     def append_catalogue(self,index):
         self.catalog.setCurrentRow(index)
         self.add()
@@ -221,7 +288,9 @@ class MacroEditor(W.QWidget):
                 args=", ".join(f"{k}={v:g}" for k,v in s.params.items())
             else:
                 label=s.name.title()
-                args=f"{s.channel} ({len(s.branch.steps)} steps)"
+                args=f"{source_label(s.channel)} ({len(s.branch.steps)} steps)"
+            if s.node:
+                label+=f" [output {s.node}]"
             separator="\n" if hasattr(self,"catalog") else "  "
             self.steps.addItem(f"{i}. {label}{separator}{args}")
             self.steps.item(i-1).setToolTip(self.steps.item(i-1).text())
@@ -247,7 +316,10 @@ class MacroEditor(W.QWidget):
             return
         step=self.recipe.steps[i]
         if step.branch is not None:
-            self.channel.setCurrentText(step.channel)
+            text=source_label(step.channel)
+            if step.channel.startswith("@node:") and self.channel.findText(text)<0:
+                self.channel.addItem(text,step.channel)
+            self.channel.setCurrentText(text)
             self.merge.setCurrentText(step.name)
             self.branch=step.branch
             self.combine.setChecked(True)
@@ -267,9 +339,11 @@ class MacroEditor(W.QWidget):
         try:
             recipe=self.recipe.to_dict()
             if self.recipe.steps[i].branch is not None:
-                step=Macro().combine(self.channel.currentText(),operation=self.merge.currentText(),branch=self.branch)
+                step=Macro().combine(self.channel.currentData() or self.channel.currentText(),operation=self.merge.currentText(),branch=self.branch)
             else:
                 step=Macro().then(self.command.currentData(),**{k:w.value() for k,w in self.inputs.items()})
+            if self.recipe.steps[i].node:
+                step=step.share(self.recipe.steps[i].node)
             recipe["steps"][i]=step.to_dict()["steps"][0]
             self.set_recipe(Macro.from_dict(recipe))
             self.steps.setCurrentRow(i)
@@ -285,7 +359,7 @@ class MacroEditor(W.QWidget):
 
     def add_branch(self):
         try:
-            self.set_recipe(self.recipe.combine(self.channel.currentText(),operation=self.merge.currentText(),
+            self.set_recipe(self.recipe.combine(self.channel.currentData() or self.channel.currentText(),operation=self.merge.currentText(),
                                                  branch=self.branch))
         except (TypeError,ValueError) as exc:
             self.error.emit(str(exc))

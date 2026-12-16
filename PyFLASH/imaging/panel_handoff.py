@@ -15,6 +15,14 @@ class ArrayPipe:
         self.write=stream.write
 
 
+def metadata_cells(table,identities):
+    """Older editors have only the image, condition and subject columns."""
+    columns=table.columnCount()
+    for row,values in enumerate(identities):
+        for column,text in enumerate(values[:min(columns-1,3)],1):
+            yield table.item(row,column),text
+
+
 def open_editor(images,channels,identities,pitch,ready=None):
     from PySide6.QtCore import QTimer
     import FigurePanelBuilder as panels
@@ -31,9 +39,8 @@ def open_editor(images,channels,identities,pitch,ready=None):
             return
         for i,name in enumerate(channels):
             window.channels.item(i,0).setText(name)
-        for i,(condition,subject) in enumerate(identities):
-            window.meta.item(i,1).setText(condition)
-            window.meta.item(i,2).setText(subject)
+        for cell,text in metadata_cells(window.meta,identities):
+            cell.setText(text)
         if pitch is not None:
             window.pixel.setText(str(pitch))
         window.source_label.setToolTip("PyFLASH whole fields")
@@ -90,8 +97,8 @@ def main():
             ok=(window.status.text()=="Ready" and bool(window.preview.scene().items())
                 and window.meta.rowCount()==len(identities)
                 and all(window.channels.item(i,0).text()==name for i,name in enumerate(channels))
-                and all(window.meta.item(i,1).text()==condition and window.meta.item(i,2).text()==subject
-                        for i,(condition,subject) in enumerate(identities))
+                and window.meta.columnCount()>=3
+                and all(cell.text()==text for cell,text in metadata_cells(window.meta,identities))
                 and (pitch is None or float(window.pixel.text())==pitch))
             window.close()
             app.exit(0 if ok else 1)

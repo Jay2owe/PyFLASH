@@ -30,3 +30,16 @@ def test_tiny_training(tmp_path):
     report=backend.run("evaluate",dict(config=config,model=trained["model"],split="test",
                                        output=str(tmp_path/"evaluation")))
     assert report["answer"]
+    def history(folder):
+        return json.loads((folder/"training-state.json").read_text())["history"]
+    first=history(output)
+    resumed=backend.run("train",dict(request,resume=True,
+        config={**config,"training":{**config["training"],"epochs":2}}))
+    assert history(output)[:1]==first
+    assert [row["epoch"] for row in history(output)]==[1,2]
+    next_run=tmp_path/"fine-tuned"
+    tuned=backend.run("train",dict(config=config,output=str(next_run),fine_tune=resumed["model"]))
+    assert [row["epoch"] for row in history(next_run)]==[1]
+    assert history(output)[-1]["epoch"]==2
+    assert Path(tuned["model"]).parent==next_run
+    assert backend.run("model_info",{"model":tuned["model"]})["metadata"]

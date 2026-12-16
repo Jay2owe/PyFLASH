@@ -67,11 +67,15 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
             opts=dict(spatial)
             from .method_catalog import METHODS,CURVES,outputs
             selected=opts.pop("methods",None)
+            checks=opts.pop("checks",None)
+            run_checks=checks and any(checks[name] for name in ("chance","agreement","sweep","discovery"))
+            java_curves=bool(run_checks and selected and set(selected)&CURVES.keys() and
+                             f.roi is not None and not np.all(f.roi))
             if selected is not None:
                 if not selected or set(selected)-set(METHODS):
                     raise ValueError("Choose supported colocalization methods.")
                 opts["territory"]="territory-occupancy" in selected
-                if not set(selected)&CURVES.keys():
+                if java_curves or not set(selected)&CURVES.keys():
                     opts["radii"]=None
                 elif not opts.get("radii"):
                     raise ValueError("Specify XY radii for the selected spatial curves.")
@@ -88,8 +92,15 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
             other=segment(target,spacing_um=f.spacing_um,**detection)
             partners[f.key]=other
             comparison=compare(seg,other,signals=(f.channels[primary],f.channels[partner]),roi=f.roi,**opts)
-            for name,table in outputs(comparison,selected).items():
+            native=[key for key in selected if key not in CURVES] if java_curves else selected
+            for name,table in outputs(comparison,native).items():
                 add(name,table)
+            if run_checks:
+                from .ocs_bridge import diagnostics
+                tables=diagnostics(f,seg,other,(f.channels[primary],f.channels[partner]),
+                                   selected or METHODS,checks,opts)
+                for name,table in tables.items():
+                    add(name,table)
             add("partners",other.measurements)
             settings.setdefault("spatial_fields",[]).append(dict(skipped=comparison.skipped,
                         settings=comparison.settings,segmentation=other.settings,

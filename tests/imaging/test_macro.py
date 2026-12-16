@@ -95,3 +95,20 @@ def test_batch_tiff_replay(tmp_path):
     with pytest.raises(ValueError):
         recipe.run_batch([fields[0]]*2,tmp_path/"duplicate")
     assert not (tmp_path/"duplicate").exists()
+
+
+def test_shared_graph_outputs(tmp_path):
+    a=np.arange(16).reshape(4,4)
+    shared=Macro().then("threshold",value=8).share(2)
+    m=Macro().combine("b",operation="add",branch=shared)
+    m=m.combine("@node:2",operation="multiply").combine("@node:2",operation="add")
+    m.save(tmp_path/"graph.json")
+    replay={}
+    exec(m.to_python(),replay)
+    for recipe in (m,Macro.load(tmp_path/"graph.json"),replay["recipe"]):
+        b=shared.run(a)
+        np.testing.assert_array_equal(recipe.run(a,channels={"b":a}),(a+b)*b+b)
+    with pytest.raises(ValueError,match="earlier shared output"):
+        m.without(0).run(a)
+    with pytest.raises(ValueError,match="Duplicate"):
+        m.share(2).run(a,channels={"b":a})

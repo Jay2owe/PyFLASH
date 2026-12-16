@@ -92,8 +92,21 @@ def test_editors(tmp_path,monkeypatch):
         capture(app,panel,"handoff")
         assert panel.meta.rowCount()==6,panel.status.text()
         assert panel.meta.item(0,2).text()=="01"
+        if panel.meta.columnCount()>3:
+            assert [(panel.meta.item(i,2).text(),panel.meta.item(i,3).text())
+                    for i in (1,2)]==[("1","F1"),("1","F2")]
         assert panel.channels.item(1,0).text()=="Signal"
         assert float(panel.pixel.text())==w.fields[0].spacing_um[-1]
     finally:
         panel.close()
         w.close()
+
+
+def test_section_metadata_compatibility():
+    from types import SimpleNamespace
+    from PyFLASH.imaging.panel_handoff import metadata_cells
+    rows=[("A","01","F1"),("A","01","F2")]
+    table=SimpleNamespace(columnCount=lambda:3,item=lambda r,c:(r,c))
+    assert list(metadata_cells(table,rows))==[((0,1),"A"),((0,2),"01"),((1,1),"A"),((1,2),"01")]
+    table.columnCount=lambda:5
+    assert list(metadata_cells(table,rows))[2::3]==[((0,3),"F1"),((1,3),"F2")]

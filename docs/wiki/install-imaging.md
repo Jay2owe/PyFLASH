@@ -76,7 +76,9 @@ python -m pip install "PyFLASH-analysis[desktop,models]==0.5.0"
 python -m pip check
 ```
 
-This includes StarDist and Cellpose 3. For linked detection install [Fiji with TrackMate](https://imagej.net/plugins/trackmate/) and a matching Java runtime. Set the environment variable `FIJI_HOME` to the Fiji.app directory containing jars and `JAVA_HOME` to the Java installation. No open Fiji window is needed. For example in Windows Command Prompt, adjust these paths to match your installation.
+For Java agreement, threshold sensitivity, chance tests and Discovery, install JPype1 with a matching Java runtime. Set `FIJI_HOME` to the Fiji application directory and `PYFLASH_OCS_JAR` to the trusted Object Colocalization Suite plugin file. You can instead use **Methods...** and **Locate plugin...** to select the file for this session. The path is optional when one matching plugin is in the Fiji plugins folder. The checks run on each field in a private Java process. They use the measurement labels, raw channels, current object thresholds and the same drawn region throughout the stack. They leave Fiji unchanged. Native measurements and **Quick look** run independently.
+
+The models extra includes StarDist and Cellpose 3. For linked detection install [Fiji with TrackMate](https://imagej.net/plugins/trackmate/) and a matching Java runtime. Set the environment variable `FIJI_HOME` to the Fiji.app directory containing jars and `JAVA_HOME` to the Java installation. No open Fiji window is needed. For example in Windows Command Prompt, adjust these paths to match your installation.
 
 ```bat
 set "FIJI_HOME=C:\Fiji.app"

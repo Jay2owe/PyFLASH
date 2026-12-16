@@ -89,6 +89,7 @@ class Tasks:
             ("permutations","Permutations",-1,100000),("block","Block size",1,100000),
             ("seed","Seed",-1,2147483647)]))
         self.spatial_methods=None
+        self.spatial_checks=None
         self.edge_mode=combo(["translation","none"])
         self.intensity_mode=combo(["Costes","Manual"])
         self.intensity_cuts=[W.QDoubleSpinBox() for _ in range(2)]
@@ -155,6 +156,7 @@ class Tasks:
         self.region_mode.setCurrentIndex(int(profile.get("region")=="box"))
         self.territory.setChecked(spatial.get("territory",True))
         self.spatial_methods=spatial.get("methods")
+        self.spatial_checks=spatial.get("checks")
         self.edge_mode.setCurrentText(spatial.get("edge","translation"))
         thresholds=spatial.get("thresholds")
         self.intensity_mode.setCurrentIndex(int(thresholds is not None))
@@ -213,6 +215,9 @@ class Tasks:
                 if self.territory.isChecked():
                     methods.append("territory-occupancy")
                 opts["spatial"]["methods"]=methods
+                if self.spatial_checks:
+                    opts["spatial"]["checks"]={**self.spatial_checks,
+                        "discovery":self.spatial_checks["discovery"] and len(methods)==13}
         if 4 in active:
             if any(len(self.lines.get(i,[]))<2 for i in range(len(self.fields))):
                 raise ValueError("Draw a reference line for each field first")
@@ -359,7 +364,7 @@ class Tasks:
             from .preparation import _panel_inputs
             channels=list(dict.fromkeys((self.detection.currentText(),self.signal.currentText())))
             images,pitch=_panel_inputs(self.fields,channels)
-            identities=[(f.condition,f.subject) for f in self.fields]
+            identities=[(f.condition,f.subject,f.image) for f in self.fields]
             if API_NAME=="PySide6":
                 return open_editor(images,channels,identities,pitch)
             process=separate_editor(images,channels,identities,pitch,check=check)

@@ -1,5 +1,5 @@
 """Build, inspect and replay native image-processing recipes without executing input text."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import inspect
 from pathlib import Path
@@ -30,6 +30,7 @@ class Step:
     params: object
     channel: str = ""
     branch: object = None
+    node: int = 0
 
 
 class Macro:
@@ -67,6 +68,28 @@ class Macro:
             raise TypeError("Expected a Macro branch")
         return self._append(Step(operation, MappingProxyType({}), channel, branch))
 
+    def share(self, node):
+        """Name the most recent output for subsequent branches in the same recipe."""
+        if type(node) is not int or node<=0 or not self.steps:
+            raise ValueError("Share a step with a positive integer ID")
+        out=Macro()
+        out._steps=self.steps[:-1]+(replace(self.steps[-1],node=node),)
+        return out
+
+    def validate_graph(self,available=None):
+        if available is None:
+            available=set()
+        for step in self.steps:
+            if step.branch is not None:
+                if step.channel.startswith("@node:") and step.channel not in available:
+                    raise ValueError(f"Link {step.channel} needs an earlier shared output")
+                step.branch.validate_graph(available)
+            if step.node:
+                key=f"@node:{step.node}"
+                if key in available:
+                    raise ValueError(f"Duplicate shared output {key}")
+                available.add(key)
+
     def without(self, index):
         out = Macro()
         steps = list(self.steps)
@@ -80,6 +103,10 @@ class Macro:
                    COMMANDS[s.name].category=="Geometry" for s in self.steps)
 
     def run(self, image, *, channels=None, until=None):
+        self.validate_graph()
+        return self._run(image,channels,until,{})
+
+    def _run(self,image,channels,until,shared):
         result = _array(image).copy()
         if until is not None and (type(until) is not int or not 0 <= until <= len(self.steps)):
             raise ValueError("until must specify a number of steps")
@@ -95,11 +122,13 @@ class Macro:
                 else:
                     if step.channel=="@input":
                         source=image
+                    elif step.channel.startswith("@node:"):
+                        source=shared[step.channel]
                     elif channels is None or step.channel not in channels:
                         raise ValueError(f"Missing branch channel {step.channel!r}")
                     else:
                         source=channels[step.channel]
-                    other = step.branch.run(source,channels=channels)
+                    other = step.branch._run(source,channels,None,shared)
                     if other.shape != data.shape:
                         raise ValueError("Cannot combine unaligned channel shapes")
                     if step.name=="avg":
@@ -109,6 +138,8 @@ class Macro:
                     else:
                         result = MERGES[step.name](data,other)
                 _array(result)
+                if step.node:
+                    shared[f"@node:{step.node}"]=result.copy()
             except (ValueError, TypeError, FloatingPointError) as exc:
                 raise ValueError(f"Step {i} ({step.name}): {exc}") from exc
         return result
@@ -160,6 +191,8 @@ class Macro:
                 steps.append(dict(command=s.name, parameters={**defaults, **s.params}))
             else:
                 steps.append(dict(merge=s.name, channel=s.channel, branch=s.branch.to_dict(resolved=resolved)))
+            if s.node:
+                steps[-1]["node"]=s.node
         return dict(schema=SCHEMA, steps=steps)
 
     @classmethod
@@ -169,6 +202,12 @@ class Macro:
             raise ValueError("Expected a pyflash-macro/1 recipe")
         macro = cls()
         for step in recipe["steps"]:
+            node=None
+            if isinstance(step,dict) and "node" in step:
+                step=step.copy()
+                node=step.pop("node")
+                if type(node) is not int or node<=0:
+                    raise ValueError("Expected a positive node ID")
             if isinstance(step,dict) and set(step)=={"merge","channel","branch"}:
                 macro = macro.combine(step["channel"], operation=step["merge"],
                                       branch=cls.from_dict(step["branch"]))
@@ -176,9 +215,12 @@ class Macro:
                 macro = macro.then(step["command"], **step["parameters"])
             else:
                 raise ValueError("Malformed macro step")
+            if node:
+                macro=macro.share(node)
         return macro
 
     def save(self, path):
+        self.validate_graph()
         text = json.dumps(self.to_dict(resolved=True), indent=2, allow_nan=False)
         with Path(path).open("x",encoding="utf8") as stream:
             stream.write(text+"\n")
@@ -211,6 +253,8 @@ class Macro:
             else:
                 args = ", ".join(f"{k}={v!r}" for k,v in s.params.items())
                 code += f".{s.name}({args})"
+            if s.node:
+                code += f".share({s.node})"
         return code
 
     def to_python(self):

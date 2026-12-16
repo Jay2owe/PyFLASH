@@ -1,6 +1,6 @@
 """Edit nested parallel branches as one undoable recipe change."""
 from qtpy import QtCore as C, QtWidgets as W
-from .editor import MacroEditor, combo, button, note, row
+from .editor import MacroEditor, combo, button, note, row, source_label
 from .macro import MERGES, Macro
 
 
@@ -32,6 +32,9 @@ class BranchGraph(W.QDialog):
         self.channel.currentTextChanged.connect(self.update_merge)
         self.operation.currentTextChanged.connect(self.update_merge)
         flow.addWidget(row(self.channel,self.operation))
+        self.reuse=combo([])
+        self.reuse.activated.connect(self.link)
+        flow.addWidget(self.reuse)
         flow.addWidget(button("+ Add parallel branch",self.add_branch))
         self.delete=button("Delete branch",self.remove)
         flow.addWidget(row(self.delete,button("Undo graph",lambda:self.restore(self.history,self.future)),
@@ -76,23 +79,38 @@ class BranchGraph(W.QDialog):
         self.tree.clear()
         root=W.QTreeWidgetItem(self.tree,["Primary channel",""])
         self.nodes={():root}
+        self.order=[]
+        self.before={}
         def populate(item,location):
             item.setData(0,C.Qt.UserRole,(location,-1))
             for i,step in enumerate(self.recipe(location)["steps"]):
                 if "merge" in step:
-                    child=W.QTreeWidgetItem(item,[f"{i+1}. Branch: {step['channel']}",step["merge"]])
+                    child=W.QTreeWidgetItem(item,[f"{i+1}. Branch: {source_label(step['channel'])}",step["merge"]])
                     self.nodes[location+(i,)]=child
+                    self.before[location+(i,)]=len(self.order)
                     populate(child,location+(i,))
                 else:
                     child=W.QTreeWidgetItem(item,[f"{i+1}. {step['command']}",
                                              ", ".join(f"{k}={v}" for k,v in step["parameters"].items())])
                     child.setData(0,C.Qt.UserRole,(location,i))
+                if "node" in step:
+                    child.setText(0,child.text(0)+f" [output {step['node']}]")
+                self.order.append((step,".".join(str(j+1) for j in location+(i,)),child.text(0).split(". ",1)[-1]))
         populate(root,())
+        if preserve:
+            self.list_sources(path)
         self.tree.expandAll()
         self.tree.setCurrentItem(self.nodes[path])
         self.loading=False
         if not preserve:
             self.choose(self.nodes[path])
+
+    def list_sources(self,path):
+        self.reuse.clear()
+        self.reuse.addItem("Reuse an earlier output...")
+        for _,number,text in self.order[:self.before.get(path,0)]:
+            self.reuse.addItem(f"{number}. {text}")
+        self.reuse.setEnabled(self.reuse.count()>1)
 
     def choose(self,item,*_):
         if self.loading or item is None:
@@ -100,19 +118,33 @@ class BranchGraph(W.QDialog):
         path,index=item.data(0,C.Qt.UserRole)
         self.loading=True
         self.path=tuple(path)
+        self.list_sources(self.path)
+        self.channel.clear()
+        self.channel.addItems(self.channels)
         for control in (self.channel,self.operation,self.delete):
             control.setEnabled(bool(self.path))
         if self.path:
             node=self.recipe(self.path[:-1])["steps"][self.path[-1]]
-            if self.channel.findText(node["channel"])<0:
-                self.channel.addItem(node["channel"])
-            self.channel.setCurrentText(node["channel"])
+            text=source_label(node["channel"])
+            if self.channel.findText(text)<0:
+                self.channel.addItem(text,node["channel"])
+            self.channel.setCurrentText(text)
             self.operation.setCurrentText(node["merge"])
         self.editor.set_recipe(Macro.from_dict(self.recipe(self.path)),reset=True)
         if index>=0:
             self.editor.steps.setCurrentRow(index)
             self.editor.edit_step(self.editor.steps.item(index))
         self.loading=False
+
+    def link(self,index):
+        if not self.path or index<1:
+            return
+        self.change()
+        source=self.order[index-1][0]
+        if "node" not in source:
+            source["node"]=1+max(s.get("node",0) for s,_,_ in self.order)
+        self.recipe(self.path[:-1])["steps"][self.path[-1]]["channel"]=f"@node:{source['node']}"
+        self.refresh(self.path)
 
     def add_branch(self):
         self.change()
@@ -130,7 +162,7 @@ class BranchGraph(W.QDialog):
         if not self.loading and self.path:
             self.change()
             self.recipe(self.path[:-1])["steps"][self.path[-1]].update(
-                channel=self.channel.currentText(),merge=self.operation.currentText())
+                channel=self.channel.currentData() or self.channel.currentText(),merge=self.operation.currentText())
             self.refresh(self.path,preserve=True)
 
     def edited(self):
@@ -142,6 +174,7 @@ class BranchGraph(W.QDialog):
     def apply(self):
         try:
             recipe=Macro.from_dict(self.document)
+            recipe.validate_graph()
             self.owner.set_recipe(recipe)
             self.accept()
         except Exception as exc:

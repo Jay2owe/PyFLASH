@@ -39,8 +39,7 @@ PRESETS={
 }
 
 
-def from_imagej(text):
-    """Read literal, line-oriented filters. Never evaluate expressions or window actions."""
+def imagej_commands():
     titles={c.title.casefold():k for k,c in COMMANDS.items()}
     titles.update({"find edges":"sobel","edm":"distance_map","distance map":"distance_map",
                    "absolute":"abs","square root":"sqrt","reciprocal":"reciprocal",
@@ -48,6 +47,13 @@ def from_imagej(text):
                    "flip vertically":"flip_vertical","convert to mask":"threshold","make binary":"threshold",
                    "min":"lower_bound","max":"upper_bound","mean 3d":"mean_3d",
                    "minimum 3d":"minimum_3d","maximum 3d":"maximum_3d"})
+    titles["remove outliers"]="remove_bright"
+    return titles
+
+
+def from_imagej(text):
+    """Read literal, line-oriented filters. Never evaluate expressions or window actions."""
+    titles=imagej_commands()
     result=Macro()
     pending=None
     for number,line in enumerate(text.splitlines(),1):
@@ -74,7 +80,7 @@ def from_imagej(text):
                 continue
             if pending:
                 raise ValueError("Convert the threshold to a mask before the next step")
-            name="remove_bright" if title=="remove outliers" else titles[title]
+            name=titles[title]
             params={}
             for token in (match[2] or "").split():
                 if token=="stack":

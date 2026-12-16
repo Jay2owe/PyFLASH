@@ -61,11 +61,15 @@ def test_studio(app):
         click(graph,"+ Add parallel branch")
         graph.operation.setCurrentText("maximum")
         click(graph.editor,"Add step")
+        graph.reuse.activated.emit(1)
+        assert graph.channel.currentText()=="Shared output 1"
         capture(graph,"branches")
         click(graph,"Delete branch")
         click(graph,"Undo graph")
         click(graph,"Apply branches")
         assert w.editor.recipe.steps[-1].branch.steps[-1].name=="maximum"
+        assert w.editor.recipe.steps[-1].branch.steps[-1].channel=="@node:1"
+        assert w.editor.recipe.steps[0].node==1
         w.process()
         assert w.output is not None,w.status.text()
         click(w,"Undo")
@@ -202,7 +206,15 @@ def test_counter_and_measurements(app,tmp_path,monkeypatch):
         dialog.show()
         def choose():
             menu=app.activeModalWidget()
-            menu.findChild(W.QComboBox).setCurrentText("Quick look")
+            preset=menu.findChild(W.QComboBox)
+            preset.setCurrentText("Object colocalization")
+            checks=menu.findChildren(W.QCheckBox)
+            chance=next(box for box in checks if "against chance" in box.text())
+            assert not chance.isEnabled() and not chance.isChecked()
+            assert next(box for box in checks if "how much" in box.text()).isChecked()
+            preset.setCurrentText("Spatial arrangement")
+            assert not next(box for box in checks if "how much" in box.text()).isChecked()
+            preset.setCurrentText("Quick look")
             capture(menu,"methods")
             click(menu,"OK")
         Q.QTimer.singleShot(30,choose)
@@ -272,3 +284,61 @@ def test_training_controls(app,tmp_path):
         assert dialog.inputs["training.epochs"][0].text()=="20"
     finally:
         dialog.close()
+
+
+def test_optional_fiji_registry(app,monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from MacroBuilder.editor import MacroEditor,fiji_commands
+    names=["Gaussian Blur...","Third-party menu entry"]
+    registry=SimpleNamespace(keySet=lambda:SimpleNamespace(toArray=lambda:names))
+    host=SimpleNamespace(getInstance=lambda:object(),getCommands=lambda:registry)
+    monkeypatch.setitem(sys.modules,"jpype",SimpleNamespace(isJVMStarted=lambda:True,JClass=lambda key:host))
+    assert fiji_commands()=={"Gaussian Blur...":"gaussian","Third-party menu entry":None}
+    editor=MacroEditor()
+    editor.show()
+    def pick():
+        dialog=app.activeModalWidget()
+        field=dialog.findChild(W.QLineEdit)
+        field.setText("third-party")
+        choose=next(b for b in dialog.findChildren(W.QPushButton) if b.text()=="Select filter")
+        assert not choose.isEnabled()
+        field.setText("blur")
+        click(dialog,"Select filter")
+    try:
+        Q.QTimer.singleShot(20,pick)
+        click(editor,"Fiji commands...")
+        assert editor.command.currentData()=="gaussian"
+    finally:
+        editor.close()
+
+
+def test_diagnostic_presets(app,monkeypatch):
+    from dataclasses import replace
+    from PyFLASH.imaging.measurement_settings import MeasurementSettings
+    from PyFLASH.imaging import ocs_bridge
+    monkeypatch.setattr(ocs_bridge,"installation",lambda:[])
+    w=Workspace()
+    try:
+        w.load_demo()
+        w.fields=[replace(f,roi=np.ones_like(f.channels["Nuclei"],dtype=bool)) for f in w.fields]
+        w.task.setCurrentIndex(3)
+        dialog=MeasurementSettings(w,3)
+        dialog.show()
+        def select():
+            menu=app.activeModalWidget()
+            menu.findChild(W.QComboBox).setCurrentText("Discovery - everything")
+            count=menu.findChild(W.QSpinBox)
+            assert count.isEnabled() and count.value()==1000
+            count.setValue(19)
+            capture(menu,"diagnostics")
+            click(menu,"OK")
+        Q.QTimer.singleShot(20,select)
+        dialog.method_button.click()
+        assert dialog.checks==dict(chance=True,agreement=True,sweep=True,discovery=True,
+                                   shuffles=19,seed=20260812)
+        dialog.radii.setText("1, 2, 5")
+        click(dialog,"OK")
+        assert w.project().settings["measurements"]["spatial"]["checks"]==dialog.checks
+    finally:
+        w.close()

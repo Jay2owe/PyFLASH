@@ -51,6 +51,7 @@ class MeasurementSettings(W.QDialog):
             from .method_catalog import choose_methods
             inputs.addRow("Second threshold",self.copy(workspace.partner_cut))
             self.methods=workspace.spatial_methods
+            self.checks=workspace.spatial_checks
             title=f"Methods... ({len(self.methods)})" if self.methods else "Methods..."
             self.method_button=button(title,lambda:choose_methods(self))
             inputs.addRow(self.method_button)
@@ -125,6 +126,7 @@ class MeasurementSettings(W.QDialog):
                 self.message.setText("Choose at least one method.")
                 return
             self.source.spatial_methods=self.methods
+            self.source.spatial_checks=self.checks
         for source,read,write in self.pairs:
             with Q.QSignalBlocker(source):
                 write(read())
