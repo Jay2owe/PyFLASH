@@ -1,6 +1,7 @@
 """Grid reuse, interruption, output ownership and resource refusal."""
 import json
 from pathlib import Path
+from PyFLASH._state_paths import _grid_cache_root
 import pytest
 from PyFLASH import queue
 
@@ -72,11 +73,21 @@ def test_oversized_cartesian_grid_refuses_before_allocation(tmp_path):
     assert not (tmp_path / 'progress.json').exists()
 
 
+def test_grid_cache_root_handles_windows_extended_paths():
+    from pathlib import PureWindowsPath
+    root = PureWindowsPath(r'\\?\D:\cell')
+    receipt = root / 'attempt-0000' / 'accepted-cell.json'
+    assert _grid_cache_root(receipt, {'root_relative': '..'}) == root
+    assert _grid_cache_root(root / 'cell.json', {}) == root
+    with pytest.raises(ValueError, match='Invalid grid cache root'):
+        _grid_cache_root(receipt, {'root_relative': '../..'})
+
+
 def test_changed_cached_result_is_never_reused(tmp_path):
     first = run(tmp_path)
     receipt = Path(first['results'][0]['receipt'])
     record = json.loads(receipt.read_text())
-    (receipt.parent / record.get('root_relative', '.') / record['result']).write_bytes(b'changed output')
+    (_grid_cache_root(receipt, record) / record['result']).write_bytes(b'changed output')
     with pytest.raises(ValueError, match='lost or changed an output'):
         run(tmp_path)
 

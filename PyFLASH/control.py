@@ -6,6 +6,7 @@ from importlib.metadata import version, PackageNotFoundError
 import inspect
 import json
 from pathlib import Path
+from PyFLASH._state_paths import _grid_cache_root
 import sys
 import time
 
@@ -258,7 +259,7 @@ def main(argv=None):
                             cell_receipt = Path(cell['receipt'])
                             saved.append(cell_receipt)
                             record = json.loads(cell_receipt.read_text(encoding='utf-8'))
-                            cache_root = cell_receipt.parent / record.get('root_relative', '.')
+                            cache_root = _grid_cache_root(cell_receipt, record)
                             saved.extend(cache_root / row['path'] for row in record['outputs'])
                     if args.action == 'PyFLASH.queue.run_spec_queue':
                         progress = Path(parameters['progress_path']).resolve()

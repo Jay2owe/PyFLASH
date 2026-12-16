@@ -1,6 +1,7 @@
 """The browser shows the full specification curve before explicit promotion."""
 import json
 from pathlib import Path
+from PyFLASH._state_paths import _grid_cache_root
 from types import SimpleNamespace
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -76,7 +77,7 @@ def test_promotion_refuses_changed_scientific_outputs(tmp_path, monkeypatch):
     grid, directory = make_grid(tmp_path, monkeypatch)
     cache = Path(grid['cells'][0]['receipt'])
     cell = json.loads(cache.read_text())
-    (cache.parent / cell.get('root_relative', '.') / cell['result']).write_bytes(b'changed')
+    (_grid_cache_root(cache, cell) / cell['result']).write_bytes(b'changed')
     with pytest.raises(ValueError, match='cannot be promoted'):
         sweeps.promote_cell(directory / 'run.json', 0)
     assert not list(directory.glob('promotion-*.json'))

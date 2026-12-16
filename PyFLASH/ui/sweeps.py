@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+from PyFLASH._state_paths import _grid_cache_root
 from PyFLASH.ui.controls import fold, widget
 
 UNITS = {'alpha':'probability', 'confidence':'probability', 'p_value':'probability',
@@ -161,7 +162,7 @@ def promote_cell(receipt_path, index):
         raise ValueError('Choose a completed cell from this grid.')
     cache_receipt = Path(cell['receipt'])
     cached = json.loads(cache_receipt.read_text(encoding='utf-8'))
-    cache_root = cache_receipt.parent / cached.get('root_relative', '.')
+    cache_root = _grid_cache_root(cache_receipt, cached)
     for output in cached['outputs']:
         if workspace.content_hash(cache_root / output['path']) != output['sha256']:
             raise ValueError('A grid output changed; it cannot be promoted.')

@@ -17,6 +17,17 @@ PORTABLE_PATH_FIELDS = PATH_FIELDS | frozenset({
 })
 
 
+def _grid_cache_root(receipt, record):
+    """Locate current and legacy cell outputs without literal parent segments."""
+    relative = record.get('root_relative', '.')
+    if relative == '..':
+        # Windows extended paths do not expand ".." during file access.
+        return receipt.parent.parent
+    if relative == '.':
+        return receipt.parent
+    raise ValueError('Invalid grid cache root in cell receipt.')
+
+
 def map_container_paths(value, convert, *, marked_type=()):
     """Copy container links only, preserving aliases and leaving arrays shared.
 
