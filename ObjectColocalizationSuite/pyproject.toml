@@ -4,14 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ObjectColocalizationSuite"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Compare labelled objects, fluorescence and point patterns"
 requires-python = ">=3.10"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 readme = "README.md"
-dependencies = ["ObjectSegmentation>=0.1.0.dev0,<0.2", "numpy>=1.23", "pandas>=1.5", "scipy>=1.11", "scikit-image>=0.21", "tifffile>=2023.1.23"]
+dependencies = ["ObjectSegmentation>=0.1.0,<0.2", "numpy>=1.23", "pandas>=1.5", "scipy>=1.11", "scikit-image>=0.21", "tifffile>=2023.1.23"]
 
 [tool.setuptools]
 packages = ["ObjectColocalizationSuite"]
 package-dir = {"ObjectColocalizationSuite" = "."}
+
+[project.urls]
+Source = "https://github.com/Jay2owe/PyFLASH/tree/master/ObjectColocalizationSuite"
+Documentation = "https://pyflash.readthedocs.io/en/latest/"
+
+[tool.setuptools.package-data]
+ObjectColocalizationSuite = ["README_AI.md", "ObjectColocalizationSuite_context.json"]

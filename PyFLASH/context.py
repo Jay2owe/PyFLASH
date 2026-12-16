@@ -125,7 +125,7 @@ print(result.objects, result.fields, result.summary)
 
 Expect 17 objects across six fields and four subjects. Read result.table_names and call result.to_dataframe(name) to inspect a table. The summary gives each field equal weight within a subject and condition. Preserve text identifiers.
 
-For agent control call PyFLASH.image_actions.commands for recipes and PyFLASH.image_actions.measure for the practice run. Supply a saved project_file alone, or manifest, channels and settings together for external images. In settings, choose detection and signal by name, and specify a threshold or an automatic method. Use a new destination. Project files contain raw data. Keep them private.
+For agent control call PyFLASH.image_actions.commands for recipes and PyFLASH.image_actions.measure for the practice run. Supply a saved project_file alone, or manifest, channels and settings together for external images. In settings, choose detection and signal by name, and specify a threshold or an automatic method. For linked StarDist detections inspect the selected model options and configure Fiji for TrackMate. For independent JSON actions use python -m followed by MacroBuilder.agent_cli, ObjectSegmentation.agent_cli, ObjectIntensityProfiling.agent_cli or ObjectColocalizationSuite.agent_cli and describe. Use a new destination. Project files contain raw data. Keep them private.
 
 For an intensity-only analysis use imaging.intensity_only(fields, "Signal"). Use imaging.launch() only when a graphical session is requested. Keep measurements independent of plot rendering.""",
     },

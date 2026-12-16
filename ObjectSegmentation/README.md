@@ -16,7 +16,7 @@ Expect one object of 150 cubic micrometres. For pre-labelled integer data call `
 
 ## Segment using trained models
 
-Install the optional dependencies in a separate Python 3.12 environment. For the tested CPU stack use `python -m pip install --find-links . "ObjectSegmentation[stardist,cellpose,trackmate]==0.1.0.dev0"` in the preview wheel folder. For TrackMate set `FIJI_HOME` to a Fiji.app with TrackMate installed and configure Java. Only the linked method needs Fiji. Weights download from the model provider on first use. Check the provider's licence for your application.
+Install the optional dependencies in a separate Python 3.12 environment. For the tested CPU stack use `python -m pip install "ObjectSegmentation[stardist,cellpose,trackmate]==0.1.0"`. For TrackMate set `FIJI_HOME` to a Fiji.app with TrackMate installed and configure Java. Only the linked method needs Fiji. Weights download from the model provider on first use. Check the provider's licence for your application.
 
 ```python
 import ObjectSegmentation as seg
@@ -34,3 +34,15 @@ print(linked.to_dataframe()[["Label", "Voxels", "Mean", "IntDen"]])
 Choose `stardist_2d` for a plane, `stardist_3d` for volume inference or `cellpose` for either. In the linked mode each Z plane gets independent instances. TrackMate Sparse LAP connects calibrated XY centroids, retains the original masks and keeps isolated detections. Missing planes stay empty. `gap` is the maximum frame difference for gap closing in TrackMate 7.14. Use 0 to disable it or 2 to bridge one empty plane. `link_slices(labels, return_info=True)` returns the linked labels and diagnostics directly. Label IDs are local to each plane on input.
 
 Load another model environment via `PYFLASH_MODEL_PYTHON` or set `PYFLASH_CELLPOSE_PYTHON` and `PYFLASH_STARDIST_PYTHON` separately. Set `PYFLASH_SAM_PYTHON` for Cellpose 4. The values must be paths to Python executables you trust. A separate Cellpose 4 environment is required for `cpsam`. To use a custom predictor already in memory call `predict` with the predictor and a model identifier.
+
+## Run without a viewer
+
+Install with `python -m pip install ObjectSegmentation`. From a terminal, try the synthetic example, then repeat it in a new folder.
+
+```bash
+python -m ObjectSegmentation.agent_cli describe
+python -m ObjectSegmentation.agent_cli run demo --output practice
+python -m ObjectSegmentation.agent_cli replay practice/run.json --output repeated
+```
+
+Read `run.json` for results and settings. Keep the original inputs unchanged for replay. Use `--params @settings.json` to pass named arguments. Existing directories are refused.

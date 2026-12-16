@@ -1,10 +1,10 @@
 # MacroBuilder
 
-Build a recipe once and replay it on a plane, a stack or multiple TIFFs. The Python package runs independently of PyFLASH, Fiji and Qt. The optional desktop adds a visual editor. This is a private preview for evaluation.
+Build a recipe once and replay it on a plane, a stack or multiple TIFFs. The Python package runs independently of PyFLASH, Fiji and Qt. The optional desktop adds a visual editor.
 
 ## Start with a practice stack
 
-Install the matching preview wheel from its folder with `python -m pip install --find-links . "MacroBuilder-imaging[desktop]==0.1.0.dev0"`. Start the editor with `python -m MacroBuilder`. Select a filter and **Add step**. Double-click a step to edit its values and choose **Replace selected**. **Stop at selected step** previews an intermediate output. Export always runs the entire recipe. Compare original and processed ranges before interpreting contrast.
+Install the editor with `python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"`. Start the editor with `python -m MacroBuilder`. Select a filter and **Add step**. Double-click a step to edit its values and choose **Replace selected**. **Stop at selected step** previews an intermediate output. Export always runs the entire recipe. Compare original and processed ranges before interpreting contrast.
 
 ## Python
 
@@ -38,3 +38,15 @@ Each new folder contains processed TIFFs, a JSON recipe and Python code defining
 ## ImageJ import
 
 Use **Load** for a JSON recipe or a text file ending in .ijm. `Macro.from_imagej(text)` translates literal supported filter calls, one per line, and explicit threshold-to-mask sequences. Imported operations apply to the whole stack. No external scripts run. ImageJ display scaling, active windows, arbitrary loops, user functions, third-party plugins and all ImageJ-specific rounding rules are outside this translator. Compare masks and intensities on known images before changing an established analysis.
+
+## Run without a viewer
+
+Install with `python -m pip install MacroBuilder-imaging`. From a terminal, try the synthetic example, then repeat it in a new folder.
+
+```bash
+python -m MacroBuilder.agent_cli describe
+python -m MacroBuilder.agent_cli run demo --output practice
+python -m MacroBuilder.agent_cli replay practice/run.json --output repeated
+```
+
+Read `run.json` for results and settings. Keep the original inputs unchanged for replay. Use `--params @settings.json` to pass named arguments. Existing directories are refused.

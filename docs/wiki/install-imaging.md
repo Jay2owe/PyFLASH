@@ -1,11 +1,11 @@
-# Install the imaging preview
+# Install the imaging tools
 
-The imaging desktop and Python tools use the same image packages. Use the five matching preview wheels in a fresh Python 3.12 environment. Choose a single installation below. Enter commands in a terminal opened in the folder containing the wheels.
+The imaging desktop and Python tools use the same image packages. Choose one installation below. Run the commands in a terminal in a fresh Python 3.12 environment.
 
 ## Desktop and Python
 
 ```bash
-python -m pip install --find-links . "PyFLASH-analysis[desktop]==0.5.0.dev0" MacroBuilder-imaging==0.1.0.dev0 ObjectSegmentation==0.1.0.dev0 ObjectIntensityProfiling==0.1.0.dev0 ObjectColocalizationSuite==0.1.0.dev0
+python -m pip install "PyFLASH-analysis[desktop]==0.5.0"
 python -m pip check
 python -m PyFLASH.imaging
 ```
@@ -15,7 +15,7 @@ The [desktop](imaging-desktop.md) opens with a practice image already loaded. Th
 ## Python without a viewer
 
 ```bash
-python -m pip install --find-links . "PyFLASH-analysis[imaging]==0.5.0.dev0" MacroBuilder-imaging==0.1.0.dev0 ObjectSegmentation==0.1.0.dev0 ObjectIntensityProfiling==0.1.0.dev0 ObjectColocalizationSuite==0.1.0.dev0
+python -m pip install "PyFLASH-analysis[imaging]==0.5.0"
 python -m pip check
 ```
 
@@ -24,12 +24,12 @@ Start with [run_pipeline](native-imaging.md). To build image panels as well, use
 ## napari
 
 ```bash
-python -m pip install --find-links . "PyFLASH-analysis[napari]==0.5.0.dev0" MacroBuilder-imaging==0.1.0.dev0 ObjectSegmentation==0.1.0.dev0 ObjectIntensityProfiling==0.1.0.dev0 ObjectColocalizationSuite==0.1.0.dev0
+python -m pip install "PyFLASH-analysis[napari]==0.5.0"
 python -m pip check
 napari
 ```
 
-Follow [Review labels](napari.md). The preview uses PySide6. Keep a separate environment if other plugins require a different Qt backend.
+Follow [Review labels](napari.md). The viewer uses PySide6. Keep a separate environment if other plugins require a different Qt backend.
 
 ## Command-line automation
 
@@ -61,7 +61,7 @@ To rerun a saved project, supply only the project_file parameter with its path. 
 ## Macro Builder alone
 
 ```bash
-python -m pip install --find-links . "MacroBuilder-imaging[desktop]==0.1.0.dev0"
+python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"
 python -m MacroBuilder
 ```
 
@@ -69,10 +69,10 @@ Omit `[desktop]` for scripts. Run `macro-run --list` to inspect the installed op
 
 ## Trained models
 
-Use Python 3.12 for the tested preview. Start from an empty environment and use the matching wheels.
+Use a clean Python 3.12 environment.
 
 ```bash
-python -m pip install --find-links . "PyFLASH-analysis[desktop,models]==0.5.0.dev0"
+python -m pip install "PyFLASH-analysis[desktop,models]==0.5.0"
 python -m pip check
 ```
 
@@ -84,13 +84,13 @@ set "JAVA_HOME=C:\Java\jdk-21"
 python -m PyFLASH.imaging
 ```
 
-For an existing viewer environment, keep model dependencies separate. Install `ObjectSegmentation[stardist,cellpose]` from the preview wheels in a separate Python 3.12 environment. Set `PYFLASH_MODEL_PYTHON` in the viewer's environment to the absolute path to that environment's Python executable. Install JPype1 in the viewer environment for linked detection. You can also override each family independently with `PYFLASH_STARDIST_PYTHON` or `PYFLASH_CELLPOSE_PYTHON`.
+For an existing viewer environment, keep model dependencies separate. Install `ObjectSegmentation[stardist,cellpose]` in a separate Python 3.12 environment. Set `PYFLASH_MODEL_PYTHON` in the viewer's environment to the absolute path to that environment's Python executable. Install JPype1 in the viewer environment for linked detection. You can also override each family independently with `PYFLASH_STARDIST_PYTHON` or `PYFLASH_CELLPOSE_PYTHON`.
 
-For Cellpose-SAM use a separate environment. The example below runs from the wheel folder on Windows.
+For Cellpose-SAM use a separate environment. The example below runs on Windows.
 
 ```bat
 python -m venv sam
-sam\Scripts\python -m pip install --find-links . "ObjectSegmentation[sam]==0.1.0.dev0"
+sam\Scripts\python -m pip install "ObjectSegmentation[sam]==0.1.0"
 set "PYFLASH_SAM_PYTHON=%CD%\sam\Scripts\python.exe"
 python -m PyFLASH.imaging
 ```

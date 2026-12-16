@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "package": "ObjectSegmentation",
+  "distribution": "ObjectSegmentation",
+  "version": "0.1.0",
+  "reader": {
+    "purpose": "read-only package usage orientation",
+    "python": "from ObjectSegmentation import context; context.read(format='json')",
+    "topics": "from ObjectSegmentation import context; context.topics()",
+    "search": "from ObjectSegmentation import context; context.search('your task')"
+  },
+  "topics": [
+    {
+      "ok": true,
+      "topic": "start",
+      "title": "Start",
+      "version": "0.1.0",
+      "content": "Detect and measure objects or link labels along depth. Use methods to list detectors. Supply image and threshold to segment, or use method otsu. For existing labels use method labels. TrackMate requires Fiji and Java."
+    },
+    {
+      "ok": true,
+      "topic": "practice",
+      "title": "Practice",
+      "version": "0.1.0",
+      "content": "Run python -m ObjectSegmentation.agent_cli run demo --output practice in a terminal. Use a fresh folder. Inspect run.json for settings and results. Run python -m ObjectSegmentation.agent_cli replay practice/run.json --output repeated with the same version and unchanged inputs."
+    },
+    {
+      "ok": true,
+      "topic": "inputs",
+      "title": "Inputs",
+      "version": "0.1.0",
+      "content": "Use python -m ObjectSegmentation.agent_cli describe to inspect arguments. Use run ACTION --params @settings.json with a JSON object of named arguments. Use grayscale TIFF paths or numeric arrays in YX or ZYX order. Keep input files and receipts private. Preserve calibration and alignment."
+    }
+  ]
+}

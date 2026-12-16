@@ -3,7 +3,7 @@ import numpy as np
 from .macro import Macro, Step
 from .batch import run_pipeline, read_image
 
-__version__="0.1.0.dev0"
+__version__="0.1.0"
 
 def demo_data():
     z,y,x=np.indices((7,150,200))

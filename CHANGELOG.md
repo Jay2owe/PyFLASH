@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+Process native microscopy images, replay Macro Builder recipes, review labelled objects in napari and export calibrated measurements and figure panels. The imaging, desktop and model installations are optional.
+
 ## 0.4.1
 
 Summarise repeated measurements by subject and export group statistics.

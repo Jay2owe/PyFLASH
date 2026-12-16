@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "package": "ObjectColocalizationSuite",
+  "distribution": "ObjectColocalizationSuite",
+  "version": "0.1.0",
+  "reader": {
+    "purpose": "read-only package usage orientation",
+    "python": "from ObjectColocalizationSuite import context; context.read(format='json')",
+    "topics": "from ObjectColocalizationSuite import context; context.topics()",
+    "search": "from ObjectColocalizationSuite import context; context.search('your task')"
+  },
+  "topics": [
+    {
+      "ok": true,
+      "topic": "start",
+      "title": "Start",
+      "version": "0.1.0",
+      "content": "Compare two aligned label maps. Give compare images a and b. Read objects for directional results, pairs for associations, curves for spatial summaries and whole for image statistics. Inspect skipped before interpreting missing values."
+    },
+    {
+      "ok": true,
+      "topic": "practice",
+      "title": "Practice",
+      "version": "0.1.0",
+      "content": "Run python -m ObjectColocalizationSuite.agent_cli run demo --output practice in a terminal. Use a fresh folder. Inspect run.json for settings and results. Run python -m ObjectColocalizationSuite.agent_cli replay practice/run.json --output repeated with the same version and unchanged inputs."
+    },
+    {
+      "ok": true,
+      "topic": "inputs",
+      "title": "Inputs",
+      "version": "0.1.0",
+      "content": "Use python -m ObjectColocalizationSuite.agent_cli describe to inspect arguments. Use run ACTION --params @settings.json with a JSON object of named arguments. Use grayscale TIFF paths or numeric arrays in YX or ZYX order. Keep input files and receipts private. Preserve calibration and alignment."
+    }
+  ]
+}

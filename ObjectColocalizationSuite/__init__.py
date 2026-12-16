@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from ObjectSegmentation import measure_objects, _image, _spacing
 from .metrics import intensity, spatial_curves
 
-__version__="0.1.0.dev0"
+__version__="0.1.0"
 METHODS=("cpc","distance-tolerance","volume-overlap","jaccard-dice","containment",
          "bounding-box","territory-occupancy","whole-image-intensity","per-object-intensity",
          "cross-g","cross-k","cross-l","cross-pair-correlation")
