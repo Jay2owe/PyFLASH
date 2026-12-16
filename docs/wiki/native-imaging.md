@@ -25,7 +25,7 @@ print(run.summary[["AnimalName", "MeanCount"]])
 def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
                      macro=None, method="3d_objects_counter_plus", min_size=1,
                      max_size=None, exclude_xy_edges=False, connectivity=None,
-                     output=None, measurements=None): ...
+                     output=None, measurements=None, model_options=None): ...
 ```
 
 ## Parameters
@@ -36,6 +36,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
 | `detection`, `signal` | Channel names. Detection uses the processed first channel. Intensity comes from unfiltered samples in the selected signal channel. |
 | `threshold` | Required finite value in processed image units for the counter and watershed. Includes equality and excludes zeros. Leave unset for automatic methods. |
 | `macro` | Optional [Macro](image-recipes.md) applied to the detection channel before clipping to the region. |
+| `model_options` | Optional [trained model settings](trained-models.md) for `stardist_2d`, `stardist_trackmate`, `stardist_3d` or `cellpose`. |
 | `method` | String selecting the method below. Saved labels bypass detection. |
 | `min_size`, `max_size` | Inclusive integer pixel or voxel limits. Default 1 with no upper limit. |
 | `exclude_xy_edges` | Set to True to discard objects touching lateral image edges. Z faces are retained. |

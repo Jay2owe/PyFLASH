@@ -88,9 +88,10 @@ class ImagingResult:
         return folder
 
 
+@segmentation.model_session()
 def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None, macro=None,
                  method="3d_objects_counter_plus", min_size=1, max_size=None,
-                 exclude_xy_edges=False, connectivity=None, output=None, measurements=None):
+                 exclude_xy_edges=False, connectivity=None, output=None, measurements=None, model_options=None):
     """Measure raw signal inside objects. Each subject contributes once per condition.
 
     A selected region clips foreground before labelling. Saved label inputs retain
@@ -109,11 +110,17 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         macro=Macro()
     if not isinstance(macro,Macro):
         raise TypeError("Supply a Macro")
+    if macro.changes_geometry:
+        raise ValueError("Orient every aligned channel and region together before measuring")
     labels_only=all(f.labels is not None for f in fields)
     if any(f.labels is not None for f in fields) and not labels_only:
         raise ValueError("Provide labels for every field or use raw channels throughout")
     filters = dict(min_size=min_size,max_size=max_size,exclude_xy_edges=exclude_xy_edges,
                    connectivity=connectivity)
+    if model_options is not None and (method not in segmentation.MODELS or labels_only):
+        raise ValueError("Select a named model for model_options")
+    if model_options is not None and (not isinstance(model_options,dict) or model_options.keys() & {"method","roi","image","spacing_um","intensity",*filters}):
+        raise ValueError("Use model parameters only in model_options")
     if labels_only:
         if (threshold is not None or macro.steps or min_size!=1 or max_size is not None
                 or exclude_xy_edges or connectivity is not None or method not in ("labels","3d_objects_counter_plus")):
@@ -135,6 +142,8 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
             im=macro.run(f.channels[detection],channels=f.channels)
             if mask is not None:
                 im=np.where(mask,im,0)
+            if method in segmentation.MODELS:
+                filters.update(model_options or {},roi=mask)
             result=segmentation.segment(im,method=method,spacing_um=f.spacing_um,
                                         intensity=raw,**filters)
         values=raw if mask is None else raw[mask]

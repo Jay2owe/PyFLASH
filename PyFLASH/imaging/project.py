@@ -98,7 +98,7 @@ class Project:
                 raise ValueError("Unknown project format")
             settings=meta["settings"]
             if settings.keys()-{"detection","signal","threshold","method","min_size","max_size",
-                                "exclude_xy_edges","connectivity","measurements","z_range"}:
+                                "exclude_xy_edges","connectivity","measurements","z_range","model_options"}:
                 raise ValueError("Unknown project settings")
             settings["macro"]=Macro.from_dict(meta["macro"])
             def read(ref):

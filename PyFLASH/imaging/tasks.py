@@ -230,6 +230,38 @@ class Tasks:
         except Exception as e:
             self.fail(e)
 
+    def panel_editor(self):
+        """Hand off aligned whole fields to the separately installed editor."""
+        try:
+            import FigurePanelBuilder as panels
+            from qtpy.QtCore import QTimer
+            from .preparation import _panel_inputs
+            channels=list(dict.fromkeys((self.detection.currentText(),self.signal.currentText())))
+            images,pitch=_panel_inputs(self.fields,channels)
+            identities=[(f.condition,f.subject) for f in self.fields]
+            window=panels.launch(images)
+            # The standalone editor reads the collection on its own worker.
+            timer=QTimer(window)
+            def initialise():
+                if window.base is None and window.job is not None:
+                    return
+                timer.stop()
+                if window.base is None or window.source is not images:
+                    return
+                for i,name in enumerate(channels):
+                    window.channels.item(i,0).setText(name)
+                for i,(condition,subject) in enumerate(identities):
+                    window.meta.item(i,1).setText(condition)
+                    window.meta.item(i,2).setText(subject)
+                if pitch is not None:
+                    window.pixel.setText(str(pitch))
+                window.source_label.setToolTip("PyFLASH whole fields")
+            timer.timeout.connect(initialise)
+            timer.start(50)
+            return window
+        except Exception as e:
+            self.fail(e)
+
     def panels(self):
         folder=W.QFileDialog.getExistingDirectory(self,"Choose parent for new image panels")
         if folder:

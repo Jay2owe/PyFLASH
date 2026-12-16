@@ -13,6 +13,12 @@ The integration test uses the Allen Institute cells3d sample via scikit-image an
 
 ## Installation check
 
-Run clean_install.py with an archive of the candidate including all four source trees, the root project metadata, licence and readme. The check builds four wheels, tests the three independent imports, installs the matching PyFLASH imaging extra and checks that the headless measurement loads no user interface.
+Run clean_install.py with an archive of the candidate including all five source trees, the root project metadata, licence and readme. The check builds five wheels, tests the four independent imports, installs the matching PyFLASH imaging extra and checks that the headless measurement loads no user interface.
 
 The ProfileReference.java fixture uses Object_Intensity_Profiling-0.3.1.jar with ij-1.54p.jar. It records the default 20 radial bins, 12 angular bins and three shells on an anisotropic, nonuniform stack. Compare all 140 rows in profiles.csv including empty bins.
+
+## Optional model checks
+
+Use a dedicated Python 3.12 workspace with uv. The reference runner model_check.py accepts a trusted local models.zip containing the ObjectSegmentation Python sources, tests/imaging/reference/infer.py and an installed Fiji TrackMate jar set under jars. It creates .models, resolves the pinned CPU stack, unpacks into model-source and measures the Allen Institute cells3d sample. Keep this archive private. No Fiji jars or model weights ship in these wheels. The separate sam_check.py uses the same model-source folder with a Cellpose 4 environment.
+
+For installation checks, add tests/imaging/reference/check_models.py and docs/wiki/trained-models.md to the candidate source archive. From the prepared workspace run `python clean_install.py candidate.zip --models --runtime-root .`. This executes the local, trusted worked examples and compares every linked label with the installed offscreen desktop. Use FIJI_HOME for the gated tests in test_trackmate.py. A passing example checks execution, label identity and raw sums. It does not establish biological accuracy.

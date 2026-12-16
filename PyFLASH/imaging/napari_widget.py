@@ -3,6 +3,7 @@ import numpy as np
 from qtpy import QtWidgets as W
 import napari
 from napari.layers import Image, Labels
+from .model_controls import MODELS, TITLES, ModelOptions, measure_project
 from .editor import MacroEditor, button, combo, note, row
 from .fields import Field
 from .project import Project
@@ -35,13 +36,19 @@ class ImagingDock(W.QScrollArea):
         self.threshold.setRange(-1e12,1e12)
         self.threshold.setDecimals(5)
         self.threshold.setValue(100)
+        self.method=combo(["3D Objects Counter+",*TITLES])
+        self.model_settings=ModelOptions()
+        def configure(index):
+            self.threshold.setEnabled(index==0)
+            self.model_settings.configure((None,*MODELS)[index])
+        self.method.currentIndexChanged.connect(configure)
         self.editor=MacroEditor()
         self.status=note("Select grayscale layers. Refresh after adding or renaming layers.")
         self.editor.error.connect(self.status.setText)
         for w in (button("Refresh layers",self.refresh),note("Detect objects in"),self.detect,
                   note("Measure raw intensity in"),self.signal,row(self.subject,self.condition),
                   self.calibration,self.editor,button("Preview as new layer",self.preview),
-                  row(note("Threshold"),self.threshold),button("Count into new labels",self.count),
+                  self.method,self.model_settings,row(note("Threshold"),self.threshold),button("Count into new labels",self.count),
                   note("Edit labels in napari, then measure again."),self.labels,
                   button("Measure labels",self.measure),self.status,
                   row(button("Export tables",self.export),button("Save project",self.save))):
@@ -102,6 +109,8 @@ class ImagingDock(W.QScrollArea):
         settings=dict(detection=base.name,signal=self.signal.currentText())
         if review:
             settings.update(method="labels")
+        elif self.method.currentIndex():
+            settings.update(macro=self.editor.recipe,method=self.model_settings.method,model_options=self.model_settings.options())
         else:
             settings.update(macro=self.editor.recipe,threshold=self.threshold.value())
         return Project([field],settings,history)
@@ -128,7 +137,7 @@ class ImagingDock(W.QScrollArea):
 
     def count(self):
         try:
-            result=self.project().run()
+            result=measure_project(self,self.project())
             seg=next(iter(result.segmentation.values()))
             layer=self.add(seg.labels,history=result.settings)
             self.status.setText(f"{seg.count} objects. Edit the labels or measure now.")

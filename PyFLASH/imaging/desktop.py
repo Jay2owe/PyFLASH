@@ -9,6 +9,7 @@ import pandas as pd
 from scipy import ndimage as ndi
 from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 
+from .model_controls import MODELS, TITLES, ModelOptions, measure_project
 from .editor import MacroEditor, button, combo, heading, note, row
 from .fields import Field, demo_data, read_tiff, read_manifest
 from .macro import Macro
@@ -240,9 +241,13 @@ class Workspace(Tasks,W.QMainWindow):
 
     def make_objects(self):
         layout=self.section("Detect objects","Apply the same settings to every field. Review the boundaries before using the measurements.")
-        self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed"])
+        self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed",*TITLES])
+        self.model_settings=ModelOptions()
+        self.model_settings.changed.connect(self.invalidate)
+        self.method.currentIndexChanged.connect(lambda i:self.model_settings.configure(self.methods[i]))
         self.method.currentIndexChanged.connect(self.invalidate)
         layout.addWidget(self.method)
+        layout.addWidget(self.model_settings)
         self.threshold=W.QDoubleSpinBox()
         self.threshold.setRange(-1e9,1e9)
         self.threshold.setDecimals(3)
@@ -337,6 +342,7 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addWidget(self.table,1)
         layout.addWidget(note("The preview shows up to 500 rows. Export includes every row, label map and analysis setting."))
         layout.addWidget(row(button("Compare groups",self.statistics),button("Build image panels",self.panels)))
+        layout.addWidget(button("Open FigurePanelBuilder editor",self.panel_editor))
         layout.addWidget(button("Save project and Python replay",self.replay))
 
     def message(self,text,error=False):
@@ -389,6 +395,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.method.model().item(6).setEnabled(labelled)
         self.method.setEnabled(not labelled)
         self.method.setCurrentIndex(6 if labelled else 1 if cfg.get("method")=="intensity" else self.methods.index(cfg.get("method",self.methods[0])))
+        self.model_settings.configure(self.methods[self.method.currentIndex()],cfg.get("model_options"))
         self.threshold.setValue(cfg.get("threshold") or 0)
         self.min_size.setValue(cfg.get("min_size",1))
         self.max_size.setValue(cfg.get("max_size") or 0)
@@ -403,7 +410,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.invalidate()
         self.message("Choose a field and check its channels." if not labelled else "Using saved labels. Detection is skipped.")
 
-    methods=("3d_objects_counter_plus","otsu","li","yen","triangle","isodata","labels","watershed")
+    methods=("3d_objects_counter_plus","otsu","li","yen","triangle","isodata","labels","watershed",*MODELS)
 
     def current(self):
         return self.fields[self.field.currentIndex()]
@@ -455,6 +462,8 @@ class Workspace(Tasks,W.QMainWindow):
                       exclude_xy_edges=self.edges.isChecked(),connectivity=self.connectivity)
         if self.method.currentIndex() in (0,7):
             settings["threshold"]=self.threshold.value()
+        if settings["method"] in MODELS:
+            settings["model_options"]=self.model_settings.options()
         return Project(self.fields,dict(settings,measurements=measurements),self.provenance)
 
     def reviewed(self):
@@ -507,7 +516,7 @@ class Workspace(Tasks,W.QMainWindow):
                 rgb[mask&~ndi.binary_erosion(mask)]=[.96,.82,.36]
             self.canvas.display(np.clip(255*rgb,0,255))
             self.overlay_geometry()
-            self.info.setText(f"{a.shape[-1]} × {a.shape[-2]} px  ·  {a.dtype}  ·  {f.region}  ·  {len(self.editor.recipe.steps)} filter steps")
+            self.info.setText(f"{a.shape[-1]} × {a.shape[-2]} px  ·  {a.dtype}  ·  {f.region}  ·  {len(self.editor.recipe.steps)} filter step{'s' if len(self.editor.recipe.steps)!=1 else ''}")
             if self.run_result is not None and self.run_result.segmentation:
                 total=self.run_result.segmentation[f.key].count
                 removed=len(self.excluded.get(f.key,set()))
@@ -537,7 +546,7 @@ class Workspace(Tasks,W.QMainWindow):
         if self.busy:
             return
         try:
-            self.run_result=self.project().run()
+            self.run_result=measure_project(self,self.project())
             self.excluded.clear()
             self.nav[3].setEnabled(bool(self.run_result.segmentation))
             self.table_name.blockSignals(True)

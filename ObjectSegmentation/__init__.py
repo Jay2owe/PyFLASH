@@ -205,6 +205,8 @@ def segment(image, *, method="3d_objects_counter_plus", **options):
         return connected_components(image, **options)
     if method == "watershed":
         return watershed(image,**options)
+    if method in MODELS:
+        return segment_model(image,method=method,**options)
     if method == "predict":
         return predict(image,**options)
     if method == "labels":
@@ -222,3 +224,6 @@ def segment(image, *, method="3d_objects_counter_plus", **options):
 
 
 from .experiments import SweepResult, filter_objects, predict, sweep, watershed
+
+from .models import MODELS, segment_model, model_session
+from .trackmate import link_slices

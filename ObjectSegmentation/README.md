@@ -13,3 +13,24 @@ print(objects.count, objects.measurements["Volume (micron^3)"].tolist())
 ```
 
 Expect one object of 150 cubic micrometres. For pre-labelled integer data call `measure_objects(labels, intensity)`. Input axes are ZYX or YX. Use `objects.labels`, `objects.centroids` and `objects.to_dataframe()` for measurements and `objects.save_labels("labels.tif")` for a new file. The counter currently covers connected components, size, XY edge filtering and basic measurements. Additional Counter+ filters require separate validation.
+
+## Segment using trained models
+
+Install the optional dependencies in a separate Python 3.12 environment. For the tested CPU stack use `python -m pip install --find-links . "ObjectSegmentation[stardist,cellpose,trackmate]==0.1.0.dev0"` in the preview wheel folder. For TrackMate set `FIJI_HOME` to a Fiji.app with TrackMate installed and configure Java. Only the linked method needs Fiji. Weights download from the model provider on first use. Check the provider's licence for your application.
+
+```python
+import ObjectSegmentation as seg
+from skimage.data import cells3d
+
+data = cells3d()
+nuclei, membrane = data[25:31, 1], data[25:31, 0]
+linked = seg.segment(nuclei, method="stardist_trackmate", intensity=membrane,
+                     spacing_um=(0.29, 0.26, 0.26), probability=0.5, nms=0.4,
+                     distance=5, gap_distance=5, gap=1)
+print(linked.count, linked.labels.shape, linked.settings["linking"])
+print(linked.to_dataframe()[["Label", "Voxels", "Mean", "IntDen"]])
+```
+
+Choose `stardist_2d` for a plane, `stardist_3d` for volume inference or `cellpose` for either. In the linked mode each Z plane gets independent instances. TrackMate Sparse LAP connects calibrated XY centroids, retains the original masks and keeps isolated detections. Missing planes stay empty. `gap` is the maximum frame difference for gap closing in TrackMate 7.14. Use 0 to disable it or 2 to bridge one empty plane. `link_slices(labels, return_info=True)` returns the linked labels and diagnostics directly. Label IDs are local to each plane on input.
+
+Load another model environment via `PYFLASH_MODEL_PYTHON` or set `PYFLASH_CELLPOSE_PYTHON` and `PYFLASH_STARDIST_PYTHON` separately. Set `PYFLASH_SAM_PYTHON` for Cellpose 4. The values must be paths to Python executables you trust. A separate Cellpose 4 environment is required for `cpsam`. To use a custom predictor already in memory call `predict` with the predictor and a model identifier.

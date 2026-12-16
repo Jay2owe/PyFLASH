@@ -42,6 +42,10 @@ def test_dock(tmp_path):
         dock.subject.setText(field.subject)
         dock.condition.setText(field.condition)
         dock.calibration.setChecked(True)
+        dock.method.setCurrentText("StarDist · 2D + TrackMate")
+        opts=dock.project().settings
+        assert opts["method"]=="stardist_trackmate" and opts["model_options"]["gap"]==1
+        dock.method.setCurrentIndex(0)
         labels=dock.count()
         assert labels is not None,dock.status.text()
         assert len(dock.measure().objects)==2

@@ -12,7 +12,7 @@ def measure(*,project_file=None,manifest=None,channels=None,settings=None,destin
     """Measure a project or sample CSV. Omit both to analyse the synthetic fields.
 
     Supply a settings dictionary with detection, signal, method, threshold,
-    optional recorded macro and measurements. A saved project carries its own
+    optional model_options, recorded macro and measurements. A saved project carries its own
     settings. The returned records include every numerical table. A new
     destination adds CSV, workbook, label TIFFs and a portable project.
     """
@@ -28,7 +28,7 @@ def measure(*,project_file=None,manifest=None,channels=None,settings=None,destin
         if manifest is not None and settings is None:
             raise ValueError("Choose measurement settings for external images")
         if options.keys()-{"signal","detection","threshold","min_size","max_size","macro","method",
-                           "measurements","z_range","connectivity","exclude_xy_edges"}:
+                           "model_options","measurements","z_range","connectivity","exclude_xy_edges"}:
             raise ValueError("Unknown imaging options")
         if "macro" in options:
             value=options["macro"]

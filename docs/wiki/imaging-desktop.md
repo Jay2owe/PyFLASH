@@ -44,3 +44,28 @@ Choose **Results**. The first subject now has one object. The subject named 1 ha
 **Export results** creates a new directory with spreadsheets, CSV tables, maps where applicable and settings. **Save project** stores images and current settings. **Open project** restores them. Reviewed projects use saved maps. Keep an earlier copy if you plan to repeat detection. **Build image panels** uses whole fields. **Compare groups** uses the subject table and requires independent subjects.
 
 [Read the field definitions](image-results.md) · [Edit labels in napari](napari.md)
+
+## Use the standalone MacroBuilder
+
+Open the [standalone desktop](install-imaging.md#macro-builder-alone). Select **Practice** or **Open TIFF**. Drag the depth slider to inspect matching planes. The display contrast is independent on each side.
+
+![Original synthetic plane and processed mask](imaging-assets/studio.png)
+
+1. Search by name or select a category and command. Adjust the parameters and choose **Add step**.
+2. Double-click a recorded step to load its values, edit and choose **Replace selected**. Reorder, remove, undo or redo as needed.
+3. Select **Stop at selected step** to inspect the intermediate image. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
+4. **Save** writes the recipe. **Load** reads JSON or supported ImageJ filter statements. **Python** generates equivalent calls. **Export processed TIFF** runs the full recipe. **Batch TIFF files** applies a single-input recipe to multiple files.
+
+## Choose a trained detector in PyFLASH
+
+After [installing the optional models](install-imaging.md#trained-models), open **Objects**. Select **StarDist · 2D** for a single plane, **StarDist · 3D** for a network that sees the volume, or **Cellpose** for a plane or stack. The default model depends on the method.
+
+![StarDist with TrackMate distances and maximum frame gap](imaging-assets/controls.png)
+
+For slice-by-slice detection select **StarDist · 2D + TrackMate**. Confirm the horizontal calibration. **Link distance** limits motion between adjacent planes. **Gap distance** limits connections across missing detections. The example uses a maximum frame gap of 2 to allow one empty plane. The default is 1. Increase **Probability** to retain fewer candidates. Lower **Overlap limit** to suppress more overlapping detections. Scroll to set size and edge exclusions, then select **Measure and review**. Inspect the boundaries at several depths.
+
+## Arrange panels in FigurePanelBuilder
+
+In **Results**, choose **Open FigurePanelBuilder editor**. The separate window receives whole fields, detection and signal channels, group, subject and horizontal pixel size. It starts with a maximum projection. Check **Channels**, choose the images, set the layout and export. **Build image panels** remains available for immediate export without opening the editor. Object exclusions affect measurements and leave the source pixels unchanged.
+
+![FigurePanelBuilder with six fields and two channels plus a merge](imaging-assets/handoff.png)

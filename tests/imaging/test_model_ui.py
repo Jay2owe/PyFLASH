@@ -1,0 +1,87 @@
+import os
+from pathlib import Path
+import time
+import pytest
+import numpy as np
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+if os.environ["QT_QPA_PLATFORM"]!="offscreen":
+    pytest.skip("Offscreen required",allow_module_level=True)
+pytest.importorskip("qtpy")
+from qtpy import QtWidgets as W,QtGui as G
+from PyFLASH import imaging as im
+import MacroBuilder
+
+
+def capture(app,w,name):
+    app.processEvents()
+    if os.getenv("IMAGING_CAPTURE"):
+        assert w.grab().save(str(Path(os.environ["IMAGING_CAPTURE"])/(name+".png")))
+
+
+def test_editors(tmp_path,monkeypatch):
+    pytest.importorskip("FigurePanelBuilder")
+    app=W.QApplication.instance() or W.QApplication([])
+    if os.name=="nt":
+        for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+    m=MacroBuilder.launch()
+    app.processEvents()
+    m.draw()
+    assert m.output.dtype.kind=="b"
+    capture(app,m,"studio")
+    m.prefix.setChecked(True)
+    m.editor.steps.setCurrentRow(0)
+    m.process()
+    assert m.output.dtype.kind=="f"
+    m.editor.search.setText("Scharr")
+    assert m.editor.command.currentData()=="scharr"
+    m.editor.undo()
+    m.editor.set_recipe(im.Macro().mean(radius=2))
+    m.editor.undo()
+    assert len(m.editor.recipe.steps)==2
+    m.editor.redo()
+    assert m.editor.recipe.steps[0].name=="mean"
+    m.process()
+    m.resize(810,570)
+    capture(app,m,"studiosmall")
+    m.close()
+    w=im.launch()
+    w.goto(2)
+    w.method.setCurrentText("StarDist · 2D + TrackMate")
+    cfg=w.model_settings
+    cfg.params["gap"].setValue(2)
+    app.processEvents()
+    capture(app,w,"controls")
+    assert cfg.selector.geometry().bottom()<cfg.params["probability"].geometry().top()
+    w.resize(810,570)
+    capture(app,w,"smallcontrols")
+    w.resize(1200,790)
+    assert w.project().settings["model_options"]["gap"]==2
+    p=w.project().save(tmp_path/"models.zip")
+    w.load(im.Project.load(p),"Reopened")
+    assert cfg.params["gap"].value()==2
+    from ObjectSegmentation import models
+    monkeypatch.setattr(models,"_predict",lambda a,s:((a>100).astype("int32"),"test"))
+    w.method.setCurrentText("Cellpose · 2D or 3D")
+    w.measure()
+    assert w.run_result is not None,w.status.text()
+    w.goto(4)
+    capture(app,w,"newresults")
+    panel=w.panel_editor()
+    assert panel is not None,w.status.text()
+    try:
+        deadline=time.monotonic()+20
+        while time.monotonic()<deadline:
+            app.processEvents()
+            if panel.status.text()=="Ready" and panel.preview.scene().items() and panel.channels.rowCount() and panel.channels.item(0,0).text()=="Nuclei":
+                break
+            time.sleep(.03)
+        assert panel.status.text()=="Ready" and panel.preview.scene().items(),panel.status.text()
+        capture(app,panel,"handoff")
+        assert panel.meta.rowCount()==6,panel.status.text()
+        assert panel.meta.item(0,2).text()=="01"
+        assert panel.channels.item(1,0).text()=="Signal"
+        assert float(panel.pixel.text())==w.fields[0].spacing_um[-1]
+    finally:
+        panel.close()
+        w.close()

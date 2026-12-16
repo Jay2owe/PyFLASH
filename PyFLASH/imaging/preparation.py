@@ -86,9 +86,7 @@ def presentation(field, ranges, *, colors=None, projection="max"):
     return np.rint(255*np.minimum(combined,1)).astype(np.uint8)
 
 
-def build_panels(fields,output,*,channels,**kwargs):
-    """Pass whole fields in explicit channel order to FigurePanelBuilder."""
-    import FigurePanelBuilder as fpb
+def _panel_inputs(fields,channels):
     fields=list(fields)
     if not fields or len({f.key for f in fields})!=len(fields):
         raise ValueError("Provide uniquely identified fields")
@@ -96,13 +94,21 @@ def build_panels(fields,output,*,channels,**kwargs):
     if len(pitches)!=1:
         raise ValueError("Group images with matching horizontal calibration")
     pitch=pitches.pop()
-    if pitch is not None:
-        kwargs.setdefault("pixel_size_um",pitch)
-    if kwargs.get("scale_bar_um") and not kwargs.get("pixel_size_um"):
-        raise ValueError("A scale bar requires a confirmed horizontal pixel size")
     images={}
     for i,f in enumerate(fields,1):
         arrays=[f.channels[c] for c in channels]
         key=f"{i:04d} {f.condition} {f.subject} {f.image}"
         images[key]=np.stack(arrays,axis=-3)
+    return images,pitch
+
+
+def build_panels(fields,output,*,channels,**kwargs):
+    """Pass whole fields in explicit channel order to FigurePanelBuilder."""
+    import FigurePanelBuilder as fpb
+    channels=list(channels)
+    images,pitch=_panel_inputs(fields,channels)
+    if pitch is not None:
+        kwargs.setdefault("pixel_size_um",pitch)
+    if kwargs.get("scale_bar_um") and not kwargs.get("pixel_size_um"):
+        raise ValueError("A scale bar requires a confirmed horizontal pixel size")
     return fpb.run_pipeline(images,output=output,channels=list(channels),**kwargs)
