@@ -1,0 +1,217 @@
+"""FLASH project chooser for desktop launches."""
+import json
+from pathlib import Path
+
+from qtpy import QtCore as Q, QtWidgets as W
+
+from .desktop import STYLE, Workspace
+from .editor import button, heading, note
+from .fields import read_manifest, read_tiff
+from .project import Project
+
+
+def settings():
+    return Q.QSettings("PyFLASH","Imaging")
+
+
+def recent():
+    try:
+        rows=json.loads(settings().value("recent","[]"))
+        return [r for r in rows if isinstance(r,dict) and isinstance(r.get("path"),str)
+                and isinstance(r.get("label"),str)]
+    except (TypeError,ValueError):
+        return []
+
+
+def remember(path):
+    path=Path(path).resolve()
+    rows=recent()
+    match=next((r for r in rows if Path(r["path"])==path),dict(path=str(path),label=path.stem))
+    rows=[match]+[r for r in rows if Path(r["path"])!=path]
+    settings().setValue("recent",json.dumps(rows[:20]))
+
+
+class Home(W.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("FLASH Home")
+        self.setObjectName("root")
+        self.setAcceptDrops(True)
+        self.setMinimumSize(820,500)
+        self.resize(880,530)
+        self.setStyleSheet(STYLE+"""
+          QListWidget {background:white;border:1px solid #d7dbdd;}
+          QListWidget::item {padding:10px;border-bottom:1px solid #e2e5e5;}
+          QListWidget::item:selected {background:#e6f1ff;color:#203342;}
+          QFrame#drop {background:#fff;border:1px dashed #8293a1;border-radius:5px;}
+          QPushButton {min-height:24px;}
+        """)
+        root=W.QVBoxLayout(self)
+        root.setContentsMargins(18,18,18,12)
+        columns=W.QHBoxLayout()
+        columns.setSpacing(18)
+        root.addLayout(columns,1)
+        left,right=W.QVBoxLayout(),W.QVBoxLayout()
+        columns.addLayout(left,5)
+        columns.addLayout(right,3)
+        left.addWidget(heading("RECENT PROJECTS"))
+        self.list=W.QListWidget()
+        self.list.setContextMenuPolicy(Q.Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self.menu)
+        self.list.itemActivated.connect(lambda item:self.open_path(item.data(Q.Qt.UserRole)))
+        left.addWidget(self.list,1)
+        left.addWidget(note("Double-click to open. Right-click to edit, locate or remove."))
+        right.addWidget(heading("START SOMETHING"))
+        box=W.QFrame()
+        box.setObjectName("drop")
+        right.addWidget(box,1)
+        start=W.QVBoxLayout(box)
+        start.setContentsMargins(18,18,18,18)
+        start.addStretch()
+        text=note("Drop a project folder here, or...")
+        text.setAlignment(Q.Qt.AlignCenter)
+        start.addWidget(text)
+        start.addWidget(button("Browse for folder",self.folder))
+        start.addWidget(button("Open project...",self.browse))
+        start.addSpacing(16)
+        start.addWidget(button("+ New project",self.create,True))
+        start.addWidget(button("Use practice images",lambda:self.enter(None,None)))
+        start.addStretch()
+        self.status=note("")
+        bottom=W.QHBoxLayout()
+        bottom.addWidget(self.status,1)
+        bottom.addWidget(button("Settings",self.configure))
+        bottom.addWidget(button("Help",self.help))
+        root.addLayout(bottom)
+        self.refresh()
+
+    def refresh(self):
+        self.list.clear()
+        for r in recent():
+            path=Path(r["path"])
+            status="Available" if path.is_file() else "Missing"
+            item=W.QListWidgetItem(f"{r['label']}   ·   {status}\n{path.name}\n{path.parent.name}")
+            item.setToolTip(str(path))
+            item.setData(Q.Qt.UserRole,str(path))
+            self.list.addItem(item)
+        if not self.list.count():
+            item=W.QListWidgetItem("No recent projects. Open a project or try the practice images.")
+            item.setFlags(Q.Qt.NoItemFlags)
+            self.list.addItem(item)
+
+    def menu(self,point):
+        item=self.list.itemAt(point)
+        if not item or not item.data(Q.Qt.UserRole):
+            return
+        menu=W.QMenu(self)
+        for action in ("Open","Edit name","Locate...","Remove from list"):
+            menu.addAction(action)
+        choice=menu.exec(self.list.viewport().mapToGlobal(point))
+        if choice:
+            self.action(item,choice.text())
+
+    def action(self,item,action):
+        path=item.data(Q.Qt.UserRole)
+        rows=recent()
+        record=next((r for r in rows if r["path"]==path),None)
+        if record is None:
+            self.refresh()
+            return
+        if action=="Open":
+            self.open_path(path)
+            return
+        if action=="Remove from list":
+            rows.remove(record)
+        elif action=="Edit name":
+            name,ok=W.QInputDialog.getText(self,"Edit name","Name in recent projects",text=record["label"])
+            if ok and name.strip():
+                record["label"]=name.strip()
+        elif action=="Locate...":
+            new=W.QFileDialog.getOpenFileName(self,"Locate project","","Project or image (*.pyflash *.csv *.tif *.tiff)")[0]
+            if not new:
+                return
+            record["path"]=new
+            rows=[r for r in rows if r is record or Path(r["path"])!=Path(new)]
+        settings().setValue("recent",json.dumps(rows))
+        self.refresh()
+
+    def configure(self):
+        W.QMessageBox.information(self,"FLASH Settings","Open a project and select Pipeline to configure analysis settings.")
+
+    def help(self):
+        W.QMessageBox.information(self,"FLASH Help",
+            "Open a saved .pyflash project or choose New project to start from TIFF or a CSV sample sheet. "
+            "Include path, subject and condition columns in a sample sheet. Save project writes a new file.")
+
+    def folder(self):
+        path=W.QFileDialog.getExistingDirectory(self,"Browse for folder")
+        if path:
+            self.open_path(path)
+
+    def browse(self):
+        path=W.QFileDialog.getOpenFileName(self,"Open saved project","","Project (*.pyflash)")[0]
+        if path:
+            self.open_path(path)
+
+    def create(self):
+        path=W.QFileDialog.getOpenFileName(self,"Start from a sample sheet or image","","Samples (*.csv *.tif *.tiff)")[0]
+        if path:
+            self.open_path(path)
+
+    def dragEnterEvent(self,event):
+        urls=event.mimeData().urls()
+        if len(urls)==1 and urls[0].isLocalFile():
+            event.acceptProposedAction()
+
+    def dropEvent(self,event):
+        urls=event.mimeData().urls()
+        if len(urls)==1 and urls[0].isLocalFile():
+            event.acceptProposedAction()
+            self.open_path(urls[0].toLocalFile())
+
+    def open_path(self,path):
+        try:
+            path=Path(path)
+            if path.is_dir():
+                candidates=sorted(p.name for p in path.iterdir() if p.is_file()
+                                  and p.suffix.lower() in (".pyflash",".csv",".tif",".tiff"))
+                if not candidates:
+                    raise ValueError("Choose a folder containing a .pyflash project, CSV sample sheet or TIFF.")
+                candidates.sort(key=lambda f:Path(f).suffix.lower()!=".pyflash")
+                name=candidates[0]
+                if len(candidates)>1:
+                    name,ok=W.QInputDialog.getItem(self,"Open project","Choose a file",candidates,0,False)
+                    if not ok:
+                        return
+                path=path/name
+            ext=path.suffix.lower()
+            if ext==".pyflash":
+                project=Project.load(path)
+            elif ext==".csv":
+                project=Project(read_manifest(path,channels=None),{"method":"otsu"})
+            elif ext in (".tif",".tiff"):
+                subject,ok=W.QInputDialog.getText(self,"Subject","Subject identifier",text=path.stem)
+                if not ok:
+                    return
+                condition,ok=W.QInputDialog.getText(self,"Condition","Condition",text="Single field")
+                if not ok:
+                    return
+                project=Project([read_tiff(path,subject=subject,condition=condition)],{"method":"otsu"})
+            else:
+                raise ValueError("Open a .pyflash project, CSV sample sheet or TIFF.")
+            self.enter(project,path)
+        except Exception as exc:
+            self.status.setText(f"Project not loaded. {exc}")
+
+    def enter(self,project,path):
+        window=Workspace()
+        if project is not None:
+            try:
+                window.load(project,path.name)
+                remember(path)
+            except Exception:
+                window.deleteLater()
+                raise
+        self.workspace=window
+        window.show()
+        self.hide()

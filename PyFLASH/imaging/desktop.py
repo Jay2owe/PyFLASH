@@ -765,6 +765,8 @@ class Workspace(Tasks,W.QMainWindow):
         if path:
             try:
                 self.load(Project.load(path),Path(path).name)
+                from .home import remember
+                remember(path)
             except Exception as exc:
                 self.fail(f"Project not loaded. {exc}")
 
@@ -774,6 +776,8 @@ class Workspace(Tasks,W.QMainWindow):
             try:
                 project=self.reviewed()
                 project.save(path)
+                from .home import remember
+                remember(path)
                 if with_script:
                     with Path(path).with_suffix(".py").open("x",encoding="utf8") as out:
                         out.write(project.replay_script(path))
@@ -799,13 +803,16 @@ class Workspace(Tasks,W.QMainWindow):
                 self.fail(exc)
 
 
-def launch():
+def launch(*,home=None):
     app=W.QApplication.instance()
-    if app is not None:
+    own=app is None
+    app=app or W.QApplication([])
+    if home is None:
+        home=own
+    if home:
+        from .home import Home
+        window=Home()
+    else:
         window=Workspace()
-        window.show()
-        return window
-    app=W.QApplication([])
-    window=Workspace()
     window.show()
-    return app.exec()
+    return app.exec() if own else window
