@@ -17,6 +17,16 @@ PORTABLE_PATH_FIELDS = PATH_FIELDS | frozenset({
 })
 
 
+def _drive_path(value):
+    """Normalize local Windows drive prefixes only for path comparisons."""
+    from pathlib import PureWindowsPath
+    if isinstance(value, PureWindowsPath):
+        text = str(value)
+        if text.startswith("\\\\?\\") and text[4:5].isalpha() and text[5:7] == ":\\":
+            return type(value)(text[4:])
+    return value
+
+
 def _grid_cache_root(receipt, record):
     """Locate current and legacy cell outputs without literal parent segments."""
     relative = record.get('root_relative', '.')
@@ -85,7 +95,7 @@ def portable_state(state):
         if not path.is_absolute():
             path = path.resolve()
         try:
-            return path.relative_to(root).as_posix(), True
+            return _drive_path(path).relative_to(_drive_path(root)).as_posix(), True
         except ValueError:
             return os.fspath(value), False
 

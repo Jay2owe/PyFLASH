@@ -257,16 +257,8 @@ def recovery_path():
 
 def _workspace_relative_path(path, root):
     """Compare resolved paths even when Windows expanded just one drive prefix."""
-    from pathlib import PureWindowsPath
-
-    def drive_path(value):
-        if isinstance(value, PureWindowsPath):
-            text = str(value)
-            if text.startswith("\\\\?\\") and text[4:5].isalpha() and text[5:7] == ":\\":
-                return type(value)(text[4:])
-        return value
-
-    return drive_path(path).relative_to(drive_path(root)).as_posix()
+    from PyFLASH._state_paths import _drive_path
+    return _drive_path(path).relative_to(_drive_path(root)).as_posix()
 
 
 def _portable_workspace_paths(payload):

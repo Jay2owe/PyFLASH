@@ -236,14 +236,14 @@ def save_state(obj, filename=None, verbose=True, *, project_root=None):
     if state_source not in sources:
         sources.append(state_source)
     obj._provenance_sources = sources
-    from PyFLASH._state_paths import SAVE_ROOT
+    from PyFLASH._state_paths import SAVE_ROOT, _drive_path
     destination = Path(filename).resolve()
     root = Path(project_root).resolve() if project_root is not None else Path(
         getattr(obj, 'source_root', None) or getattr(obj, 'filePath', None) or destination.parent).resolve()
-    if project_root is None and not destination.is_relative_to(root):
+    if project_root is None and not _drive_path(destination).is_relative_to(_drive_path(root)):
         root = destination.parent
     obj._state_path_manifest = {'schema_version': 1,
-                                'root_from_state': os.path.relpath(root, destination.parent)}
+                                'root_from_state': os.path.relpath(_drive_path(root), _drive_path(destination.parent))}
     from PyFLASH.config import config_snapshot
     from PyFLASH._persistence import code_identity
     from PyFLASH.dependencies import check

@@ -48,7 +48,7 @@ class _RelativeResultPath:
 def _cache_grid_value(value, path):
     if type(value).__module__ == 'PyFLASH.ui.project_io' and type(value).__name__ == 'Project':
         return _CachedProject(1, _portable_identity(value.to_dict()))
-    from PyFLASH._state_paths import map_container_paths
+    from PyFLASH._state_paths import _drive_path, map_container_paths
     from pathlib import PurePath
     root = Path.cwd().resolve()
     def convert(item):
@@ -56,12 +56,12 @@ def _cache_grid_value(value, path):
                 or not str(item) or not Path(item).is_absolute()):
             return item
         try:
-            relative = Path(item).resolve().relative_to(root).as_posix()
+            relative = _drive_path(Path(item).resolve()).relative_to(_drive_path(root)).as_posix()
         except ValueError:
             return item
         return _RelativeResultPath(relative,type(item))
     portable = map_container_paths(value,convert)
-    return _CachedGridValue(1, portable, os.path.relpath(root, Path(path).resolve().parent))
+    return _CachedGridValue(1, portable, os.path.relpath(_drive_path(root), _drive_path(Path(path).resolve().parent)))
 
 
 def _write_grid_value(path, value):
