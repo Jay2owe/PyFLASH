@@ -47,7 +47,7 @@ Select **Review** and the first field. Click the left object once. Amber indicat
 
 ## Read and save results
 
-Choose **Results**. The first subject now has one object. The subject named 1 has two fields and a mean count of 3.5. Each subject appears once per condition. Use the table selector to switch between subject, field, object and additional measurements.
+Choose **Results**. The practice data use four distinct subject names, `01`, `1`, `02` and `2`, to show that leading zeros are preserved. Subject `01` now has one object. Subject `1` has two fields and a mean count of 3.5. Each subject appears once per condition. Use the table selector to switch between subject, field, object and additional measurements.
 
 ![Subject summary after excluding one object](imaging-assets/results.png)
 
