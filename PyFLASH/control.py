@@ -87,7 +87,7 @@ def _replay_script(args, parameters, source, records, style):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=('describe','discover','doctor','validate','run','queue'))
+    parser.add_argument('command',choices=('inspect','context','script','describe','discover','doctor','validate','run','queue'))
     parser.add_argument('action',nargs='?')
     parser.add_argument('--input',type=Path,help='CSV subject table or trusted saved pickle.')
     parser.add_argument('--params',default='{}',help='JSON object, or @path to a JSON file.')
@@ -124,18 +124,21 @@ def main(argv=None):
             if not args.output:
                 args.output = args.progress.parent/(args.progress.stem+'-runs')/str(time.time_ns())
             args.command = 'run'
-        if args.command in {'describe','discover'}:
+        if args.command == 'context':
+            from PyFLASH import context
+            answer = context.read(args.action or 'overview', format='json')
+        elif args.command in {'inspect','describe','discover'}:
             answer = {'ok':True,'result':describe(args.action)}
         elif args.command == 'doctor':
             result = doctor()
             answer = {'ok':all(r['compatible'] or r['optional'] for r in result),'result':result}
         else:
-            if args.command in {'run','validate'} and not args.action:
+            if args.command in {'run','validate','script'} and not args.action:
                 raise ValueError('Choose an action from describe.')
             # Parameter validation happens before input reads and output writes.
             if args.action in PLOT_REGISTRY:
                 resolve_plot_call(args.action,parameters)
-            elif args.command in {'run','validate'}:
+            elif args.command in {'run','validate','script'}:
                 describe(args.action)
                 fn,binding,_ = helper_function(args.action)
                 signature = inspect.signature(fn)
@@ -146,7 +149,16 @@ def main(argv=None):
                 if binding in {'value', 'project'}:inspect.signature(fn).bind(**parameters)
                 elif binding in {'instance', 'data', 'optional-data'}:inspect.signature(fn).bind(object(),**parameters)
                 else:inspect.signature(fn).bind(summary=object(),**parameters)
-            if args.command == 'validate':
+            if args.command == 'script':
+                from PyFLASH.ui.workspace import content_hash, parameter_inputs
+                source = args.input.resolve() if args.input else None
+                info = None
+                if source:
+                    info = {'path': str(source), 'sha256': content_hash(source),
+                            'kind': 'csv' if source.suffix.lower() == '.csv' else 'pickle'}
+                records = parameter_inputs(parameters, action=args.action)
+                answer = {'ok': True, 'equivalent_script': _replay_script(args, parameters, info, records, style)}
+            elif args.command == 'validate':
                 answer = {'ok':True,'action':args.action,'parameters':parameters}
             else:
                 if args.action in PLOT_REGISTRY and not args.input and plot_requires_input(args.action):

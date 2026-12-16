@@ -45,4 +45,4 @@ python -m ObjectSegmentation.agent_cli run demo --output practice
 python -m ObjectSegmentation.agent_cli replay practice/run.json --output repeated
 ```
 
-Read `run.json` for results and settings. Keep the original inputs unchanged for replay. Use `--params @settings.json` to pass named arguments. Existing directories are refused.
+Use `python -m ObjectSegmentation.agent_cli inspect demo` to check arguments and `python -m ObjectSegmentation.agent_cli script demo` to preview the Python call without writing anything. Read `run.json` for results and settings. Keep the original inputs unchanged for replay. Use `--params @settings.json` to pass named arguments. Existing directories are refused.

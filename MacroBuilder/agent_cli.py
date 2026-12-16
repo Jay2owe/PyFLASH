@@ -12,16 +12,22 @@ from . import __version__, actions, context
 
 
 def describe():
-    return {key: {"signature": str(inspect.signature(fn)), "help": inspect.getdoc(fn)}
+    return {key: {"access": "read-only", "signature": str(inspect.signature(fn)), "help": inspect.getdoc(fn)}
             for key, fn in actions.ACTION_REGISTRY.items()}
 
 
-def run(action, params, output=None):
+def run(action, params, output=None, *, preview=False):
     if action not in actions.ACTION_REGISTRY or not isinstance(params, dict):
         raise ValueError("Choose a named action and a JSON object of arguments")
     fn = actions.ACTION_REGISTRY[action]
     bound = inspect.signature(fn).bind(**params)
     bound.apply_defaults()
+    json.dumps(params, allow_nan=False)
+    script = (f"from {__package__} import actions, __version__\n"
+              f"if __version__ != {__version__!r}: raise RuntimeError('Version mismatch')\n"
+              f"result = actions.ACTION_REGISTRY[{action!r}](**{params!r})\n")
+    if preview:
+        return {"ok": True, "equivalent_script": script}
     destination = Path(output) if output is not None else None
     if destination is not None and destination.exists():
         raise FileExistsError(destination)
@@ -29,9 +35,6 @@ def run(action, params, output=None):
     image = result.pop("_image", None)
     if image is not None:
         result["image"] = {"shape": list(image.shape), "dtype": str(image.dtype)}
-    script = (f"from {__package__} import actions, __version__\n"
-              f"if __version__ != {__version__!r}: raise RuntimeError('Version mismatch')\n"
-              f"result = actions.ACTION_REGISTRY[{action!r}](**{params!r})\n")
     receipt = {"ok": True, "package": __package__, "version": __version__,
                "action": action, "params": params, "resolved": dict(bound.arguments),
                "result": result, "equivalent_script": script}
@@ -52,7 +55,7 @@ def run(action, params, output=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("describe", "discover", "context", "run", "replay"))
+    parser.add_argument("command", choices=("describe", "discover", "context", "inspect", "script", "run", "replay"))
     parser.add_argument("name", nargs="?")
     parser.add_argument("--params", default="{}", help="JSON object or @file")
     parser.add_argument("--output", help="New folder only")
@@ -65,15 +68,16 @@ def main(argv=None):
             if (saved["package"], saved["version"]) != (__package__, __version__):
                 raise ValueError("Replay requires the original package and version")
             reply = run(saved["action"], saved["params"], args.output)
-        elif args.command == "run":
+        elif args.command in ("run", "script"):
             source = args.params
             if source.startswith("@"):
                 source = Path(source[1:]).read_text(encoding="utf-8")
-            reply = run(args.name, json.loads(source), args.output)
+            reply = run(args.name, json.loads(source), args.output, preview=args.command == "script")
         else:
             catalog = describe()
             reply = {"ok": True, "version": __version__,
-                     "result": catalog[args.name] if args.name else catalog}
+                     "result": catalog[args.name] if args.name else catalog,
+                     "context": context.topics(), "output": "New directory only with --output"}
         print(json.dumps(reply, allow_nan=False))
         return 0 if reply["ok"] else 1
     except Exception as exc:

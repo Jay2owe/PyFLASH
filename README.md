@@ -7,7 +7,7 @@
 
 Analyse immunofluorescence microscopy images, Fiji exports or subject tables.
 
-The native imaging workflow includes a [guided desktop](docs/wiki/imaging-desktop.md), [napari controls](docs/wiki/napari.md), [Python image measurements](docs/wiki/native-imaging.md) and [Macro Builder](docs/wiki/image-recipes.md). [Install the imaging tools](docs/wiki/install-imaging.md). The imaging installer includes [MacroBuilder-imaging](MacroBuilder/README.md), ObjectSegmentation, ObjectIntensityProfiling, ObjectColocalizationSuite and PyFLASH-analysis. [Segment with trained models](docs/wiki/trained-models.md). The existing browser and table workflows remain available.
+The native imaging workflow includes a [guided desktop](docs/wiki/imaging-desktop.md), [napari controls](docs/wiki/napari.md), [Python image measurements](docs/wiki/native-imaging.md) and [Macro Builder](docs/wiki/image-recipes.md). [Install the imaging tools](docs/wiki/install-imaging.md). The imaging installer includes [MacroBuilder-imaging](MacroBuilder/README.md), ObjectSegmentation, ObjectIntensityProfiling, ObjectColocalizationSuite and PyFLASH-analysis. [Segment with trained models](docs/wiki/trained-models.md). The existing browser and table workflows remain available. For a read-only preview in a terminal, use `pyflash-run script PyFLASH.image_actions.measure`.
 
 Try the supplied simulated subject table from the repository root:
 
