@@ -41,7 +41,7 @@ class Pipeline(W.QFrame):
         self.checks=[]
         outer=W.QVBoxLayout(self)
         self.summary=note("")
-        outer.addWidget(row(self.summary,button("Edit setup...",lambda:workspace.show_pipeline(False))))
+        outer.addWidget(row(self.summary,button("Edit setup...",self.setup)))
         scroll=W.QScrollArea()
         scroll.setWidgetResizable(True)
         body=W.QWidget()
@@ -50,7 +50,7 @@ class Pipeline(W.QFrame):
         scroll.setWidget(body)
         outer.addWidget(scroll,1)
         content.addWidget(heading("Setup"))
-        content.addWidget(row(button("Set Up Configuration",lambda:workspace.goto(2)),
+        content.addWidget(row(button("Set Up Configuration",self.setup),
                               button("Draw ROIs",lambda:workspace.show_pipeline(False))))
         content.addWidget(heading("Image Preparation"))
         content.addWidget(row(button("Macro Builder",lambda:workspace.goto(1)),
@@ -74,6 +74,15 @@ class Pipeline(W.QFrame):
         content.addWidget(self.stats)
         content.addStretch()
         outer.addWidget(row(button("Clear selection",self.clear),button("Run",self.run,True)))
+
+    def setup(self):
+        from .setup_dialog import Setup
+        w=self.workspace
+        if not w.fields or w.drawing or any(w.excluded.values()):
+            w.fail("Load images, finish drawing and save any reviewed labels before configuration.")
+            return
+        self.dialog=Setup(w)
+        self.dialog.open()
 
     def update_status(self):
         w=self.workspace

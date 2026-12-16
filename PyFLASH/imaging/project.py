@@ -28,14 +28,55 @@ class Project:
     settings: dict
     provenance: dict | None = None
 
+    configuration: dict | None = None
+
+    def scoped_fields(self):
+        """Intersect each region with its selected planes, retaining source coordinates."""
+        from dataclasses import replace
+        windows=(self.configuration or {}).get("windows")
+        if windows is None:
+            return self.fields
+        if len(windows)!=len(self.fields):
+            raise ValueError("Supply one slice range per image")
+        fields=[]
+        for f,(start,end) in zip(self.fields,windows):
+            shape=next(iter(f.channels.values())).shape
+            depth=shape[0] if len(shape)==3 else 1
+            if type(start)!=int or type(end)!=int or not 1<=start<=end<=depth:
+                raise ValueError(f"Invalid slice selection for {f.image}")
+            if (start,end)==(1,depth):
+                fields.append(f)
+                continue
+            mask=np.zeros(shape,bool)
+            mask[start-1:end]=True
+            if f.roi is not None:
+                mask &= f.roi
+            if not mask.any():
+                raise ValueError(f"No region inside the selected slices for {f.image}")
+            fields.append(replace(f,roi=mask))
+        return fields
+
     def run(self, *, output=None):
+        fields=self.scoped_fields()
         if self.settings.get("method")=="intensity":
             if self.settings.keys()-{"signal","z_range","method","macro"} or getattr(self.settings.get("macro"),"steps",()):
                 raise ValueError("Raw intensity mode accepts only signal and z_range")
             from .analysis import intensity_only
-            result=intensity_only(self.fields,self.settings["signal"],self.settings.get("z_range"))
+            result=intensity_only(fields,self.settings["signal"],self.settings.get("z_range"))
         else:
-            result=run_pipeline(self.fields, **self.settings)
+            result=run_pipeline(fields, **self.settings)
+        if self.configuration:
+            result.settings["configuration"]=self.configuration
+            windows=self.configuration.get("windows")
+            if windows and "planes" in result.tables:
+                from .workflow import IDENTITY
+                limits={f.key:r for f,r in zip(fields,windows)}
+                table=result.tables["planes"]
+                def included(row):
+                    start,end=limits[tuple(row[:-1])]
+                    return start<=row[-1]<=end
+                keep=[included(row) for row in table[[*IDENTITY,"z"]].itertuples(index=False,name=None)]
+                result.tables["planes"]=table.loc[keep].reset_index(drop=True)
         if self.provenance is not None:
             result.settings["before_review"]=self.provenance
         if output is not None:
@@ -51,7 +92,7 @@ class Project:
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
                         detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
-                        measurements=self.settings.get("measurements")),results.settings)
+                        measurements=self.settings.get("measurements")),results.settings,self.configuration)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -64,7 +105,7 @@ class Project:
         settings=self.settings.copy()
         macro=settings.pop("macro",None)
         records=[]
-        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance,
+        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration,
                   macro=(macro if macro is not None else Macro()).to_dict(resolved=True))
         dest.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -113,7 +154,7 @@ class Project:
                 channels={name:read(ref) for name,ref in record.pop("channels").items()}
                 fields.append(Field(channels=channels,labels=read(record.pop("labels")),
                                     roi=read(record.pop("roi")),**record))
-            return cls(fields,settings,meta.get("provenance"))
+            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"))
 
     @staticmethod
     def replay_script(path):

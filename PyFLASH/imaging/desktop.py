@@ -126,6 +126,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.busy=True
         self.stage=0
         self.fields=[]
+        self.configuration=None
         self.run_result=None
         self.processed=None
         self.excluded={}
@@ -334,7 +335,7 @@ class Workspace(Tasks,W.QMainWindow):
     def preview_field(self):
         try:
             project=self.project()
-            field=self.current()
+            field=project.scoped_fields()[self.field.currentIndex()]
             opts=dict(project.settings)
             opts.pop("measurements",None)
             self.preview_result=measure_project(self,Project([field],opts)).segmentation[field.key]
@@ -443,6 +444,7 @@ class Workspace(Tasks,W.QMainWindow):
             raise ValueError("Select up to four distinct raw channels, starting with the signal channel")
         self.busy=True
         self.fields=fields
+        self.configuration=project.configuration
         self.restore_task(cfg)
         self.provenance=project.provenance
         self.origin.setText(origin)
@@ -528,10 +530,10 @@ class Workspace(Tasks,W.QMainWindow):
     def project(self):
         if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
-                                            z_range=self.z_range),self.provenance)
+                                            z_range=self.z_range),self.provenance,self.configuration)
         measurements=self.measurement_options()
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance)
+            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       **self.filters.options(),connectivity=self.connectivity)
@@ -539,7 +541,7 @@ class Workspace(Tasks,W.QMainWindow):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
             settings["model_options"]=self.model_settings.options()
-        return Project(self.fields,dict(settings,measurements=measurements),self.provenance)
+        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration)
 
     def reviewed(self):
         project=self.project()
@@ -575,6 +577,14 @@ class Workspace(Tasks,W.QMainWindow):
             if mode=="Overlay":
                 other=_scaled(_plane(signal,z))
                 rgb=np.stack([other*.96,plane*.83+other*.21,plane+other*.38],axis=-1)
+            if self.configuration and mode!="Processed":
+                from .setup_dialog import tinted
+                palette=self.configuration["channels"]
+                primary,secondary=self.detection.currentText(),self.signal.currentText()
+                rgb=tinted(_plane(a,z),palette[secondary if mode=="Signal" else primary])
+                if mode=="Overlay" and primary!=secondary:
+                    rgb=np.minimum(1,rgb+tinted(_plane(signal,z),palette[secondary]))
+            if mode=="Overlay":
                 seg=self.run_result.segmentation[f.key] if self.run_result is not None and self.run_result.segmentation else self.preview_result
                 if seg is not None:
                     labels=_plane(seg.labels,z)
@@ -607,6 +617,11 @@ class Workspace(Tasks,W.QMainWindow):
                     mask=(p>=self.threshold.value())&(p!=0)
                     if f.roi is not None:
                         mask&=_plane(f.roi,z)
+                    windows=(self.configuration or {}).get("windows")
+                    if windows:
+                        first,last=windows[self.field.currentIndex()]
+                        if not first<=z+1<=last:
+                            mask[:]=False
                     rgb[mask]=[1.,0.,0.]
                 elif f.labels is not None:
                     mask=_plane(f.labels,z)>0

@@ -24,6 +24,94 @@ def app():
     return app
 
 
+def test_setup_score():
+    from PyFLASH.imaging.setup_dialog import brightness
+    a=np.zeros((11,10,15))
+    a[0,0,0]=22
+    a[-1,1,0]=10
+    a[5,2,0]=100
+    assert brightness(a,1,11)==16
+    assert brightness(a,2,10)==50
+
+
+def test_flash_setup(app,tmp_path):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    original=w.fields
+    click(w,"Set Up Configuration")
+    d=w.pipeline.dialog
+    d.names[0].setText("Discard")
+    click(d,"Cancel")
+    assert w.fields is original and w.configuration is None
+    click(w,"Edit setup...")
+    d=w.pipeline.dialog
+    d.names[0].setText(d.keys[1])
+    click(d,"Next")
+    assert d.error.text() and d.pages.currentIndex()==0
+    d.names[0].setText("Nuclear")
+    d.colors[0].setCurrentText("Green")
+    capture(d,"setup-names")
+    click(d,"Next")
+    d.limit.setChecked(True)
+    capture(d,'setup-scope')
+    click(d,"Next")
+    d.mode.setCurrentIndex(3)
+    capture(d,"setup-settings")
+    click(d,"Next")
+    assert d.pages.currentIndex()==3
+    d.windows[0][0].setValue(2)
+    d.windows[0][1].setValue(3)
+    click(d,"Apply to all")
+    capture(d,"setup-stack")
+    click(d,"Next")
+    assert d.pages.currentIndex()==4,d.error.text()
+    d.cut.setValue(105)
+    capture(d,"setup-qc")
+    before=d.inspect.pixmap().toImage()
+    d.channel.setCurrentIndex(1)
+    assert d.inspect.pixmap().toImage()!=before
+    click(d,"Next")
+    assert d.pages.currentIndex()==5,d.error.text()
+    capture(d,"setup-review")
+    click(d,"Back")
+    assert d.cut.value()==105 and w.fields is original
+    click(d,"Next")
+    click(d,"Apply")
+    assert not d.isVisible() and w.detection.currentText()=="Nuclear"
+    assert w.threshold.value()==105
+    w.preview_field()
+    assert w.preview_result is not None,w.status.text()
+    path=tmp_path/"checked.pyflash"
+    w.project().save(path)
+    project=Project.load(path)
+    assert project.configuration["channels"]["Nuclear"]["color"]=="Green"
+    result=project.run()
+    assert np.array_equal(result.segmentation[w.current().key].labels,w.preview_result.labels)
+    for f in project.fields:
+        assert not result.segmentation[f.key].labels[[0,-1]].any()
+        assert f.channels["Nuclear"].shape==original[0].channels[d.keys[0]].shape
+    w.load(project,"checked")
+    w.pipeline.set_selection({1})
+    planes=w.project().run().tables["planes"]
+    assert set(planes.z)=={2,3}
+    w.show_pipeline(True)
+    click(w,"Edit setup...")
+    d=w.pipeline.dialog
+    click(d,"Next")
+    d.limit.setChecked(False)
+    click(d,"Next")
+    d.all.setChecked(False)
+    click(d,"Next")
+    click(d,"Apply")
+    assert "windows" not in w.configuration
+    assert w.project().run().tables["planes"].z.max()>3
+    w.close()
+
+
 def capture(w,name):
     for width,height in ((810,570),(1200,790)):
         w.resize(width,height)

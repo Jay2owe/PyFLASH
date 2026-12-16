@@ -14,6 +14,25 @@ Keep the synthetic images selected for this tutorial. In **Images**, choose **Co
 
 For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs path, subject and condition columns. Select each field above the preview and check its channels, depth and spacing. Use **Orient, calibrate or prepare images** before drawing.
 
+## Configure channels and slices
+
+Choose **Pipeline → Set Up Configuration**. Both **Edit setup...** and **Set Up Configuration** open the same screens. Try these settings on the practice images.
+
+1. In **Channel Identity**, give each channel a unique name and choose its colour. Renaming a channel also changes its name in the results.
+2. In **Analysis Scope**, tick **Restrict analysis to selected z-slices** to measure part of each stack. Leave it clear for the whole stack.
+3. In **Settings Mode**, choose which controls to adjust. Select images manually, sample at random or inspect the brightest and dimmest examples overall or per condition. This choice only limits the previews. **Run** measures every field.
+4. In **Z-slice QC**, set **First** to 2 and **Last** to 3. Select **Apply to all** to use both slices across the practice images. For different ranges, choose each image separately. This step only appears when restricting slices.
+
+![Two included slices in the practice stack](imaging-assets/setup-stack.png)
+
+5. In **Quality Check**, switch between channels and move the slice slider. Display limits change the colours only. With **3D Objects Counter+** or **Watershed**, set the detection threshold to 105. Red marks candidate pixels before the minimum size filter. If you deselect all adjustments, this step is skipped.
+
+![Threshold preview on the practice detection channel](imaging-assets/setup-qc.png)
+
+6. In **Review Configuration**, check the ranges and choose **Apply**. **Cancel** discards edits. Choose **Save project** to keep your settings and the original stacks together.
+
+The selected slices intersect any region you drew. Image preparation still uses the full stack. Reopen setup and clear the slice restriction to measure every slice again.
+
 ## Run a selection
 
 The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. Adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.

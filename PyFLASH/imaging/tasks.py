@@ -350,7 +350,7 @@ class Tasks:
             prepared=[apply(f) for f in self.fields]
             history=dict(previous=self.provenance,operation=choice,detection=detection,signal=signal,**options)
             cfg=self.project().settings
-            self.load(Project(prepared,cfg,history),"Prepared fields")
+            self.load(Project(prepared,cfg,history,self.configuration),"Prepared fields")
             self.message("Inspect the channels and choose which to measure.")
         except Exception as e:
             self.fail(e)
