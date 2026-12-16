@@ -152,7 +152,9 @@ def test_grid_interaction(dialog,tmp_path,monkeypatch):
     d.mode.setCurrentIndex(2)
     monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(path.with_suffix(".json")),""))
     click(d,"Load sidecar...")
-    assert d.mode.currentIndex()==0 and not d.results
+    assert d.mode.currentIndex()==0 and d.results and d.data is None
+    assert d.table.rowCount()==len(d.results) and not d.apply_button.isEnabled()
+    capture(d,"counts-restored")
     assert d.studio.editor.recipe.steps[-1].name=="gaussian"
 
 
@@ -209,15 +211,58 @@ def test_batch(dialog,tmp_path,monkeypatch):
     capture(d.viewer,"batch-heatmap")
 
 
+def test_channels_and_series(dialog,tmp_path,monkeypatch):
+    d=dialog
+    data=demo_data()
+    d.studio.channels={"C1":data,"C2":data//2}
+    d.studio.primary.addItems(["C1","C2"])
+    d.studio.primary.setCurrentText("C2")
+    path=tmp_path/"two.tif"
+    with tifffile.TiffWriter(path) as out:
+        for i in (1,2):
+            out.write(np.stack([data,data//i]),metadata={"axes":"CZYX"},photometric="minisblack")
+    dest=tmp_path/"both.csv"
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileNames",lambda *a:([str(path)],""))
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *a:(str(dest),""))
+    checked=[]
+    def choose():
+        prompt=W.QApplication.activeModalWidget()
+        boxes=prompt.findChildren(W.QCheckBox)
+        checked.extend(b.text() for b in boxes if b.isChecked())
+        for b in boxes:
+            b.setChecked(True)
+        prompt.accept()
+    C.QTimer.singleShot(50,choose)
+    click(d,"Run batch...")
+    end=time.monotonic()+45
+    while d.job is not None and time.monotonic()<end:
+        QTest.qWait(20)
+    assert checked==["C2"]
+    assert len(d.batch_results)==40,d.status.text()
+    with dest.open(encoding="utf8") as f:
+        assert {(r["series_index"],r["channel_index"]) for r in csv.DictReader(f)}=={
+            ("0","1"),("0","2"),("1","1"),("1","2")}
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(dest),""))
+    click(d,"Open batch heatmap...")
+    table=d.viewer.findChild(W.QTableWidget)
+    assert table.rowCount()==4 and table.columnCount()==10
+    assert all(table.item(r,i).text().isnumeric() for r in range(4) for i in range(10))
+    assert table.item(0,1).toolTip()!=table.item(3,1).toolTip()
+    capture(d.viewer,"batch-channels")
+
+
 def test_java_sidecar(dialog,tmp_path,monkeypatch):
     import json
     path = tmp_path/"parameters.json"
-    path.write_text(json.dumps(dict(schemaVersion=1,settings=dict(countingMode="OBJECTS_3D",
+    path.write_text(json.dumps(dict(schemaVersion=1,results=[dict(variant="Saved",thresholdValue=50,count=4,
+             coverage=0.25,recommended=True,agreement=0.9)],settings=dict(countingMode="OBJECTS_3D",
            thresholdMode="FIXED_VALUES",fixedThresholds=[50,100],minSize=0,maxSize="Infinity",darkBackground=True))))
     monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(path),""))
     original = dialog.studio.editor.recipe
     click(dialog,"Load sidecar...")
     assert dialog.studio.editor.recipe is original
+    assert dialog.selected()["Coverage %"]==25 and dialog.winner()["Count"]==4
+    assert not dialog.preview_button.isEnabled() and dialog.data is None
     click(dialog,"Run")
     assert [r[VALUE] for r in dialog.results]==[50,100]
     assert dialog.results[0]["Count mode"]==COUNTERS[1]
@@ -236,6 +281,34 @@ def test_cell_counter_and_region_references(tmp_path):
         out.writestr("object.roi",area.tobytes())
     labels = _load_reference(path,(8,8))
     assert labels[2,2]==1 and np.count_nonzero(labels)==9
+
+
+@pytest.mark.skipif(not os.getenv("FIJI_HOME"),reason="Requires ImageJ classes")
+def test_live_reference_with_imagej_regions(dialog,monkeypatch):
+    from MacroBuilder import counts
+    jpype=pytest.importorskip("jpype")
+    if not jpype.isJVMStarted():
+        jar=next((Path(os.environ["FIJI_HOME"])/"jars").glob("ij-[0-9]*.jar"))
+        jpype.startJVM("-Djava.awt.headless=true","-Xmx128m","-XX:ActiveProcessorCount=1",classpath=[str(jar)])
+    roi=jpype.JClass("ij.gui.Roi")(2,3,6,8)
+    roi.setPosition(2)
+
+    class Manager:
+        def getCount(self):
+            return 1
+
+        def getRoisAsArray(self):
+            return [roi]
+
+    monkeypatch.setattr(counts,"live_manager",Manager)
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *_:W.QMessageBox.Yes)
+    d=Counts(dialog.studio)
+    try:
+        assert d.reference is not None,d.status.text()
+        assert d.reference.sum()==48 and d.reference[1,3,2]==1
+        assert not d.reference[0].any()
+    finally:
+        d.close()
 
 
 def test_home_dialog_clicks(tmp_path,monkeypatch,dialog):

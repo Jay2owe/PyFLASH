@@ -96,7 +96,13 @@ Choose **Test Counts** on the home screen. Try **3D stack objects** and **Auto g
 
 ![Test Counts on the original practice stack with five objects at the selected threshold](imaging-assets/macro-counts.png)
 
-The highlighted row gives five objects at about 119 intensity units on the unfiltered practice stack. The same count persists over neighbouring thresholds. Use **Scrub...** to inspect the mask as you adjust the threshold. **Export CSV...** saves the comparison.
+If Fiji shares the Python process, Test Counts offers to use regions already in its ROI Manager. For a separate Fiji window, save the regions as a ZIP file and select **Load reference...**. You can also use a labelled TIFF, a CSV of object centres or Cell Counter XML.
+
+The highlighted row gives five objects at about 119 intensity units on the unfiltered practice stack. The same count persists over neighbouring thresholds. Use **Scrub...** to inspect the mask as you adjust the threshold. **Export CSV...** saves the comparison and a JSON file beside it. **Load sidecar...** restores the saved rows and settings. A Python export also restores the filter chain. A Java export identifies the macro by its hash, so load the matching macro before opening the saved results. Reload any reference labels and choose **Run** to measure the current image before previewing or applying a threshold.
+
+For several images choose **Run batch...** in Test Counts. Open a representative multi-channel image first so the picker lists its channels. The primary channel starts selected. Check any others to compare and save a new CSV. **Open batch heatmap...** shows each file, series and channel separately. Automatic grid columns compare the same step within each channel’s range. Hover over a cell for its intensity threshold. The CSV numbers series from zero and channels from one. Use single-time-point images for batch comparisons.
+
+![Two series and two channels with ten threshold steps in the batch heatmap](imaging-assets/macro-batch.png)
 
 ### Process a folder
 

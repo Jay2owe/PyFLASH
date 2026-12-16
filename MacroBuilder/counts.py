@@ -269,6 +269,96 @@ def _csv_rows(rows):
                for key in CSV_COLUMNS]
 
 
+def saved_results(payload,counting):
+    """Restore table values without applying saved measurements to new pixels."""
+    rows=payload.get("results",[])
+    if not isinstance(rows,list) or any(not isinstance(row,dict) for row in rows):
+        raise ValueError("Expected a list of saved comparison rows.")
+    if payload.get("schemaVersion")!=1:
+        if any(not isinstance(row.get("Status"),str) for row in rows):
+            raise ValueError("Invalid comparison row.")
+        return rows
+    restored=[]
+    keys={"thresholdValue":VALUE,"count":"Count","meanSize":"Mean size","precision":"precision",
+          "recall":"recall","f1":"f1","separation":"Separation","distinctness":"Distinctness",
+          "fragility":"Fragility","agreement":"Agreement"}
+    for raw in rows:
+        status=raw.get("error") or raw.get("status") or "OK"
+        if raw.get("recommended"):
+            status="Recommended "+(raw.get("recommendationReason") or "in saved comparison")
+        result={"Variant":raw.get("variant") or raw.get("thresholdLabel",""),
+                "Count mode":counting,"Status":str(status)}
+        for src,dst in keys.items():
+            if raw.get(src) is not None:
+                result[dst]=int(raw[src]) if src=="count" else float(raw[src])
+        if raw.get("coverage") is not None:
+            result["Coverage %"]=100*float(raw["coverage"])
+        if raw.get("imageMinimum") is not None and raw.get("imageMaximum") is not None:
+            result["Range"]=f"{float(raw['imageMinimum']):g} to {float(raw['imageMaximum']):g}"
+        restored.append(result)
+    return restored
+
+
+def live_manager():
+    """Only query an already running, in-process ImageJ."""
+    import sys
+    bridge=sys.modules.get("jpype")
+    if bridge is None or not bridge.isJVMStarted():
+        return None
+    try:
+        if bridge.JClass("ij.IJ").getInstance() is not None:
+            return bridge.JClass("ij.plugin.frame.RoiManager").getInstance2()
+    except Exception:
+        # A host may use Java without the ImageJ classes on its class path.
+        return None
+
+
+def manager_regions(manager,shape):
+    import jpype
+    from roifile import ImagejRoi
+    encoder=jpype.JClass("ij.io.RoiEncoder")
+    entries=[ImagejRoi.frombytes(bytes(encoder.saveAsByteArray(roi)))
+             for roi in manager.getRoisAsArray()]
+    return region_labels(entries,shape)
+
+
+def region_labels(entries,shape):
+    from roifile import ROI_TYPE
+    from skimage.draw import polygon,ellipse
+    points=[]
+    labels = np.zeros(shape,np.int32)
+    for number,region in enumerate(entries if isinstance(entries,list) else [entries],1):
+        z = max(0,(region.z_position or region.position)-1)
+        if z>=(shape[0] if len(shape)>2 else 1):
+            raise ValueError("A reference region is outside the image stack.")
+        plane = labels[z] if labels.ndim==3 else labels
+        if region.roitype==ROI_TYPE.POINT:
+            for x,y in region.coordinates():
+                point = (round(y),round(x)) if labels.ndim==2 else (z,round(y),round(x))
+                if any(i<0 or i>=n for i,n in zip(point,shape)):
+                    raise ValueError("A reference point is outside the image.")
+                points.append(point)
+            continue
+        if region.roitype==ROI_TYPE.RECT:
+            area = (slice(max(0,region.top),region.bottom),slice(max(0,region.left),region.right))
+        elif region.roitype==ROI_TYPE.OVAL:
+            area = ellipse((region.top+region.bottom-1)/2,(region.left+region.right-1)/2,
+                           (region.bottom-region.top)/2,(region.right-region.left)/2,shape=plane.shape)
+        elif region.roitype in (ROI_TYPE.POLYGON,ROI_TYPE.TRACED,ROI_TYPE.FREEHAND):
+            x,y = region.coordinates().T
+            area = polygon(y-.5,x-.5,shape=plane.shape)
+        else:
+            raise ValueError("Use point, rectangle, oval or polygon references.")
+        if np.any(plane[area]):
+            raise ValueError("Use nonoverlapping reference objects.")
+        plane[area] = number
+    if points and labels.any():
+        raise ValueError("Choose either point or area references.")
+    if not points and not labels.any():
+        raise ValueError("No reference objects overlap this image.")
+    return points or labels
+
+
 def _load_reference(path,shape):
     import tifffile
     if path.suffix.lower() in (".tif",".tiff"):
@@ -295,43 +385,8 @@ def _load_reference(path,shape):
             raise ValueError("The XML contains no Cell Counter markers.")
         return points
     if path.suffix.lower() in (".zip",".roi"):
-        try:
-            from roifile import roiread,ROI_TYPE
-        except ImportError as exc:
-            raise ValueError("Install roifile to load ImageJ regions.") from exc
-        from skimage.draw import polygon,ellipse
-        entries = roiread(path)
-        labels = np.zeros(shape,np.int32)
-        for number,region in enumerate(entries if isinstance(entries,list) else [entries],1):
-            z = max(0,(region.z_position or region.position)-1)
-            if z>=(shape[0] if len(shape)>2 else 1):
-                raise ValueError("A reference region is outside the image stack.")
-            plane = labels[z] if labels.ndim==3 else labels
-            if region.roitype==ROI_TYPE.POINT:
-                for x,y in region.coordinates():
-                    point = (round(y),round(x)) if labels.ndim==2 else (z,round(y),round(x))
-                    if any(i<0 or i>=n for i,n in zip(point,shape)):
-                        raise ValueError("A reference point is outside the image.")
-                    points.append(point)
-                continue
-            if region.roitype==ROI_TYPE.RECT:
-                area = (slice(max(0,region.top),region.bottom),slice(max(0,region.left),region.right))
-            elif region.roitype==ROI_TYPE.OVAL:
-                area = ellipse((region.top+region.bottom-1)/2,(region.left+region.right-1)/2,
-                               (region.bottom-region.top)/2,(region.right-region.left)/2,shape=plane.shape)
-            elif region.roitype in (ROI_TYPE.POLYGON,ROI_TYPE.TRACED,ROI_TYPE.FREEHAND):
-                x,y = region.coordinates().T
-                area = polygon(y-.5,x-.5,shape=plane.shape)
-            else:
-                raise ValueError("Use point, rectangle, oval or polygon references.")
-            if np.any(plane[area]):
-                raise ValueError("Use nonoverlapping reference objects.")
-            plane[area] = number
-        if points and labels.any():
-            raise ValueError("Choose either point or area references.")
-        if not points and not labels.any():
-            raise ValueError("No reference objects overlap this image.")
-        return points or labels
+        from roifile import roiread
+        return region_labels(roiread(path),shape)
     with path.open(encoding="utf-8-sig") as stream:
         for line in csv.reader(stream):
             if not line:
@@ -553,12 +608,36 @@ class _Mask(W.QDialog):
         self.plane.setPixmap(G.QPixmap.fromImage(q).scaled(self.plane.size(),C.Qt.KeepAspectRatio))
 
 
+def batch_stacks(path):
+    """Yield zero-based series and CZYX pixels for one input at a time."""
+    import tifffile
+    from .containers import read_container
+    if Path(path).suffix.lower() not in (".tif",".tiff"):
+        for index,shape in enumerate(read_container(path)):
+            if shape[0]!=1:
+                raise ValueError("Select a single time point before batch comparison.")
+            yield index,read_container(path,index)
+        return
+    with tifffile.TiffFile(path) as tif:
+        for index,series in enumerate(tif.series):
+            axes=series.axes
+            if axes not in ("YX","ZYX","QYX","IYX","CYX","CZYX","ZCYX"):
+                raise ValueError(f"Expected grayscale channels and one time point, found {axes}.")
+            pixels=series.asarray()
+            if "C" in axes:
+                pixels=np.moveaxis(pixels,axes.index("C"),0)
+            else:
+                pixels=pixels[None,...]
+            yield index,pixels
+
+
 class _Batch(C.QThread):
     progress = C.Signal(int,str)
 
-    def __init__(self,parent,files,recipe,settings):
+    def __init__(self,parent,files,recipe,settings,channels):
         super().__init__(parent)
         self.files = files
+        self.channels = channels
         self.recipe = recipe
         self.settings = settings
         self.cancel = Event()
@@ -570,9 +649,24 @@ class _Batch(C.QThread):
             if self.cancel.is_set():
                 return
             try:
-                data = self.recipe.run(read_image(path))
-                rows,_ = shootout(data,self.settings,cancel=self.cancel)
-                self.results.extend((str(path),r) for r in rows)
+                for series,pixels in batch_stacks(path):
+                    source={f"C{j}":read_image(a) for j,a in enumerate(pixels,1)}
+                    for channel in self.channels:
+                        if self.cancel.is_set():
+                            return
+                        try:
+                            key=f"C{channel}"
+                            if key not in source:
+                                raise ValueError(f"Missing channel {key}")
+                            data=self.recipe.run(source[key],channels=source)
+                            rows,_=shootout(data,self.settings,cancel=self.cancel)
+                        except InterruptedError:
+                            return
+                        except Exception as exc:
+                            rows=[{"Variant":"Failed","Status":str(exc)}]
+                        for result in rows:
+                            result.update(series_index=series,channel_index=channel)
+                            self.results.append((str(path),result))
             except InterruptedError:
                 return
             except Exception as exc:
@@ -665,7 +759,7 @@ class Counts(W.QDialog):
         self.table.cellDoubleClicked.connect(lambda *_:self.preview())
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
-        self.table.setVerticalScrollMode(W.QAbstractItemView.ScrollPerPixel)
+        self.table.setVerticalScrollMode(W.QAbstractItemView.ScrollPerItem)
         self.table.setItemDelegate(_Scores(self.table))
         root.addWidget(self.table,3)
         self.status = note("Choose settings, then run the comparison.")
@@ -700,6 +794,17 @@ class Counts(W.QDialog):
         self.quality.toggled.connect(self.populate)
         self.update_controls()
         self.populate()
+        manager=live_manager()
+        if manager is not None and manager.getCount()>0:
+            answer=W.QMessageBox.question(self,"Reference detected",
+                                          f"Use the {manager.getCount()} ROIs in the ROI Manager?")
+            if answer==W.QMessageBox.Yes:
+                try:
+                    shape=studio.editor.recipe.run(studio.input,channels=studio.channels).shape
+                    self.set_reference(manager_regions(manager,shape),"ROI Manager")
+                    self.status.setText("Reference loaded from ROI Manager.")
+                except Exception as exc:
+                    self.status.setText(str(exc))
 
     def update_controls(self,*_):
         i = self.mode.currentIndex()
@@ -761,18 +866,18 @@ class Counts(W.QDialog):
             control.setEnabled(enabled)
         self.consensus_button.setEnabled(enabled and self.consensus is not None)
         self.recommend_button.setEnabled(enabled and self.winner() is not None)
-        self.chart.selected = selected[VALUE] if good else None
+        self.chart.selected = selected.get(VALUE) if good else None
         self.chart.update()
 
     def populate(self,*_):
         selected = self.selected() if self.table.rowCount()==len(self.results) else None
         columns = list(COLUMNS[:8])
-        if self.reference is not None:
+        if self.reference is not None or any("precision" in r for r in self.results):
             columns.extend(COLUMNS[8:11])
         if self.quality.isChecked():
             columns.extend(COLUMNS[11:13])
         columns.append("Fragility")
-        if self.consensus is not None:
+        if self.consensus is not None or any("Agreement" in r for r in self.results):
             columns.append("Agreement")
         with C.QSignalBlocker(self.table):
             self.table.setSortingEnabled(False)
@@ -809,7 +914,7 @@ class Counts(W.QDialog):
             if self.results:
                 self.table.selectRow(index)
                 self.table.scrollToItem(self.table.item(index,0),W.QAbstractItemView.PositionAtCenter)
-        self.chart.rows = self.results
+        self.chart.rows = self.results if self.data is not None else []
         self.selection_changed()
         self.reveal_selected()
 
@@ -942,8 +1047,9 @@ class Counts(W.QDialog):
             cfg = self.settings.copy()
             if math.isinf(cfg["max_size"]):
                 cfg["max_size"] = "Infinity"
-            payload = dict(schema="macro-builder-counts/1",settings=cfg,recipe=self.recipe.to_dict(resolved=True))
-            text = json.dumps(payload,allow_nan=False,indent=2)
+            payload = dict(schema="macro-builder-counts/1",settings=cfg,recipe=self.recipe.to_dict(resolved=True),
+                           results=self.results,reference=self.ref_name.text() if self.reference is not None else None)
+            text = json.dumps(payload,allow_nan=False,indent=2,default=lambda scalar:scalar.item())
             with path.open("x",encoding="utf8",newline="") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(CSV_COLUMNS)
@@ -974,6 +1080,7 @@ class Counts(W.QDialog):
                 else:
                     raise ValueError("Choose a Macro Builder Test Counts settings file.")
                 recipe.validate_graph()
+                rows=saved_results(payload,cfg["counting"])
                 if cfg["counting"] not in COUNTERS or cfg["mode"] not in MODES:
                     raise ValueError("Unknown counting or threshold mode.")
                 self.counting.setCurrentText(cfg["counting"])
@@ -990,15 +1097,55 @@ class Counts(W.QDialog):
                     self.studio.editor.set_recipe(recipe)
                 self.set_reference(None)
                 action = "Java settings loaded for the current macro." if "schemaVersion" in payload else "Settings and macro loaded."
-                self.status.setText(action+" Reload a reference if needed, then run.")
+                if rows:
+                    self.results=rows
+                    self.populate()
+                    self.range.setText("Saved results only. Run to measure the current image.")
+                    self.progress.setFormat("Sidecar loaded")
+                    self.progress.setValue(100)
+                reference=payload.get("reference") or payload.get("settings",{}).get("groundTruthSourceName")
+                prompt=f" Reload reference {Path(reference).name} before running." if reference else " Select Run to update."
+                self.status.setText(action+prompt)
             except Exception as exc:
                 self.status.setText(str(exc))
 
+    def choose_channels(self):
+        keys=[int(k[1:]) for k in self.studio.channels if k.startswith("C") and k[1:].isdigit()]
+        if len(keys)<2:
+            return keys or [1]
+        primary=self.studio.primary.currentText()
+        if primary=="@input":
+            primary="C1"
+        dialog=W.QDialog(self)
+        dialog.setWindowTitle("Channels to sweep")
+        layout=W.QVBoxLayout(dialog)
+        layout.addWidget(note(f"Primary channel: {primary}"))
+        choices={i:W.QCheckBox(f"C{i}") for i in sorted(keys)}
+        for box in choices.values():
+            box.setChecked(box.text()==primary)
+        layout.addWidget(row(*choices.values()))
+        ok=button("OK",dialog.accept,True)
+        layout.addWidget(row(button("Cancel",dialog.reject),ok))
+        def refresh():
+            ok.setEnabled(any(box.isChecked() for box in choices.values()))
+        for box in choices.values():
+            box.toggled.connect(refresh)
+        refresh()
+        if dialog.exec():
+            return [i for i,box in choices.items() if box.isChecked()]
+        return []
+
     def batch(self):
+        from .session import CONTAINERS
         try:
             settings = self.current_settings()
-            files = W.QFileDialog.getOpenFileNames(self,"Choose batch images","","TIFF files (*.tif *.tiff)")[0]
+            patterns=" ".join("*"+ext for ext in CONTAINERS)
+            files = W.QFileDialog.getOpenFileNames(self,"Choose batch images","",
+                                                    f"Images (*.tif *.tiff {patterns})")[0]
             if not files:
+                return
+            channels=self.choose_channels()
+            if not channels:
                 return
             name = W.QFileDialog.getSaveFileName(self,"Save Batch Count Shootout CSV","Batch_counts.csv","CSV files (*.csv)")[0]
             if not name:
@@ -1006,11 +1153,11 @@ class Counts(W.QDialog):
             self.batch_path = Path(name).with_suffix(".csv")
             if self.batch_path.exists():
                 raise ValueError("Choose a new batch CSV filename.")
-            self.job = _Batch(self,files,self.studio.editor.recipe,settings)
+            self.job = _Batch(self,files,self.studio.editor.recipe,settings,channels)
             self.job.progress.connect(self.batch_progress)
             self.job.finished.connect(self.batch_finished)
             self.update_controls()
-            self.status.setText("Running the current filter chain separately on each TIFF.")
+            self.status.setText("Running the current filter chain on each selected series and channel.")
             self.progress.setFormat("%p%")
             self.progress.setValue(0)
             self.job.start()
@@ -1031,9 +1178,9 @@ class Counts(W.QDialog):
             try:
                 with self.batch_path.open("x",encoding="utf8",newline="") as stream:
                     writer = csv.writer(stream)
-                    writer.writerow(["file",*(key.lower().replace(" ","_") for key in CSV_COLUMNS)])
+                    writer.writerow(["file","series_index","channel_index",*(key.lower().replace(" ","_") for key in CSV_COLUMNS)])
                     for name,r in job.results:
-                        writer.writerow([name,*next(_csv_rows([r]))])
+                        writer.writerow([name,r.get("series_index",""),r.get("channel_index",""),*next(_csv_rows([r]))])
                 self.batch_results = job.results
                 self.status.setText(f"Saved {len(job.files)} image comparisons in {self.batch_path.name}.")
             except Exception as exc:
@@ -1060,7 +1207,20 @@ class Counts(W.QDialog):
                     raise ValueError("Batch CSV needs a file column.")
                 return file,r.get("series_index",""),r.get("channel_index","")
             images = list(dict.fromkeys(identity(r) for r in records))
-            variants = list(dict.fromkeys(r["variant"] for r in records))
+            # Automatic grids span each image's own range. Align equal-length sweeps
+            # by position and retain each measured threshold in the tooltip.
+            grids={}
+            for r in records:
+                if r["variant"].startswith("Grid "):
+                    grids.setdefault(identity(r),[]).append(r)
+            align=bool(grids) and len({len(group) for group in grids.values()})==1
+            if align:
+                for group in grids.values():
+                    for i,record in enumerate(group,1):
+                        record["column"]=f"Step {i}"
+            for record in records:
+                record.setdefault("column",record["variant"])
+            variants = list(dict.fromkeys(r["column"] for r in records))
             options = {"Count":"count","F1":"f1","Agreement":"agreement_score","Fragility":"fragility_score"}
             available = [title for title,key in options.items() if any(r.get(key) for r in records)]
             if not available:
@@ -1071,12 +1231,14 @@ class Counts(W.QDialog):
             layout = W.QVBoxLayout(self.viewer)
             metric = combo(available)
             layout.addWidget(row(W.QLabel("Metric"),metric,note("Darker cells indicate higher values.")))
+            if align:
+                layout.addWidget(note("Each row spans its own intensity range. Hover over a step to see its threshold."))
             table = W.QTableWidget(len(images),len(variants))
             table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
             table.setHorizontalHeaderLabels(variants)
             table.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
-            table.setVerticalHeaderLabels([Path(n).name+(" / "+series if series else "")+
-                                           (" / "+channel if channel else "") for n,series,channel in images])
+            table.setVerticalHeaderLabels([Path(n).name+(" / Series "+str(int(series)+1) if series.isdigit() else "")+
+                                           (" / C"+channel if channel else "") for n,series,channel in images])
             def redraw(title):
                 field = options[title]
                 cells = []
@@ -1090,12 +1252,12 @@ class Counts(W.QDialog):
                 for r,value in cells:
                     valid = math.isfinite(value)
                     item = W.QTableWidgetItem(_format(value) if valid else "-")
-                    item.setToolTip(identity(r)[0]+"\n"+r.get("status",""))
+                    item.setToolTip(identity(r)[0]+"\n"+r["variant"]+"   "+r.get("status",""))
                     if valid:
                         strength = max(0,value/peak)
                         item.setBackground(G.QColor.fromRgbF(.96-.8*strength,.99-.57*strength,1-.39*strength))
                         item.setForeground(G.QColor("white" if strength>.65 else "black"))
-                    table.setItem(images.index(identity(r)),variants.index(r["variant"]),item)
+                    table.setItem(images.index(identity(r)),variants.index(r["column"]),item)
                 table.resizeColumnsToContents()
             metric.currentTextChanged.connect(redraw)
             redraw(metric.currentText())
