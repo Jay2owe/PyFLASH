@@ -1,0 +1,122 @@
+"""Exercise the installed desktop launchers in isolated Python processes."""
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def exercise(module):
+    os.environ["QT_QPA_PLATFORM"]="offscreen"
+    os.environ.pop("QT_API",None)
+    if module=="MacroBuilder":
+        from qtpy import QtWidgets as W, QtCore as C, QtGui as G
+        from qtpy.QtTest import QTest
+    else:
+        from PySide6 import QtWidgets as W, QtCore as C, QtGui as G
+        from PySide6.QtTest import QTest
+    captures=Path(os.environ.get("BACKGROUND_CHECKS_OUTPUT",tempfile.gettempdir()))
+    error=[]
+    checked=[]
+    def check():
+        try:
+            app=W.QApplication.instance()
+            assert app.platformName()=="offscreen"
+            w=next(w for w in app.topLevelWidgets() if w.isVisible() and not w.parent())
+            def ready(window):
+                end=time.monotonic()+25
+                while window.job or window.debounce.isActive():
+                    app.processEvents()
+                    time.sleep(.01)
+                    assert time.monotonic()<end,window.status.text()
+                app.processEvents()
+                assert window.result is not None,window.status.text()
+
+            def capture(window,label):
+                app.processEvents()
+                assert window.isVisible()
+                assert window.grab().save(str(captures/(label+".png")))
+
+            def click(widget):
+                assert widget.isVisible() and widget.isEnabled()
+                QTest.mouseClick(widget,C.Qt.LeftButton)
+                app.processEvents()
+
+            if module=="FigurePanelBuilder":
+                ready(w)
+                assert w.meta.rowCount()==6
+                w.resize(1120,760)
+                click(w.steps[2])
+                ready(w)
+                first=w.grid.grab().toImage()
+                QTest.mouseClick(w.tabs,C.Qt.LeftButton,pos=w.tabs.tabRect(1).center())
+                ready(w)
+                assert first!=w.grid.grab().toImage()
+                assert w.cards.names[0].startswith("Treated")
+                click(w.rails[1].title_button)
+                assert w.pick_view.currentText()=="Signal"
+                capture(w,"installed-chooser")
+                click(w.steps[3])
+                ready(w)
+                capture(w,"installed-layout")
+            elif module=="MacroBuilder":
+                assert w.windowTitle()=="Macro Builder"
+                click(w.tiles[1])
+                r=w.child
+                r.editor.search.setText("Gaussian Blur")
+                click(next(b for b in r.findChildren(W.QPushButton) if b.text()=="Apply and record"))
+                click(r.use)
+                assert w.recipe.steps[-1].name=="gaussian"
+                capture(w,"installed-macro")
+                click(w.tiles[2])
+                click(w.child.run_button)
+                assert w.child.results
+                w.child.close()
+            else:
+                assert w.windowTitle()=="FLASH Home"
+                capture(w,"installed-home")
+                click(next(b for b in w.findChildren(W.QPushButton) if b.text()=="Use practice images"))
+                assert w.workspace.fields
+                capture(w.workspace,"installed-pipeline")
+                w.workspace.close()
+            w.close()
+            checked.append(True)
+        except BaseException as exc:
+            error.append(exc)
+        finally:
+            W.QApplication.instance().quit()
+
+    class TestApplication(W.QApplication):
+        def __init__(self,*args):
+            super().__init__(*args)
+            if os.name=="nt":
+                for font in ("segoeui.ttf","segoeuib.ttf","consola.ttf"):
+                    G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/font))
+                self.setFont(G.QFont("Segoe UI",10))
+            C.QTimer.singleShot(0,check)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        original=C.QSettings
+        def isolated(*args):
+            return original(str(Path(tmp)/"prefs.ini"),original.IniFormat)
+        C.QSettings=isolated
+        W.QApplication=TestApplication
+        runpy.run_module(module,run_name="__main__")
+        if error:
+            raise error[0]
+        assert checked
+        path=Path(sys.modules[module].__file__).resolve()
+        assert "site-packages" in path.parts,path
+        print(module,path,flush=True)
+
+
+if __name__=="__main__":
+    if len(sys.argv)==2:
+        exercise(sys.argv[1])
+    else:
+        for module in ("FigurePanelBuilder","MacroBuilder","PyFLASH.imaging"):
+            subprocess.run([sys.executable,"-I",str(Path(__file__).resolve()),module],
+                           cwd=Path.home(),check=True,timeout=90,
+                           creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
