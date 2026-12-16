@@ -677,7 +677,7 @@ def parameter_inputs(parameters, *, action=None, require_existing=False,
             if require_existing and not path.exists():
                 raise FileNotFoundError(f'Missing input {name}: {path}')
             if path.is_file():
-                absolute = str(path.resolve())
+                absolute = str((Path.cwd() / path).resolve())
                 row = {'parameter': name, 'path': absolute}
                 if hash_contents:
                     if hash_cache is None:
