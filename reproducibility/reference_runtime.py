@@ -43,6 +43,21 @@ def _needs_local_staging(output):
     return os.name == 'nt' and 'dropbox' in str(output.resolve()).casefold()
 
 
+def _node_script_directory(directory):
+    """Pass a regular drive path to Node's module resolver on Windows.
+
+    Python verification may use the extended-length prefix for long evidence
+    paths. Node treats that prefix as a host when resolving the loader URL.
+    Keep evidence paths untouched and normalize only local script locations.
+    """
+    from pathlib import PureWindowsPath
+    if isinstance(directory, PureWindowsPath):
+        path = str(directory)
+        if path.startswith("\\\\?\\") and path[4:5].isalpha() and path[5:7] == ":\\":
+            return type(directory)(path[4:])
+    return directory
+
+
 def _execute_queries(queries, output, *, name, timeout=180):
     """Retain the exact native expressions, results, runtime identity and log."""
     # Missing expressions can otherwise execute native NULL and look successful.
@@ -72,7 +87,7 @@ def _execute_queries(queries, output, *, name, timeout=180):
         (output/(name+'-staging.json')).write_text(json.dumps({
             'directory':str(staging), 'purpose':'owned active native-reference journal; preserve failures',
             'queries_file':str(execution_source), 'results_file':str(execution_answer)},indent=2),encoding='utf-8')
-    scripts = Path(__file__).parent
+    scripts = _node_script_directory(Path(__file__).parent)
     command = ['node', '--import', (scripts / 'windows_r_loader.mjs').as_uri(),
                str(scripts / 'run_native_r.mjs'), str(execution_source), str(execution_answer), str(runtime)]
     started = time.perf_counter()

@@ -41,3 +41,16 @@ def test_healthy_literal_query_executes_with_original_runtime_and_dispatch(tmp_p
     assert actual['rows'] == [dict(key='healthy', code='{c(2,3)}', values=[2,3], nonfinite=[None,None], status='executed')]
     assert queries == [{'key': 'healthy', 'code': '{c(2,3)}'}]
     assert json.loads((tmp_path / 'actual/healthy-queries.json').read_text(encoding='utf-8')) == queries
+
+
+def test_node_loader_uses_drive_url_for_extended_windows_paths():
+    from pathlib import PureWindowsPath
+    ordinary = PureWindowsPath(r"D:\PyFLASH Imaging\reproducibility")
+    extended = PureWindowsPath(r"\\?\D:\PyFLASH Imaging\reproducibility")
+    for path in (ordinary, extended):
+        scripts = M._node_script_directory(path)
+        assert scripts == ordinary
+        assert (scripts / "windows_r_loader.mjs").as_uri() == (
+            "file:///D:/PyFLASH%20Imaging/reproducibility/windows_r_loader.mjs")
+    network = PureWindowsPath(r"\\?\UNC\server\share\references")
+    assert M._node_script_directory(network) == network
