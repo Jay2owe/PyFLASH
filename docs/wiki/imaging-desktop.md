@@ -395,6 +395,14 @@ Open the [standalone desktop](install-imaging.md#macro-builder-alone). It starts
 
 ![Macro Builder with the practice filter loaded and all six macro actions enabled](imaging-assets/macro-home.png)
 
+### Choose an image and add an aligned channel
+
+In the filter editor, choose **Open image**. Select a grayscale PNG, JPEG, BMP, single-frame GIF or TIFF. For a microscopy file with multiple series or time points, choose the series and frame when prompted. Proprietary formats need the optional Bio-Formats reader. Use **Primary channel** to switch between available channels.
+
+To bring in a second aligned image, choose **Add channel**, choose the channel from the file if prompted and give it a unique name such as **Partner**. Its width, height and depth must match the current input. Check alignment yourself before combining the channels. Selecting **Partner** changes both the original image above and the processed preview below.
+
+![Partner selected as the primary channel with a Gaussian blur preview](imaging-assets/macro-partner.png)
+
 ### Record a filter
 
 1. Select **Macro Recorder**. If a previous macro is loaded, choose **Start over** for a fresh recording.

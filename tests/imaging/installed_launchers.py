@@ -118,6 +118,40 @@ def exercise(module):
                 click(w.child.run_button)
                 assert w.child.results
                 w.child.close()
+                click(w.tiles[0])
+                editor=w.child
+                from PIL import Image
+                import numpy as np
+                import tifffile
+                raw=w.image[len(w.image)//2].astype("uint8")
+                bitmap=Path(tmp)/"Practice.png"
+                Image.fromarray(raw).save(bitmap)
+                other=Path(tmp)/"Channels.ome.tif"
+                partner=np.fliplr(raw).copy()
+                tifffile.imwrite(other,np.stack([raw,partner]),ome=True,
+                                 metadata={"axes":"CYX"},photometric="minisblack")
+                original_file=W.QFileDialog.getOpenFileName
+                original_item=W.QInputDialog.getItem
+                original_text=W.QInputDialog.getText
+                try:
+                    W.QFileDialog.getOpenFileName=lambda *args:(str(bitmap),"")
+                    click(next(b for b in editor.findChildren(W.QPushButton) if b.text()=="Open image"))
+                    np.testing.assert_array_equal(editor.input,raw)
+                    W.QFileDialog.getOpenFileName=lambda *args:(str(other),"")
+                    W.QInputDialog.getItem=lambda *args:(args[3][1],True)
+                    W.QInputDialog.getText=lambda *args,**kw:("Partner",True)
+                    click(next(b for b in editor.findChildren(W.QPushButton) if b.text()=="Add channel"))
+                    before=editor.raw.grab().toImage()
+                    editor.primary.setCurrentText("Partner")
+                    app.processEvents()
+                    np.testing.assert_array_equal(editor.input,partner)
+                    assert before!=editor.raw.grab().toImage()
+                    capture(editor,"installed-partner")
+                finally:
+                    W.QFileDialog.getOpenFileName=original_file
+                    W.QInputDialog.getItem=original_item
+                    W.QInputDialog.getText=original_text
+                    editor.close()
             else:
                 assert w.windowTitle()=="FLASH Home"
                 capture(w,"installed-home")
