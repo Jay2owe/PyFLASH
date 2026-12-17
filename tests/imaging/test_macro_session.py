@@ -141,14 +141,19 @@ def test_open_reopen_and_batch(session,monkeypatch,tmp_path):
     h.child.editor.search.setText("Gaussian Blur")
     click(h.child,"Apply and record")
     click(h.child,"Use this filter")
-    monkeypatch.setattr(W.QFileDialog,"getOpenFileNames",lambda *_:([str(path)],""))
-    monkeypatch.setattr(W.QFileDialog,"getExistingDirectory",lambda *_:str(tmp_path))
-    monkeypatch.setattr(W.QInputDialog,"getText",lambda *a,**kw:("batch",True))
     click(h,"Run as batch...")
+    dialog=h.child
+    dialog.folder.setText(str(src))
+    click(dialog,"Preview")
+    wait_batch(dialog)
+    dialog.output.setText(str(tmp_path/"batch"))
+    click(dialog,"Run")
+    wait_batch(dialog)
     assert h.progress.text()=="Complete"
     np.testing.assert_allclose(tifffile.imread(next((tmp_path/"batch").glob("*.tif"))),h.recipe.run(a))
-    click(h,"Run as batch...")
-    assert h.progress.text()=="Batch failed"
+    click(dialog,"Run")
+    assert "exists" in dialog.status.text()
+    click(dialog,"Close")
     script=tmp_path/"batch.py"
     monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *_:(str(script),""))
     click(h,"Save as batch macro...")
@@ -165,3 +170,156 @@ def test_open_reopen_and_batch(session,monkeypatch,tmp_path):
     click(h.child,"Cancel")
     click(h,h.tiles[-1])
     assert h.primary=="C2"
+
+
+def wait_batch(dialog):
+    for _ in range(500):
+        QTest.qWait(10)
+        if dialog.job is None:
+            return
+    pytest.fail(dialog.status.text())
+
+
+def open_batch(home):
+    home.accept_recipe(MacroBuilder.Macro().gaussian(sigma=1),"Practice")
+    click(home,"Run as batch...")
+    return home.child
+
+
+def report(folder):
+    import csv
+    with (folder/"Macro_Builder_Batch_Run.csv").open(encoding="utf8",newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def test_batch_preview_and_series(session,tmp_path):
+    session.primary="C1"
+    dialog=open_batch(session)
+    root=tmp_path/"examples"
+    (root/"day2").mkdir(parents=True)
+    a=np.arange(600,dtype=np.uint16).reshape(20,30)
+    tifffile.imwrite(root/"control.tif",a)
+    tifffile.imwrite(root/"day2"/"control.tif",a)
+    (root/"broken.TIF").write_bytes(b"bad")
+    (root/"notes.txt").write_text("skip")
+    dialog.folder.setText(str(root))
+    dialog.pattern.setText("[")
+    click(dialog,"Preview")
+    wait_batch(dialog)
+    assert dialog.table.rowCount()==0 and "unterminated" in dialog.status.text()
+    dialog.pattern.setText(r"(?i).*\.tif")
+    click(dialog,"Preview")
+    wait_batch(dialog)
+    assert dialog.table.rowCount()==3
+    out=tmp_path/"loose"
+    dialog.output.setText(str(out))
+    dialog.resize(810,570)
+    capture(dialog,"batch-folder")
+    click(dialog,"Select none")
+    assert not dialog.run_button.isEnabled()
+    click(dialog,"Select all")
+    click(dialog,"Run")
+    wait_batch(dialog)
+    assert sorted(row["status"] for row in report(out))==["FAILED","SUCCESS","SUCCESS"]
+    assert (out/"day2"/"control_MacroBuilder.tif").is_file()
+    dialog.recursive.setChecked(False)
+    assert not dialog.run_button.isEnabled()
+    click(dialog,"Preview")
+    wait_batch(dialog)
+    assert dialog.table.rowCount()==2
+    click(dialog,"Close")
+    session.primary="C2"
+    dialog=open_batch(session)
+    assert not dialog.isModal()
+    session.primary="C1"
+    path=tmp_path/"series.tif"
+    pixels=np.stack([np.stack([a,a*2]),np.stack([a*3,a*4])])
+    with tifffile.TiffWriter(path) as writer:
+        writer.write(a,photometric="minisblack")
+        writer.write(pixels,photometric="minisblack",metadata={"axes":"TCYX"})
+    QTest.mouseClick(dialog.container_mode,C.Qt.LeftButton,pos=C.QPoint(8,dialog.container_mode.height()//2))
+    W.QApplication.processEvents()
+    assert not dialog.table.rowCount()
+    dialog.container.setText(str(path))
+    click(dialog,"List series")
+    wait_batch(dialog)
+    assert dialog.table.rowCount()==2,dialog.status.text()
+    out=tmp_path/"selected"
+    dialog.output.setText(str(out))
+    dialog.table.sortItems(1,C.Qt.DescendingOrder)
+    click(dialog,"Select none")
+    cell=dialog.table.item(0,0)
+    dialog.table.setCurrentItem(cell)
+    QTest.keyClick(dialog.table,C.Qt.Key_Space)
+    assert [x.index for x in dialog.selected()]==[1]
+    dialog.resize(1200,790)
+    capture(dialog,"batch-series")
+    click(dialog,"Run")
+    wait_batch(dialog)
+    rows=report(out)
+    assert [(r["series_index"],r["frames"],r["status"]) for r in rows]==[("1","2","SUCCESS")]
+    np.testing.assert_allclose(tifffile.imread(rows[0]["output"]),
+                               np.stack([session.recipe.run(frame[1]) for frame in pixels]))
+    click(dialog,"Close")
+
+
+def test_batch_cancel(session,tmp_path,monkeypatch):
+    from threading import Event
+    from MacroBuilder import batch_jobs
+    dialog=open_batch(session)
+    for name in ("a","b","c"):
+        tifffile.imwrite(tmp_path/(name+".tif"),np.ones((20,30),dtype=np.uint8))
+    dialog.folder.setText(str(tmp_path))
+    click(dialog,"Preview")
+    wait_batch(dialog)
+    started,release=Event(),Event()
+    original=batch_jobs.frames
+
+    def paused(item):
+        if item.path.stem=="b":
+            started.set()
+            assert release.wait(5)
+        yield from original(item)
+
+    monkeypatch.setattr(batch_jobs,"frames",paused)
+    out=tmp_path/"partial"
+    dialog.output.setText(str(out))
+    click(dialog,"Run")
+    try:
+        assert started.wait(3)
+        click(dialog,"Cancel batch")
+        assert not session.close() and session.isVisible()
+        assert not dialog.close() and dialog.isVisible()
+    finally:
+        release.set()
+        wait_batch(dialog)
+    assert [r["status"] for r in report(out)]==["SUCCESS","CANCELLED"]
+    assert [p.name for p in out.glob("*.tif")]==["a_MacroBuilder.tif"]
+    assert dialog.status.text().startswith("Cancelled")
+    click(dialog,"Close")
+
+def test_batch_bioformats_selected_series(tmp_path,monkeypatch):
+    from MacroBuilder import batch_jobs
+    path=tmp_path/"sample.czi"
+    path.touch()
+    calls=[]
+
+    def reader(source,series=-1,frame=0):
+        calls.append((series,frame))
+        if series<0:
+            return [[1,1,1,4,5],[2,3,2,4,5]]
+        data=np.empty((2,3,4,5),dtype=np.uint16)
+        data[0]=10+frame
+        data[1]=2
+        return data
+
+    monkeypatch.setattr(batch_jobs,"read_container",reader)
+    inputs=batch_jobs.discover(path,container=True)
+    recipe=MacroBuilder.Macro().combine("C2",operation="subtract")
+    out=tmp_path/"results"
+    assert batch_jobs.execute(inputs[1:],recipe,out,"C1",lambda:False,lambda *_:None)==(1,0)
+    assert calls==[(-1,0),(1,0),(1,1)]
+    pixels=tifffile.imread(report(out)[0]["output"])
+    assert pixels.shape==(2,3,4,5)
+    np.testing.assert_array_equal(pixels[0],8)
+    np.testing.assert_array_equal(pixels[1],9)

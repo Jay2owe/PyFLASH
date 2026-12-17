@@ -12,7 +12,15 @@ Select a filter and choose **Add step**. Double-click a step, change its values 
 
 Select a step in any branch and choose **Create Variations** to compare settings on the entire filter. Right-click a step or merge and choose **Preview to here** or **Preview to merge**. **Preview full filter** returns to the final output. **Large view** shows the original and processed images side by side on the same slice. **Brightness/Contrast** adjusts the two views independently. **Grey LUT** switches a TIFF with a colour lookup table to grey and **User LUT** restores the original colours. These display choices leave pixel measurements unchanged. Export always runs the entire recipe.
 
-Choose **Save Macro** to bring the chain back to the home screen. **Save Macro...** there saves it to a new JSON file. **Test Counts** compares thresholds on the processed image. **Apply to macro** adds the selected threshold. **Run as batch...** processes multiple grayscale TIFFs, while **Save as batch macro...** creates a reusable Python script taking an input directory and a new output directory.
+Choose **Save Macro** to bring the chain back to the home screen. **Save Macro...** there saves it to a new JSON file. **Test Counts** compares thresholds on the processed image. **Apply to macro** adds the selected threshold. **Run as batch...** opens the batch input table, while **Save as batch macro...** creates a reusable Python script taking an input directory and a new output directory.
+
+### Run as batch
+
+1. Select **Folder of loose images**, choose a folder and click **Preview**. **Include subfolders** starts on. The filename regular expression matches the entire filename. Alternatively, select **Container file** and click **List series**. TIFF series open directly. Other microscope containers use the optional Bio-Formats reader.
+2. Check the rows to process. **Select none** clears all rows. Changing the source or filter clears the preview. The recipe uses the session's primary channel (C1 by default) and can reference other channels by number. Each time point is filtered separately. Use grayscale images or separate grayscale channels.
+3. Choose a parent folder and edit the proposed new output folder if needed. Click **Run**. The new folder contains processed TIFFs, the recipe and `Macro_Builder_Batch_Run.csv`. Subfolders are preserved. Listed series start at 1 in the table and at 0 in the CSV.
+4. **Cancel batch** stops after the current operation. Completed images and their log entries stay available. A failed image is logged and the remaining rows continue. Choose a fresh output folder for another run.
+
 
 For a live recording, select **Macro Recorder**, choose **Start over**, search for Gaussian Blur and click **Apply and record**. **Use this filter** commits the recording. **Cancel** leaves the previous macro intact. The recorder captures native commands performed inside its window. Use **Load saved macro...** to translate supported Fiji filter statements from a saved ImageJ macro.
 

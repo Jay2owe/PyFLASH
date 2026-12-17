@@ -4,7 +4,7 @@ import json
 import numpy as np
 import tifffile
 from qtpy import QtCore as C, QtGui as G, QtWidgets as W
-from . import Macro, demo_data, read_image, run_pipeline
+from . import Macro, demo_data, read_image
 from .desktop import Studio
 from .editor import button, heading, note
 
@@ -391,37 +391,9 @@ class Session(W.QWidget):
         dialog.show()
 
     def batch(self):
-        if needs_channels(self.recipe):
-            self.status.setText("Use run_pipeline with a channel mapping for each field.")
-            return
-        paths=W.QFileDialog.getOpenFileNames(self,"Select grayscale inputs","","TIFF (*.tif *.tiff)")[0]
-        if not paths:
-            return
-        folder=W.QFileDialog.getExistingDirectory(self,"Choose a parent folder")
-        if not folder:
-            return
-        name,ok=W.QInputDialog.getText(self,"New output folder","Name",text="Processed images")
-        if not ok:
-            return
-        if not name.strip() or name in (".","..") or Path(name).name!=name:
-            self.status.setText("Enter a new folder name")
-            return
-
-        def progress(done,total):
-            self.progress.setValue(done)
-            self.progress.setFormat("Writing TIFFs..." if done==total else "%v / %m images")
-            self.progress.repaint()
-
-        self.progress.setRange(0,len(paths))
-        progress(0,len(paths))
-        try:
-            source={f"{i}-{Path(p).stem}":p for i,p in enumerate(paths,1)}
-            run_pipeline(source,self.recipe,output=Path(folder)/name,progress=progress)
-            self.status.setText(f"Saved TIFFs and both recipes in {name}")
-            self.progress.setFormat("Complete")
-        except Exception as exc:
-            self.status.setText(str(exc))
-            self.progress.setFormat("Batch failed")
+        from .batch_dialog import BatchDialog
+        self.child = BatchDialog(self)
+        self.child.show()
 
     def save_batch(self):
         self.save(True)
