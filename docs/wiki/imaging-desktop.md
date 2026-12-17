@@ -176,6 +176,8 @@ After measuring, choose **Excel Summary Export**. Select **Exploratory** for ind
 
 ![Excel export options and preview of the sheets for the practice measurements](imaging-assets/excel.png)
 
+Use **Project folder...** to read the Excel presets from an existing FLASH project. Choose **Save in project...** to add your own preset for use in Fiji or Python.
+
 Open **Advanced** to change the sheets, summary columns or significance highlighting. Check the preview and choose **Export workbook...** with a new filename.
 
 ## Use the standalone MacroBuilder
