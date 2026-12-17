@@ -33,6 +33,11 @@ def paint_image(view, image, index, limits, palette):
         view.clear()
         return
     plane = np.asarray(image if image.ndim == 2 else image[index], dtype=float)
+    frame = plane_pixmap(plane, limits, palette)
+    view.setPixmap(frame.scaled(view.size(), C.Qt.KeepAspectRatio, C.Qt.SmoothTransformation))
+
+
+def plane_pixmap(plane, limits, palette):
     lo, hi = limits or (plane.min(), plane.max())
     pixels = np.ascontiguousarray(np.clip((plane-lo)*255/(hi-lo or 1), 0, 255), dtype=np.uint8)
     if hi == lo and plane.flat[0] > 0:
@@ -42,7 +47,7 @@ def paint_image(view, image, index, limits, palette):
         pixels = np.ascontiguousarray(palette[pixels])
         fmt = G.QImage.Format_RGB888
     frame = G.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], fmt).copy()
-    view.setPixmap(G.QPixmap.fromImage(frame).scaled(view.size(), C.Qt.KeepAspectRatio, C.Qt.SmoothTransformation))
+    return G.QPixmap.fromImage(frame)
 
 
 class Histogram(W.QWidget):

@@ -567,8 +567,8 @@ def test_visual_branches(studio, monkeypatch):
     assert variations.node.currentText().startswith("2.1.")
     variations.values.setText("1,2,4")
     click(variations, "Generate")
-    assert variations.grid.count() == 3
-    variations.grid.setCurrentRow(2)
+    assert variations.grid.count() == 4
+    variations.grid.setCurrentRow(3)
     click(variations, "Apply selected")
     assert canvas.key == (1, 0)
     assert e.recipe.steps[1].branch.steps[0].params["sigma"] == 4
