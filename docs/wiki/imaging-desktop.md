@@ -330,6 +330,14 @@ A missing value (`nan`) means no assignment. Check **Profiles** for empty bins a
 
 ![Six directed comparisons for three channels](imaging-assets/suite-summary.png)
 
+### Check the distance units
+
+Read **Channel 1** beside **Show result tables** before setting **Distance tolerance** or **XY radii**. The practice maps use pixels (px). A calibrated image shows the width (X), height (Y) and, for a stack, slice spacing (Z) in micrometres (µm).
+
+In this example, one pixel spans 0.25 µm along X and 0.5 µm along Y. Enter **5** for a distance of 5 µm. If you see **No calibration**, the same value means five pixels. If the calibration changes before **Run**, check the new units and adjust your distances before running again.
+
+![A stack with 0.25 µm X spacing, 0.5 µm Y spacing and 2 µm between slices](imaging-assets/suite-spacing.png)
+
 ### Change methods or add channels
 
 Choose **Back** to keep your inputs. Add `Cells-4.tif` and `Cells-5.tif` to compare all five channels. Choose **Methods... → Object colocalization → OK** to add distance, bounding box, containment and Jaccard/Dice measurements. Adjust the enabled thresholds and run again. The five practice channels produce 20 directions and 80 object rows.
