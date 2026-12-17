@@ -222,6 +222,35 @@ Open **Advanced** to change the sheets, summary columns or significance highligh
 
 ## Use the standalone MacroBuilder
 
+### Edit a filter in Fiji and Python
+
+Choose **Save Macro...** on the home screen or **Save** in the filter editor. Select **Fiji Macro Builder (*.ijm)**. In Fiji Macro Builder, load the saved macro and choose **Edit Macro**. In Python, **Load** reads the embedded filter lines, channel numbers and merge order. Edits made only to the executable text below the embedded description do not change that description.
+
+```python
+from MacroBuilder import Macro
+
+recipe = Macro.preset("Default").combine(
+    "C2", operation="subtract", branch=Macro().mean(radius=2), branch_name="Background"
+)
+recipe.save("background.ijm")
+restored = Macro.load("background.ijm")
+print(restored.steps[-1].branch_name)  # Background
+```
+
+Use channel 1 as the primary image and C2, C3 and higher for additional channels. The example subtracts the smoothed second channel from the filtered first channel. Run the macro on a copy. A single filter line changes the active image directly. A branched macro creates new windows.
+
+This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min and Max combinations. Use **JSON recipe** for shared outputs, custom channel names, filters after a merge, consecutive averages and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
+
+In **Create Macro Variations**, **Copy IJM** copies the displayed variants in order. Paste into the ImageJ macro editor and run one labelled block at a time on fresh copies of the same input. **Save preset** saves only the selected variant.
+
+![The reopened Fiji filter shows two 3D blur branches feeding a subtraction and the calculated preview](imaging-assets/macro-reopened.png)
+
+Double-click a merge to change its inputs. Consecutive merges with the same operation appear together. The primary result stays first. Select another input and choose **Move up** or **Move down**. Check the calculation before choosing **Apply merge**. **Undo** restores the previous order.
+
+![Merge editor showing which two branches are subtracted from the primary result](imaging-assets/macro-order.png)
+
+### Build a filter
+
 Open the [standalone desktop](install-imaging.md#macro-builder-alone). It starts with a seven-plane practice stack. **Use current image** returns to the image supplied at launch, or that practice stack. **Open Image/Container** chooses a file. **Open folder...** lets you pick an image from a directory. **Open Last Image/Container** reopens the last location.
 
 ![Macro Builder with the practice filter loaded and all six macro actions enabled](imaging-assets/macro-home.png)

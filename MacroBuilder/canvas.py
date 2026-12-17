@@ -326,7 +326,7 @@ class ChainCanvas(W.QScrollArea):
         dialog = W.QDialog(self)
         dialog.setWindowTitle("Edit merge")
         layout = W.QVBoxLayout(dialog)
-        layout.addWidget(note("Choose the source and operation for this branch. Use Edit graph to share earlier outputs."))
+        layout.addWidget(note("Select a branch to change its source. The operation applies to all inputs listed below."))
         channel = combo([])
         for i in range(self.editor.channel.count()):
             item = self.editor.channel
@@ -337,10 +337,72 @@ class ChainCanvas(W.QScrollArea):
         operation = combo(MERGES)
         operation.setCurrentText(step["merge"])
         layout.addWidget(row(channel, operation))
+        # A chain of adjacent like operations represents an ordered multi-input merge.
+        chain = _chain(document, key[:-1])
+        start = end = key[-1]
+        while start and chain[start-1].get("merge") == step["merge"] and "node" not in chain[start-1]:
+            start -= 1
+        while end+1 < len(chain) and chain[end+1].get("merge") == step["merge"] and "node" not in chain[end]:
+            end += 1
+        group = chain[start:end+1]
+        order = W.QListWidget()
+        order.setAccessibleName("Input order")
+        order.setMinimumWidth(310)
+        order.setFixedHeight(min(200, 30*(len(group)+1)+10))
+        order.addItem("Primary result")
+        for offset, entry in enumerate(group):
+            title = entry.get("branch_name") or f"Branch {offset+2}"
+            order.addItem(f"{title} ({source_label(entry['channel'])})")
+            order.item(offset+1).setData(C.Qt.UserRole, offset)
+        order.setCurrentRow(1+key[-1]-start)
+        hint = note("")
+        def move(delta):
+            index = order.currentRow()
+            if 1 <= index+delta < order.count():
+                item = order.takeItem(index)
+                order.insertItem(index+delta, item)
+                order.setCurrentRow(index+delta)
+                refresh()
+        up = button("Move up", lambda: move(-1))
+        down = button("Move down", lambda: move(1))
+        def refresh(*_):
+            index = order.currentRow()
+            up.setEnabled(index > 1)
+            down.setEnabled(0 < index < order.count()-1)
+            channel.setEnabled(index > 0)
+            if index > 0:
+                entry = group[order.item(index).data(C.Qt.UserRole)]
+                with C.QSignalBlocker(channel):
+                    if channel.findData(entry["channel"]) < 0:
+                        channel.addItem(source_label(entry["channel"]),entry["channel"])
+                    channel.setCurrentIndex(channel.findData(entry["channel"]))
+            separator = " minus " if operation.currentText()=="subtract" else " then "
+            hint.setText(separator.join(order.item(i).text() for i in range(order.count())))
+        def source_changed(*_):
+            index = order.currentRow()
+            if index > 0:
+                item = order.item(index)
+                offset = item.data(C.Qt.UserRole)
+                entry = group[offset]
+                entry["channel"] = channel.currentData()
+                title = entry.get("branch_name") or f"Branch {offset+2}"
+                item.setText(f"{title} ({channel.currentText()})")
+                refresh()
+        channel.currentIndexChanged.connect(source_changed)
+        operation.currentIndexChanged.connect(refresh)
+        order.currentRowChanged.connect(refresh)
+        layout.addWidget(W.QLabel("Input order"))
+        layout.addWidget(order)
+        layout.addWidget(row(up,down))
+        layout.addWidget(hint)
+        refresh()
         layout.addWidget(row(button("Cancel", dialog.reject), button("Apply merge", dialog.accept, True)))
         if dialog.exec():
-            step.update(channel=channel.currentData(), merge=operation.currentText())
-            self.commit(document, key)
+            for i in range(1,order.count()):
+                entry = group[order.item(i).data(C.Qt.UserRole)]
+                entry["merge"] = operation.currentText()
+                chain[start+i-1] = entry
+            self.commit(document, key[:-1]+(end,))
 
     def replace(self):
         if self.key[-1] < 0:

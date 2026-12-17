@@ -245,15 +245,24 @@ class Macro:
                 macro=macro.share(node)
         return macro
 
+    def to_imagej(self):
+        """Generate a Fiji macro with editable Macro Builder filter lines."""
+        from .imagej import to_imagej
+        return to_imagej(self)
+
     def save(self, path):
         self.validate_graph()
-        text = json.dumps(self.to_dict(resolved=True), indent=2, allow_nan=False)
+        if Path(path).suffix.lower() == ".ijm":
+            text = self.to_imagej().rstrip()
+        else:
+            text = json.dumps(self.to_dict(resolved=True), indent=2, allow_nan=False)
         with Path(path).open("x",encoding="utf8") as stream:
             stream.write(text+"\n")
 
     @classmethod
     def load(cls, path):
-        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf8")))
+        text = Path(path).read_text(encoding="utf-8-sig")
+        return cls.from_imagej(text) if Path(path).suffix.lower() == ".ijm" else cls.from_dict(json.loads(text))
 
     @staticmethod
     def from_imagej(text):

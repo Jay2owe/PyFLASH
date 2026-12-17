@@ -399,8 +399,9 @@ class Session(W.QWidget):
         self.save(True)
 
     def save(self,batch=False):
-        path=W.QFileDialog.getSaveFileName(self,"Save new macro","batch.py" if batch else "recipe.json",
-                                         "Python (*.py)" if batch else "JSON recipe (*.json)")[0]
+        from .imagej import save_dialog
+        path=(W.QFileDialog.getSaveFileName(self,"Save new macro","batch.py","Python (*.py)")[0]
+              if batch else save_dialog(self))
         if not path:
             return
         try:

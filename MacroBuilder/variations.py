@@ -142,8 +142,10 @@ class Variations(W.QDialog):
         self.info=note("")
         layout.addWidget(self.info)
         self.save_button=button("Save preset",self.save)
+        self.copy_ijm=button("Copy IJM",self.copy_visible)
+        self.copy_ijm.setToolTip("Copy all displayed variants as ImageJ macro text, in display order.")
         self.use=button("Apply selected",self.apply,True)
-        layout.addWidget(row(self.compare,self.montage,self.save_button,self.use,button("Cancel",self.reject)))
+        layout.addWidget(row(self.compare,self.montage,self.copy_ijm,self.save_button,self.use,button("Cancel",self.reject)))
         self.paths=[]
         self.filters=[]
         def collect(recipe,location):
@@ -174,6 +176,7 @@ class Variations(W.QDialog):
         self.compare.setEnabled(False)
         self.montage.setEnabled(False)
         self.save_button.setEnabled(False)
+        self.copy_ijm.setEnabled(False)
         self.use.setEnabled(False)
         self.info.setText("Each variant runs the whole filter on this image.")
 
@@ -308,7 +311,7 @@ class Variations(W.QDialog):
                 icon.addPixmap(thumb,G.QIcon.Selected)
                 self.grid.addItem(W.QListWidgetItem(icon,name))
             self.grid.setCurrentRow(selected)
-            for btn in (self.compare,self.montage,self.save_button,self.use):
+            for btn in (self.compare,self.montage,self.copy_ijm,self.save_button,self.use):
                 btn.setEnabled(True)
             self.info.setText("Select a tile to apply it. Ctrl-click a second tile to compare. Montage saves the displayed previews.")
         except Exception as exc:
@@ -353,9 +356,26 @@ class Variations(W.QDialog):
         except Exception as exc:
             self.info.setText(str(exc))
 
+    def copy_visible(self):
+        blocks=[]
+        try:
+            for index in range(self.grid.count()):
+                if self.grid.item(index).isHidden():
+                    continue
+                label=" ".join(self.names[index].splitlines())
+                body=self.variants[index].to_imagej().split("\n",2)[2]
+                blocks.append(f"// VARIANT: {label}\n{body}")
+        except ValueError as exc:
+            self.info.setText(str(exc))
+            return
+        if blocks:
+            W.QApplication.clipboard().setText("\n".join(blocks))
+            self.info.setText(f"Copied {len(blocks)} variants. Run one block at a time on the original image.")
+
     def save(self):
         if self.grid.currentRow()>=0:
-            path=W.QFileDialog.getSaveFileName(self,"Save a new recipe","variant.json","JSON recipe (*.json)")[0]
+            from .imagej import save_dialog
+            path=save_dialog(self)
             if path:
                 try:
                     self.variants[self.grid.currentRow()].save(path)

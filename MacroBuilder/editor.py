@@ -455,7 +455,7 @@ class MacroEditor(W.QWidget):
             self.branch_name.setText(f"{len(self.branch.steps)} steps on this branch")
 
     def load_branch(self):
-        path=W.QFileDialog.getOpenFileName(self,"Open branch recipe","","JSON recipe (*.json)")[0]
+        path=W.QFileDialog.getOpenFileName(self,"Open branch recipe","","Recipe or ImageJ filters (*.json *.ijm)")[0]
         if path:
             try:
                 self.branch=Macro.load(path)
@@ -464,7 +464,8 @@ class MacroEditor(W.QWidget):
                 self.error.emit(str(exc))
 
     def save(self):
-        path=W.QFileDialog.getSaveFileName(self,"Save a new recipe","recipe.json","JSON recipe (*.json)")[0]
+        from .imagej import save_dialog
+        path=save_dialog(self)
         if path:
             try:
                 self.recipe.save(path)

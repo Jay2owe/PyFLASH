@@ -53,6 +53,9 @@ def imagej_commands():
 
 def from_imagej(text):
     """Read literal, line-oriented filters. Never evaluate expressions or window actions."""
+    if re.search(r"(?m)^[ \t]*// @ihf-dag", text):
+        from .imagej import read_graph
+        return read_graph(text)
     titles=imagej_commands()
     result=Macro()
     pending=None

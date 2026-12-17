@@ -49,6 +49,12 @@ def test_variations(tmp_path,monkeypatch):
         from qtpy.QtGui import QIcon
         icon=v.grid.item(0).icon()
         assert icon.pixmap(v.grid.iconSize(),QIcon.Selected).toImage()==icon.pixmap(v.grid.iconSize()).toImage()
+        v.copy_ijm.click()
+        blocks=W.QApplication.clipboard().text().split("// VARIANT: ")[1:]
+        assert len(blocks)==4
+        for label, block in zip(v.names, blocks):
+            assert block.startswith(" ".join(label.splitlines())+"\n")
+            assert 'run("Gaussian Blur..."' in block
         capture(v,"sweep")
         v.mip.click()
         v.grid.setCurrentRow(2)

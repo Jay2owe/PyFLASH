@@ -153,7 +153,10 @@ def test_open_reopen_and_batch(session,monkeypatch,tmp_path):
     np.testing.assert_allclose(tifffile.imread(next((tmp_path/"batch").glob("*.tif"))),h.recipe.run(a))
     click(dialog,"Run")
     assert "exists" in dialog.status.text()
+    closed=[]
+    dialog.finished.connect(closed.append)
     click(dialog,"Close")
+    assert closed == [W.QDialog.Rejected]
     script=tmp_path/"batch.py"
     monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *_:(str(script),""))
     click(h,"Save as batch macro...")

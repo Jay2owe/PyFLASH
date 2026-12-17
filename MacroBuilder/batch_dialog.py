@@ -200,7 +200,7 @@ class BatchDialog(W.QDialog):
     def launch(self, function, *args):
         self.job = Worker(self, function, *args)
         self.job.progress.connect(self.update_progress)
-        self.job.finished.connect(self.done)
+        self.job.finished.connect(self.worker_finished)
         self.controls()
         self.job.start()
 
@@ -209,7 +209,7 @@ class BatchDialog(W.QDialog):
         if self.cancel_button.isEnabled():
             self.status.setText(f"{done} of {self.progress.maximum()} completed.  {name}")
 
-    def done(self):
+    def worker_finished(self):
         job, self.job = self.job, None
         job.deleteLater()
         if job.function is jobs.discover:

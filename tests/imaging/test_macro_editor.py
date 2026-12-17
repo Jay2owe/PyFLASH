@@ -66,6 +66,125 @@ def capture(window, name):
         assert window.grab().save(str(Path(dest)/(name+".png")))
 
 
+
+def test_fiji_editor_exchange(studio, tmp_path, monkeypatch):
+    from qtpy import QtWidgets as W
+    path = tmp_path/"exchange.ijm"
+    editor = studio.editor
+    original = Macro.preset("Diffuse objects (3D)").without(2)
+    editor.set_recipe(original, reset=True)
+    monkeypatch.setattr(W.QFileDialog, "getSaveFileName",
+                        lambda *a: (str(path.with_suffix("")), "Fiji Macro Builder (*.ijm)"))
+    editor.save()
+    assert path.read_text().startswith("// @ihf-dag")
+    editor.set_recipe(Macro().add(value=3), reset=True)
+    monkeypatch.setattr(W.QFileDialog, "getOpenFileName", lambda *a: (str(path), ""))
+    editor.load()
+    image = np.arange(360.).reshape(4, 9, 10)
+    np.testing.assert_allclose(editor.recipe.run(image), original.run(image))
+    from qtpy.QtTest import QTest
+    assert studio.timer.isActive()
+    for _ in range(100):
+        QTest.qWait(10)
+        if not studio.timer.isActive():
+            break
+    assert not studio.timer.isActive()
+    np.testing.assert_allclose(studio.output, original.run(studio.input))
+    capture(studio, "fiji-reopened")
+
+
+def test_fiji_graph_roundtrip(tmp_path):
+    import json
+    recipe = Macro.preset("Default").combine("C2", operation="subtract",
+        branch=Macro().mean(radius=2), branch_name="Background")
+    path = tmp_path/"filter.ijm"
+    recipe.save(path)
+    with pytest.raises(FileExistsError):
+        recipe.save(path)
+    first, data, body = path.read_text().split("\n", 2)
+    graph = json.loads(data[3:])
+    assert graph["lines"][0]["ops"][1]["args"] == "rolling=20 stack"
+    assert 'imageCalculator("Subtract create stack", mb_line_1, mb_line_2)' in body
+    loaded = Macro.load(path)
+    assert loaded.steps[-1].branch_name == "Background"
+    image = np.arange(80.).reshape(8,10)
+    channels = {"C2":image[::-1]}
+    np.testing.assert_allclose(loaded.run(image, channels=channels), recipe.run(image, channels=channels))
+    graph["lines"].append(dict(id="third", name="Third", sourceChannel=1, ops=[]))
+    graph["combiners"][0]["inputs"].append("third")
+    def translate():
+        return Macro.from_imagej(first+"\n// "+json.dumps(graph)+"\nexit();")
+    np.testing.assert_allclose(translate().run(image, channels=channels), loaded.run(image, channels=channels)-image)
+    graph["lines"][0]["ops"][0]["type"] = "UNKNOWN"
+    with pytest.raises(ValueError, match="Unsupported Fiji"):
+        translate()
+    for unsupported in (recipe.gaussian(), Macro().threshold(), Macro().combine("Red", operation="add")):
+        with pytest.raises(ValueError, match="JSON"):
+            unsupported.save(tmp_path/"invalid.ijm")
+        assert not (tmp_path/"invalid.ijm").exists()
+
+
+
+def test_released_fiji_loader(tmp_path):
+    """Check actual Java import and re-export when the released jar is available."""
+    import subprocess
+    jar = os.environ.get("MACRO_BUILDER_JAR")
+    if not jar:
+        pytest.skip("Set MACRO_BUILDER_JAR for the released Fiji reader")
+    probe = tmp_path/"ReadMacro.java"
+    probe.write_text("""
+import java.nio.file.*;
+import macro.builder.image.dag.*;
+class ReadMacro {
+    public static void main(String[] args) throws Exception {
+        DagIR graph = IjmToDagLoader.loadEmbeddedDag(Files.readString(Path.of(args[0])));
+        if (graph == null || graph.lines.size()!=2 || graph.combiners.size()!=1 ||
+            graph.lines.get(1).sourceChannel!=2 || graph.lines.get(0).ops.size()!=3 ||
+            !graph.lines.get(1).name.equals("Reference")) throw new AssertionError();
+        Files.writeString(Path.of(args[1]), DagToIjmEmitter.emit(graph));
+    }
+}
+""", encoding="utf8")
+    recipe = Macro.preset("Default").combine("C2", operation="subtract",
+        branch=Macro().gaussian_3d(), branch_name="Reference")
+    saved, reopened = tmp_path/"python.ijm", tmp_path/"fiji.ijm"
+    recipe.save(saved)
+    subprocess.run(["java", "-Djava.awt.headless=true", "-cp", jar, str(probe),
+                    str(saved), str(reopened)], check=True, timeout=45,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert Macro.load(reopened).to_dict(resolved=True) == recipe.to_dict(resolved=True)
+
+
+def test_merge_order(studio):
+    from qtpy import QtCore as C, QtWidgets as W
+    e = studio.editor
+    first = Macro().add(value=2)
+    second = Macro().add(value=4)
+    recipe = Macro().multiply(value=3).combine("@input", operation="subtract", branch=first,
+                    branch_name="First").combine("@input", operation="subtract", branch=second,
+                    branch_name="Second")
+    e.set_recipe(recipe, reset=True)
+    seen = []
+    def order():
+        dialog = W.QApplication.activeModalWidget()
+        try:
+            inputs = dialog.findChild(W.QListWidget)
+            inputs.setCurrentRow(2)
+            click(dialog, "Move up")
+            seen.append(inputs.item(1).text())
+            capture(dialog, "merge-order")
+            click(dialog, "Apply merge")
+        finally:
+            if dialog.isVisible():
+                dialog.reject()
+    C.QTimer.singleShot(0, order)
+    e.canvas.edit((2,))
+    assert seen == ["Second (@input)"]
+    assert [s.branch_name for s in e.recipe.steps[1:]] == ["Second","First"]
+    e.undo()
+    assert e.recipe.to_dict() == recipe.to_dict()
+
+
 def test_visual_branches(studio, monkeypatch):
     from qtpy import QtCore as C, QtWidgets as W
     from qtpy.QtTest import QTest

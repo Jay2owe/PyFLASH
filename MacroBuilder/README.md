@@ -57,6 +57,29 @@ macro-run --recipe particles.json --output masks a.tif b.tif
 
 Each new folder contains processed TIFFs, a JSON recipe and Python code defining the recipe. Preserve the source images for raw intensity measurement and calibration. Standalone TIFF export records axes. PyFLASH field batch export also records physical spacing. Existing outputs are protected.
 
+Double-click a merge to edit its inputs. Consecutive merges with the same operation appear together. Select a branch and choose **Move up** or **Move down**. The primary result stays first. Check the displayed calculation before choosing **Apply merge**. **Undo** restores the previous order.
+
+## Edit a filter in Fiji and Python
+
+Choose **Save Macro...** on the home screen or **Save** in the filter editor. Select **Fiji Macro Builder (*.ijm)**. In Fiji Macro Builder, load the saved macro and choose **Edit Macro**. In Python, **Load** reads the embedded filter lines, channel numbers and merge order. Edits made only to the executable text below the embedded description do not change that description.
+
+```python
+from MacroBuilder import Macro
+
+recipe = Macro.preset("Default").combine(
+    "C2", operation="subtract", branch=Macro().mean(radius=2), branch_name="Background"
+)
+recipe.save("background.ijm")
+restored = Macro.load("background.ijm")
+print(restored.steps[-1].branch_name)  # Background
+```
+
+Use channel 1 as the primary image and C2, C3 and higher for additional channels. The example subtracts the smoothed second channel from the filtered first channel. Run the macro on a copy. A single filter line changes the active image directly. A branched macro creates new windows.
+
+This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min and Max combinations. Use **JSON recipe** for shared outputs, custom channel names, filters after a merge, consecutive averages and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
+
+In **Create Macro Variations**, **Copy IJM** copies the displayed variants in order. Paste into the ImageJ macro editor and run one labelled block at a time on fresh copies of the same input. **Save preset** saves only the selected variant.
+
 ## ImageJ import
 
 Use **Load** for a JSON recipe or a text file ending in .ijm. `Macro.from_imagej(text)` translates literal supported filter calls, one per line, and explicit threshold-to-mask sequences. Imported operations apply to the whole stack. No external scripts run. ImageJ display scaling, active windows, arbitrary loops, user functions, third-party plugins and all ImageJ-specific rounding rules are outside this translator. Compare masks and intensities on known images before changing an established analysis.
