@@ -349,8 +349,23 @@ Deconvolution uses a model of how a point of light spreads across pixels to esti
 
 - **Native · reflected edges** runs Richardson–Lucy on data mirrored at the boundary.
 - **Native · Fourier** treats opposite edges as neighbours. Check structures near the edges carefully. Choose **Richardson-Lucy** for iterative restoration, **Richardson-Lucy + TV** for total variation regularization, or **Landweber** for iterative least squares. Compare iterations and regularization in **Create variations...**.
-- **Wiener** and **Tikhonov-Miller** apply regularized inverse filters directly. They can produce negative values. These two modes give different results from FLASH 5.4.0 with DeconvolutionLab2 2.1.2. In the reference example, the Java Wiener command returned the input and the Tikhonov command stopped at the initial estimate. Avoid pooling measurements across those implementations.
+- **Wiener** and **Tikhonov-Miller** apply regularized inverse filters directly. They can produce negative values. Choose **FLASH 5.4.0 replay** below to compare an earlier result.
 - **Strict Nyquist** blocks restoration if the image is under-sampled for the optical settings. Use measured spacing and a physical optical model. **Reuse matching cached outputs** reuses a matching preview while this dialog stays open.
+
+### Compare an earlier FLASH restoration
+
+Use **FLASH 5.4.0 replay** only to check previous results from FLASH 5.4.0 with DeconvolutionLab2 2.1.2. Use **Native · Fourier** for a new Wiener or Tikhonov-Miller restoration.
+
+1. Choose **Nuclei**, set **Engine** to **FLASH 5.4.0 replay** and choose **Wiener**. Click **Preview channel**. **Input copy** reproduces the unchanged input returned by that command.
+2. Click **Select all**, switch **Configure channel** to **Signal** and choose **FLASH 5.4.0 replay** and **Tikhonov-Miller**. Set the same blur model and spacing used for the original analysis. Click **Preview**. **Initial estimate** shows the first backprojection before any solver iterations. It may look blurrier than the raw image.
+
+![The Nuclei copy and the Signal initial estimate beside their original images](imaging-assets/restoration-replay.png)
+
+3. To compare Wiener results, click **Back to settings**, switch **Configure channel** to **Nuclei** and click **Create variations...**. Tick **Engine**, select **Native · Fourier** and **FLASH 5.4.0 replay**, tick **Regularization** and click **Generate grid**. Only the native filter changes with regularization. The grid shows the input copy once.
+
+![Three native Wiener strengths and a single comparison copy from FLASH replay](imaging-assets/restoration-replay-grid.png)
+
+Running a batch adds separate channels labelled **FLASH 5.4.0 input copy** or **FLASH 5.4.0 initial estimate**. PyFLASH keeps your original channels and excludes the comparison copies from automatic substitution in intensity analysis. Avoid pooling measurements across the two engines.
 
 ## Prepare and count
 
