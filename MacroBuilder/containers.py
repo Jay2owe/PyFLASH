@@ -28,17 +28,20 @@ def _read(path,folder,series,frame):
     reader=jpype.JClass("loci.formats.ImageReader")()
     tools=jpype.JClass("loci.formats.FormatTools")
     try:
-        if series>=0:
-            metadata=jpype.JClass("loci.formats.MetadataTools").createOMEXMLMetadata()
-            reader.setMetadataStore(metadata)
+        metadata=jpype.JClass("loci.formats.MetadataTools").createOMEXMLMetadata()
+        reader.setMetadataStore(metadata)
         reader.setId(str(path))
         if series<0:
             shapes=[]
+            names=[]
             for i in range(reader.getSeriesCount()):
                 reader.setSeries(i)
+                names.append(str(metadata.getImageName(i) or "").strip())
                 shapes.append([reader.getSizeT(),reader.getSizeZ(),reader.getSizeC(),
                                reader.getSizeY(),reader.getSizeX()])
-            (folder/"series.json").write_text(json.dumps(shapes),encoding="utf8")
+            if names==[path.name+" #1"]:
+                names[0]=path.name
+            (folder/"series.json").write_text(json.dumps([shapes,names]),encoding="utf8")
             return
         reader.setSeries(series)
         unit=jpype.JClass("ome.units.UNITS").MICROMETER
@@ -68,8 +71,16 @@ def _read(path,folder,series,frame):
         reader.close()
 
 
-def read_container(path,series=-1,frame=0,*,with_spacing=False):
-    """List series shapes as TZCYX, or load a selected CZYX array. Indices start at zero."""
+def list_series(path):
+    """Return TZCYX shapes and image titles from the same Bio-Formats session."""
+    return read_container(path,with_names=True)
+
+
+def read_container(path,series=-1,frame=0,*,with_spacing=False,with_names=False):
+    """List series shapes as TZCYX, or load a selected CZYX array. Indices start at zero.
+
+    With with_names=True, listing returns (shapes, series names) in reader order.
+    """
     with TemporaryDirectory(prefix="macro-reader-") as tmp:
         folder=Path(tmp)
         proc=subprocess.run([sys.executable,str(Path(__file__).resolve()),str(Path(path).resolve()),
@@ -79,7 +90,8 @@ def read_container(path,series=-1,frame=0,*,with_spacing=False):
             error=folder/"error.txt"
             raise ValueError(error.read_text(encoding="utf8") if error.exists() else "Bio-Formats failed to open the image.")
         if series<0:
-            return json.loads((folder/"series.json").read_text(encoding="utf8"))
+            shapes,names=json.loads((folder/"series.json").read_text(encoding="utf8"))
+            return (shapes,names) if with_names else shapes
         stack=np.load(folder/"stack.npy",allow_pickle=False)
         if with_spacing:
             return stack,tuple(json.loads((folder/"spacing.json").read_text(encoding="utf8")))

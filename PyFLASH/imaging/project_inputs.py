@@ -87,9 +87,13 @@ def inspect_file(path):
             return [Source(path,i,len(tif.series),dict(zip(s.axes,s.shape)).get("T",1),s.axes,s.shape,
                            (s.name or "") if len(tif.series)>1 else "")
                     for i,s in enumerate(tif.series)]
-    from MacroBuilder.containers import read_container
-    shapes=read_container(path)
-    return [Source(path,i,len(shapes),shape[0],"",tuple(shape)) for i,shape in enumerate(shapes)]
+    from MacroBuilder import containers
+    if hasattr(containers,"list_series"):
+        shapes,names=containers.list_series(path)
+    else:  # Earlier MacroBuilder installations expose only sizes.
+        shapes=containers.read_container(path)
+        names=[""]*len(shapes)
+    return [Source(path,i,len(shapes),shape[0],"",tuple(shape),names[i]) for i,shape in enumerate(shapes)]
 
 
 def condition_folder(label):

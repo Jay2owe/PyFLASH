@@ -214,7 +214,12 @@ class Builder(W.QDialog):
                     for src in sources:
                         i=self.table.rowCount()
                         self.table.insertRow(i)
-                        values=["",str(file.relative_to(root)),str(src.index+1),"1",animal,side,"Whole image",condition]
+                        series=str(src.index+1)
+                        if src.series_name:
+                            series+=f"   {src.series_name}"
+                            width=self.table.fontMetrics().horizontalAdvance(series)+24
+                            self.table.setColumnWidth(2,max(self.table.columnWidth(2),min(240,width)))
+                        values=["",str(file.relative_to(root)),series,"1",animal,side,"Whole image",condition]
                         for j,text in enumerate(values+[""]*(len(self.axes)+1)):
                             cell=W.QTableWidgetItem(text)
                             if j<3:
@@ -222,7 +227,7 @@ class Builder(W.QDialog):
                             if j==0:
                                 cell.setData(Q.Qt.UserRole,src)
                                 cell.setCheckState(Q.Qt.Checked)
-                            cell.setToolTip(f"{file}\n{src.axes or 'TZCYX'} {src.shape}    Frames 1 to {src.frames}")
+                            cell.setToolTip(f"{file}\nSeries {series}\n{src.axes or 'TZCYX'} {src.shape}    Frames 1 to {src.frames}")
                             self.table.setItem(i,j,cell)
         self.refresh()
         if errors:

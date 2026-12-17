@@ -32,11 +32,11 @@ class ImageSelection:
         return self.read_tiff(path)
 
     def read_series(self,path):
-        from .containers import read_container
-        shapes=read_container(path)
+        from .containers import read_container,list_series
+        shapes,names=list_series(path)
         ix=0
         if len(shapes)>1:
-            choices=[f"{i+1}   {x} × {y}   C {c}   Z {z}   T {t}" for i,(t,z,c,y,x) in enumerate(shapes)]
+            choices=[f"{i+1}   {names[i]}   {x} × {y}   C {c}   Z {z}   T {t}" for i,(t,z,c,y,x) in enumerate(shapes)]
             choice,ok=W.QInputDialog.getItem(self,"Select image","Series",choices,0,False)
             if not ok:
                 return
@@ -48,7 +48,10 @@ class ImageSelection:
                 return
         stack,self.source_spacing=read_container(path,ix,frame-1,with_spacing=True)
         channels={f"C{i}":read_image(a[0] if len(a)==1 else a) for i,a in enumerate(stack,1)}
-        return channels,f"{path.name}   Series {ix+1}   T {frame}"
+        title=names[ix] or path.name
+        if title!=path.name and not title.startswith(path.name+" #"):
+            title=f"{path.name}   {title}"
+        return channels,f"{title}   Series {ix+1}   T {frame}"
 
     def read_tiff(self,path):
         name=path.name

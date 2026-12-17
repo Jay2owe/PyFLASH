@@ -76,7 +76,7 @@ class Session(W.QWidget,ImageSelection):
     def __init__(self,image=None):
         super().__init__()
         self.setWindowTitle("Macro Builder")
-        self.resize(980,470)
+        self.resize(980,520)
         self.settings=session_settings()
         self.recipe=Macro()
         self.channels={}
@@ -235,6 +235,8 @@ class Session(W.QWidget,ImageSelection):
         preferred=self.settings.value("primary","C1")
         self.primary=(preferred if preferred in channels else "C1") if channels else "@input"
         self.name.setText(name+"  ·  "+" × ".join(map(str,array.shape)))
+        self.name.setToolTip(self.name.text())
+        self.name.setMinimumHeight(self.name.heightForWidth(self.name.width()))
         self.status.setText("Select a workflow or load a saved macro.")
         self.progress.setValue(0)
         self.progress.setFormat("Idle")
