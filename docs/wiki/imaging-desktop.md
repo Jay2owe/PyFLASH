@@ -215,6 +215,16 @@ Repeat the exercise with **Objects from → Label image** and `Labels.tif`. Posi
 
 Use matching single-channel TIFFs and plain rectangular, oval, polygon or freehand area selections. A numbered selection applies to its slice only. With multiple regions an object qualifies if its centre lies inside any one of them. **Save project** retains the selected labels. To change which objects qualify, reopen the original inputs.
 
+### Profile objects from Fiji's ROI Manager
+
+In Fiji, add each object's outline to the ROI Manager. Draw an optional region on the active image. In **Profile individual images...**, choose **ROI set file** under **Objects from**, then **From Fiji...**. [Connect the picker to Fiji](#use-images-already-open-in-fiji).
+
+Choose **ROI Manager** for **Object ROI set** and the image to measure for **Raw 1**. For a subset of objects, choose **Active selection** for the region. Choose **Use selected → Profile settings... → Measure**.
+
+![Two object outlines from the ROI Manager, a separate active selection and one signal image](imaging-assets/profile-live.png)
+
+Each outline becomes one object in manager order. To use a numbered image instead, choose **Label image** before opening the picker.
+
 ## Profile a folder of labelled images
 
 [Download two synthetic samples](imaging-assets/profile-practice.zip) and extract all six TIFFs into one folder. Each sample has a label image defining the objects, a measurement image and a second channel called Blue.
@@ -278,6 +288,18 @@ Choose **Back** to keep your inputs. Add `Cells-4.tif` and `Cells-5.tif` to comp
 For intensity comparisons, use the first three label images again and supply `Signal-1.tif`, `Signal-2.tif` and `Signal-3.tif` in the matching rows. Choose **Methods... → Intensity colocalization → OK** and **Run**. Read **whole** for the whole-image comparison and **spatial** for individual objects. Pearson correlation for the first pair is approximately 0.7693.
 
 ![Whole-image intensity measurements](imaging-assets/suite-whole.png)
+
+### Use images already open in Fiji
+
+1. Open the first two **Cells** and **Signal** images from the [practice set](imaging-assets/colocalization-practice.zip) in Fiji. To reproduce the example below, draw a rectangle at x = 6, y = 3, width = 13, height = 30 on the active image.
+2. In **Object Colocalization Suite**, choose **From Fiji... → Copy path**. In Fiji choose **File → Open**, paste the path and open the script. Choose **Run** in the Script Editor. Leave the images open.
+3. Match each **Cells** image to its **Signal** image. Check the labels before running. The picker initially suggests the first two open images or the previously used label titles. Choose **Active selection** under **Region**. **ROI Manager** uses all the listed outlines together.
+
+![Two Fiji label windows, their matching intensity windows and the active selection](imaging-assets/suite-live.png)
+
+4. Choose **Use selected**. Follow the method choices in [Measure a selected region](#measure-a-selected-region). The rectangle gives the same 390 pixels as `Left.zip`.
+
+The picker copies single-channel images and depth stacks. Split multi-channel images and select one time point first. Selections come from the moment you run the script. Reconnect to pick up edits or new windows. The copies expire when you close the input dialog. Keep the original data for repeat runs.
 
 ### Measure a selected region
 
