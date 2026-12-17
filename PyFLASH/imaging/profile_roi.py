@@ -92,10 +92,35 @@ def _toggle(mask,points):
             mask[row,start:end]^=True
 
 
+def _polygon(roi):
+    from roifile import ROI_OPTIONS
+    points=roi.coordinates()
+    if not roi.options & ROI_OPTIONS.SPLINE_FIT:
+        return points.astype(float)
+    from scipy.interpolate import CubicSpline
+    # PolygonRoi.fitSpline uses the square root of chord length for knot
+    # spacing. SplineFitter extends each end by up to seven wrapped points.
+    if len(points)<3 or not np.isfinite(points).all():
+        raise ValueError("The fitted polygon needs at least three finite points.")
+    closed=np.vstack((points,points[0])).astype(np.float32)
+    length=np.sqrt(np.sum(np.diff(closed,axis=0)**2,axis=1).astype(float))
+    perimeter=length.sum()
+    if not np.isfinite(perimeter) or perimeter>2_000_000:
+        raise ValueError("The fitted polygon is too large to sample safely.")
+    count=max(100,int(perimeter/2))
+    knots=np.zeros(len(closed),np.float32)
+    knots[1:]=np.maximum(.001,np.sqrt(length)).astype(np.float32).cumsum()
+    n=min(7,len(points))
+    extended=np.r_[knots[-n-1:-1]-knots[-1],knots,knots[1:n+1]+knots[-1]]
+    values=np.vstack((closed[-n-1:-1],closed,closed[1:n+1]))
+    fit=CubicSpline(extended,values,bc_type="natural")
+    return fit(np.linspace(0,float(knots[-1]),count)).astype(np.float32).astype(float)
+
+
 def _area(roi,height,width):
-    from roifile import ROI_TYPE
+    from roifile import ROI_TYPE, ROI_OPTIONS
     kind=roi.roitype
-    if roi.subtype or roi.rounded_rect_arc_size or roi.options & 1:
+    if roi.subtype or roi.rounded_rect_arc_size or (roi.options & ROI_OPTIONS.SPLINE_FIT and kind!=ROI_TYPE.POLYGON):
         raise ValueError("Convert spline or special selections to plain area outlines in ImageJ.")
     mask=np.zeros((height,width),bool)
     if roi.shape_roi_size:
@@ -111,7 +136,7 @@ def _area(roi,height,width):
             else:
                 target[:]=((2*x+1-a-c)/(c-a))**2+((2*y+1-b-d)/(d-b))**2<=1
     elif kind in (ROI_TYPE.POLYGON,ROI_TYPE.FREEHAND,ROI_TYPE.TRACED):
-        _toggle(mask,roi.coordinates().astype(float))
+        _toggle(mask,_polygon(roi))
     else:
         raise ValueError("Choose an area such as a rectangle, oval or polygon. Lines and points have no area.")
     return mask

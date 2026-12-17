@@ -101,6 +101,23 @@ def test_released_roi(tmp_path):
         assert bool(expected[0,11,12])!=hole
         np.testing.assert_array_equal(roi_map(saved,expected.shape),expected)
         np.testing.assert_array_equal(roi_map(encoded,expected.shape,region=True),expected>0)
+    for scale in (1,9):
+        vertices=np.array([[5,9],[10,4],[18,6],[28,10],[26,17],[11,19]])*scale
+        fitted=J("ij.gui.PolygonRoi")(jpype.JArray(jpype.JInt)(vertices[:,0]),
+            jpype.JArray(jpype.JInt)(vertices[:,1]),len(vertices),rectangle.POLYGON)
+        fitted.fitSpline()
+        saved=tmp_path/f"Spline{scale}.roi"
+        J("ij.io.RoiEncoder")(str(saved)).write(fitted)
+        encoded=archive(tmp_path/"Spline.zip",ImagejRoi.frombytes(saved.read_bytes()))
+        canvas=J("ij.IJ").createImage("Spline","8-bit black",34*scale,24*scale,1)
+        image=inputs.labelsFromRoiSet(canvas,str(encoded))
+        expected=np.asarray(image.getProcessor().getPixels()).reshape(24*scale,34*scale)
+        np.testing.assert_array_equal(roi_map(saved,expected.shape),expected)
+        from PyFLASH.imaging.colocalization_region import Region
+        domain=Region(saved,expected.shape,None)
+        box=J("ij.io.RoiDecoder")(str(saved)).getRoi().getBounds()
+        assert domain.lo.tolist()==[box.y,box.x]
+        assert domain.hi.tolist()==[box.y+box.height,box.x+box.width]
     objects,region=sample(tmp_path)
     result=inputs.labelsFromRoiSet(ref,str(objects))
     expected=np.stack([np.asarray(result.getStack().getPixels(z)).reshape(24,34)

@@ -213,7 +213,7 @@ Repeat the exercise with **Objects from → Label image** and `Labels.tif`. Posi
 
 ![A label image with the same region and channels](imaging-assets/profile-labels.png)
 
-Use matching single-channel TIFFs and rectangular, oval, polygon, freehand or composite selections. Composite selections can contain curved edges, separate islands and holes. Pixels inside a hole stay unselected. Convert splines to polygon outlines in Fiji before loading them. A numbered selection applies to its slice only. With multiple regions an object qualifies if its centre lies inside any one of them. **Save project** retains the selected labels. To change which objects qualify, reopen the original inputs.
+Use matching single-channel TIFFs and rectangular, oval, polygon, freehand or composite selections. Composite selections can contain curved edges, separate islands and holes. Pixels inside a hole stay unselected. Spline-fitted polygons load directly. For a spline fitted to a freehand selection, convert it to a polygon in Fiji first. A numbered selection applies to its slice only. With multiple regions an object qualifies if its centre lies inside any one of them. **Save project** retains the selected labels. To change which objects qualify, reopen the original inputs.
 
 ### Profile objects from Fiji's ROI Manager
 
@@ -316,7 +316,7 @@ The picker copies single-channel images and depth stacks. Split multi-channel im
 
 For a stack, whole-image intensity respects ordinary ImageJ slice positions. Territories extend the combined outlines through the stack. Spatial curves use the bounding rectangle of the outlines and the centres projected onto the image plane. For an irregular outline, that rectangle can include centres outside the outline.
 
-Choose an ImageJ `.roi` file or a `.zip` collection. For ovals, territories follow the edges of the selected pixels. Composite selections preserve curved edges, holes and separate islands. Each island gets its own territories, so a cell across a gap cannot claim part of another island. For spline-fitted polygons, choose **Fiji plugin**.
+Choose an ImageJ `.roi` file or a `.zip` collection. For ovals, territories follow the edges of the selected pixels. Composite selections preserve curved edges, holes and separate islands. Each island gets its own territories, so a cell across a gap cannot claim part of another island. Spline-fitted polygons load directly. For spline-fitted freehand selections, choose **Fiji plugin**.
 
 Reopening the window restores the last successful run's inputs and methods. Replace or clear missing paths. Choose a fresh output folder for each export. Closing without running leaves your previous choices intact.
 

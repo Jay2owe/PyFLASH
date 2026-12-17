@@ -6,7 +6,7 @@ from ObjectColocalizationSuite.metrics import intensity, spatial_curves
 from ObjectColocalizationSuite import _nearest, _territory
 from ObjectSegmentation import measure_objects
 
-from .profile_roi import _area, _outlines, _rings
+from .profile_roi import _area, _outlines, _polygon, _rings
 
 
 class Region:
@@ -34,7 +34,12 @@ class Region:
                     self.mask|=area
             else:
                 self.mask|=area
-            bounds.append([roi.top,roi.left,roi.bottom,roi.right])
+            from roifile import ROI_OPTIONS
+            if roi.options & ROI_OPTIONS.SPLINE_FIT:
+                points=_polygon(roi)[:,::-1]
+                bounds.append(np.r_[np.floor(points.min(axis=0)),np.ceil(points.max(axis=0))].astype(int))
+            else:
+                bounds.append([roi.top,roi.left,roi.bottom,roi.right])
         if not self.mask.any():
             raise ValueError("The selected region does not overlap any image pixels.")
         bounds=np.asarray(bounds)
@@ -66,7 +71,7 @@ class Region:
                 right=mask.shape[1]-mask[:,::-1].argmax(axis=1)[rows]
                 polygon=s.union_all(s.box(left,rows,right,rows+1))
             else:
-                polygon=s.Polygon(roi.coordinates())
+                polygon=s.Polygon(_polygon(roi))
             if not polygon.is_valid:
                 raise ValueError("Use a region without crossing edges.")
             parts.append(polygon)
