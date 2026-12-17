@@ -1,5 +1,8 @@
 """Standalone Test Counts, with synthetic fields and real offscreen Qt controls."""
 import csv
+import json
+import subprocess
+import sys
 import os
 from pathlib import Path
 import time
@@ -17,6 +20,29 @@ from qtpy.QtTest import QTest
 from MacroBuilder import Macro, demo_data
 from MacroBuilder.desktop import Studio
 from MacroBuilder.counts import Counts, MODES, METHODS, COUNTERS, VALUE, shootout, _plateau, _load_reference
+
+
+def java_read(path):
+    """Optionally exercise the released plugin's own readers in an isolated JVM."""
+    if not os.environ.get("MACRO_BUILDER_JAR"):
+        return
+    code="""
+import jpype, os, sys
+from pathlib import Path
+ij=next((Path(os.environ["FIJI_HOME"])/"jars").glob("ij-1*.jar"))
+jpype.startJVM("-Djava.awt.headless=true","-Xmx192m",classpath=[os.environ["MACRO_BUILDER_JAR"],str(ij)])
+source=jpype.JClass("java.io.File")(sys.argv[1])
+if sys.argv[1].endswith(".csv"):
+    data=jpype.JClass("macro.builder.analysis.BatchHeatmapModel").fromCsv(source)
+    print(data.rowCount())
+else:
+    data=jpype.JClass("macro.builder.analysis.TestCountsManifest").read(source)
+    print(data.toJson())
+"""
+    proc=subprocess.run([sys.executable,"-c",code,str(path)],capture_output=True,encoding="utf8",
+                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),timeout=30)
+    assert proc.returncode==0,proc.stderr
+    return json.loads(proc.stdout)
 
 
 @pytest.fixture
@@ -46,6 +72,9 @@ def capture(widget,name):
         widget.resize(width,height)
         QTest.qWait(50)
         assert widget.width()==width
+        if isinstance(widget,Counts) and widget.table.currentItem():
+            rect=widget.table.visualItemRect(widget.table.currentItem())
+            assert rect.top()>=0 and rect.bottom()<widget.table.viewport().height(),(name,rect)
         for button in widget.findChildren(W.QPushButton):
             if button.isVisible() and button.window() is widget:
                 pos = button.mapTo(widget,C.QPoint(0,0))
@@ -149,12 +178,35 @@ def test_grid_interaction(dialog,tmp_path,monkeypatch):
     with path.open(encoding="utf8") as f:
         rows = list(csv.DictReader(f))
     assert len(rows)==12 and rows[1]["fragility_score"] and rows[1]["separation"]
+    sidecar=path.with_suffix(".testcounts.json")
+    raw=json.loads(sidecar.read_text(encoding="utf8"))
+    assert raw["settings"]["maxSize"]=="Infinity"
+    assert raw["clickFit"]["points"]==raw["settings"]["clickPoints"]
+    assert raw["chosenVariant"]["source"]=="CLICK_FIT"
+    assert raw["results"][2]["fragilityRangeMin"]==d.results[2]["fragility_range_min"]
+    checked=java_read(sidecar)
+    if checked:
+        assert checked["chosenVariant"]["thresholdValue"]==pytest.approx(raw["clickFit"]["thresholdValue"])
+        assert checked["clickFit"]["points"]==raw["clickFit"]["points"]
+        assert len(checked["results"])==12
     d.mode.setCurrentIndex(2)
-    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(path.with_suffix(".json")),""))
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(sidecar),""))
     click(d,"Load sidecar...")
     assert d.mode.currentIndex()==0 and d.results and d.data is None
-    assert d.table.rowCount()==len(d.results) and not d.apply_button.isEnabled()
+    assert d.table.rowCount()==len(d.results) and d.apply_button.isEnabled()
+    assert d.selected()["Variant"]=="Click-fit"
+    assert not d.chart.isVisible()
+    d.preview()
+    assert d.viewer is None
     capture(d,"counts-restored")
+    click(d,"Copy recommended value")
+    assert float(W.QApplication.clipboard().text())==d.winner()[VALUE]
+    click(d,"Copy methods paragraph")
+    assert "gaussian" in W.QApplication.clipboard().text()
+    restored=tmp_path/"restored.csv"
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *a:(str(restored),""))
+    click(d,"Export CSV...")
+    assert json.loads(restored.with_suffix(".testcounts.json").read_text(encoding="utf8"))==raw
     assert d.studio.editor.recipe.steps[-1].name=="gaussian"
 
 
@@ -174,6 +226,13 @@ def test_fixed_and_auto(dialog,tmp_path,monkeypatch):
     assert len(d.results)==12,d.status.text()
     assert d.winner()["f1"]>0
     capture(d,"reference")
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *a:(str(tmp_path/"scores.csv"),""))
+    click(d,"Export CSV...")
+    target=tmp_path/"scores.testcounts.json"
+    parsed=java_read(target) or json.loads(target.read_text(encoding="utf8"))
+    assert parsed["groundTruth"]["path"]==str(path)
+    assert parsed["settings"]["groundTruthObjectCount"]==2
+    assert parsed["settings"]["groundTruthSourceFormat"]=="CSV_POINTS"
     d.accessible.setChecked(True)
     click(d,"Open mask preview")
     d.viewer.slice.setValue(1)
@@ -200,6 +259,12 @@ def test_batch(dialog,tmp_path,monkeypatch):
     while d.job is not None and time.monotonic()<end:
         QTest.qWait(20)
     assert len(d.batch_results)==20,d.status.text()
+    assert d.viewer.isVisible()
+    with Path(output).open(encoding="utf8") as stream:
+        rows=list(csv.DictReader(stream))
+    assert all(r["status"]=="SUCCESS" and not r["series_index"] for r in rows)
+    assert all(0<=float(r["coverage"])<=1 and r["counting_mode"]=="PARTICLES_2D" for r in rows)
+    assert java_read(output) in (None,2)
     monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(output,""))
     click(d,"Open batch heatmap...")
     table = d.viewer.findChild(W.QTableWidget)
@@ -248,11 +313,57 @@ def test_channels_and_series(dialog,tmp_path,monkeypatch):
     assert table.rowCount()==4 and table.columnCount()==10
     assert all(table.item(r,i).text().isnumeric() for r in range(4) for i in range(10))
     assert table.item(0,1).toolTip()!=table.item(3,1).toolTip()
+    normalise=d.viewer.findChild(W.QCheckBox)
+    normalise.click()
+    assert normalise.isChecked()
     capture(d.viewer,"batch-channels")
+    cell=table.item(3,3)
+    table.scrollToItem(cell)
+    QTest.mouseClick(table.viewport(),C.Qt.LeftButton,pos=table.visualItemRect(cell).center())
+    QTest.qWait(20)
+    assert d.viewer.mask.isVisible()
+    assert np.array_equal(d.viewer.mask.data,d.studio.editor.recipe.run(data//2))
+    assert str(cell.text())+" objects" in d.viewer.mask.status.text()
+    capture(d.viewer.mask,"batch-mask")
+    assert java_read(dest) in (None,4)
+
+
+def test_folder_channel_discovery(dialog,tmp_path,monkeypatch):
+    d=dialog
+    data=demo_data()
+    tifffile.imwrite(tmp_path/"a.ome.tif",np.stack([data,data//2]),metadata={"axes":"CZYX"},photometric="minisblack")
+    tifffile.imwrite(tmp_path/"b.tif",data,photometric="minisblack")
+    (tmp_path/"c.tif").write_bytes(b"broken")
+    dest=tmp_path/"folder.csv"
+    monkeypatch.setattr(W.QFileDialog,"getExistingDirectory",lambda *a:str(tmp_path))
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *a:(str(dest),""))
+    checked=[]
+    def choose():
+        prompt=W.QApplication.activeModalWidget()
+        if prompt:
+            for b in prompt.findChildren(W.QCheckBox):
+                checked.append(b.text())
+                b.setChecked(True)
+            prompt.accept()
+    C.QTimer.singleShot(50,choose)
+    click(d,"Run folder...")
+    end=time.monotonic()+45
+    while d.job is not None and time.monotonic()<end:
+        QTest.qWait(20)
+    assert checked==["C1","C2"],d.status.text()
+    with dest.open(encoding="utf8") as f:
+        rows=list(csv.DictReader(f))
+    good=[r for r in rows if r["status"]=="SUCCESS"]
+    failures=[r for r in rows if r["status"]=="FAILED"]
+    assert len(good)==30 and len(failures)==2
+    assert failures[0]["channel_index"]=="2" and "Missing channel" in failures[0]["error"]
+    assert failures[1]["title"]=="c.tif" and failures[1]["error"]
+    assert good[0]["channels"]=="2" and good[0]["series_index"]=="0"
+    assert tuple(int(good[0][k]) for k in ("slices","height","width"))==data.shape
+    assert d.viewer.isVisible()
 
 
 def test_java_sidecar(dialog,tmp_path,monkeypatch):
-    import json
     path = tmp_path/"parameters.json"
     path.write_text(json.dumps(dict(schemaVersion=1,results=[dict(variant="Saved",thresholdValue=50,count=4,
              coverage=0.25,recommended=True,agreement=0.9)],settings=dict(countingMode="OBJECTS_3D",
@@ -265,7 +376,31 @@ def test_java_sidecar(dialog,tmp_path,monkeypatch):
     assert not dialog.preview_button.isEnabled() and dialog.data is None
     click(dialog,"Run")
     assert [r[VALUE] for r in dialog.results]==[50,100]
+    assert dialog.chart.isVisible()
     assert dialog.results[0]["Count mode"]==COUNTERS[1]
+
+
+def test_java_dark_saved_threshold(dialog,tmp_path,monkeypatch):
+    path=tmp_path/"dark.testcounts.json"
+    path.write_text(json.dumps(dict(schemaVersion=1,results=[dict(variant="Otsu",source="AUTO",
+        thresholdValue=42,count=6,coverage=.1)],settings=dict(countingMode="PARTICLES_2D",
+        thresholdMode="AUTO_METHODS",autoMethods=["Otsu"],minSize=0,maxSize="Infinity",darkBackground=False))))
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(path),""))
+    click(dialog,"Load sidecar...")
+    original=dialog.studio.editor.recipe.run(dialog.studio.input)
+    click(dialog,"Apply to macro")
+    assert np.array_equal(dialog.studio.editor.recipe.run(dialog.studio.input),original<=42)
+    assert dialog.results[0]["Count mode"]==COUNTERS[0]
+
+
+def test_time_series_stack_order(tmp_path):
+    from MacroBuilder.counts import batch_stacks
+    source=np.arange(2*3*2*10*8,dtype=np.uint16).reshape(2,3,2,10,8)
+    path=tmp_path/"frames.ome.tif"
+    tifffile.imwrite(path,source,metadata={"axes":"TZCYX"},photometric="minisblack")
+    [(series,pixels,frames)]=list(batch_stacks(path))
+    assert (series,frames)==(0,2)
+    assert np.array_equal(pixels[1],source[:,:,1].reshape(6,10,8))
 
 
 def test_cell_counter_and_region_references(tmp_path):

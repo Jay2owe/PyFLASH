@@ -1,5 +1,7 @@
 """Test Counts, the standalone threshold comparison for the current filter chain."""
 import csv
+from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -269,6 +271,74 @@ def _csv_rows(rows):
                for key in CSV_COLUMNS]
 
 
+_JAVA_MODES = ("AUTO_GRID","AUTO_METHODS","FIXED_VALUES","AUTO_AND_FIXED")
+_JAVA_COUNTERS = ("PARTICLES_2D","OBJECTS_3D")
+_RESULT_FIELDS = {"thresholdValue":VALUE,"count":"Count","meanSize":"Mean size","precision":"precision",
+                  "recall":"recall","f1":"f1","separation":"Separation","distinctness":"Distinctness",
+                  "fragility":"Fragility","agreement":"Agreement","fragilityRangeMin":"fragility_range_min",
+                  "fragilityRangeMax":"fragility_range_max"}
+
+
+def _manifest(owner):
+    """Java TestCountsManifest v1 plus the recipe needed by the native editor."""
+    from . import __version__
+    if owner.data is None:
+        payload=owner.saved_payload.copy()
+        if payload.get("schemaVersion")==1:
+            selected=owner.selected()
+            for index,row in enumerate(owner.results):
+                if row is selected and "Count" in row:
+                    payload["chosenVariant"]=payload["results"][index]
+                    break
+        return payload
+    cfg = owner.settings
+    counting = _JAVA_COUNTERS[COUNTERS.index(cfg["counting"])]
+    settings = dict(countingMode=counting,thresholdMode=_JAVA_MODES[MODES.index(cfg["mode"])],
+                    autoMethods=cfg["auto"],fixedThresholds=cfg["fixed"],gridSteps=cfg["steps"],
+                    minSize=cfg["min_size"],maxSize="Infinity" if math.isinf(cfg["max_size"]) else cfg["max_size"],
+                    darkBackground=cfg["bright"],channelsToSweep=[owner.run_channel],
+                    runFragilityChecks=cfg["fragility"])
+    recipe = owner.recipe.to_dict(resolved=True)
+    digest = sha256(json.dumps(recipe,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    payload = dict(schemaVersion=1,pluginVersion=f"MacroBuilder Python {__version__}",fijiVersion="native",
+                   timestamp=datetime.now(timezone.utc).isoformat(),imageSource="in-memory:"+owner.run_name,
+                   macroSource={"sha256":digest},settings=settings,results=[],pythonRecipe=recipe)
+    if owner.reference is not None:
+        title=owner.ref_name.text()
+        kind={"ROI Manager":"ROI_MANAGER"}.get(title)
+        suffix=Path(title).suffix.lower()
+        kind=kind or {".xml":"CELL_COUNTER_XML",".zip":"ROI_SET",".roi":"ROI_SET",
+                      ".csv":"CSV_POINTS",".txt":"CSV_POINTS"}.get(suffix,"LABEL_IMAGE")
+        ref=owner.reference
+        count=len(ref) if isinstance(ref,list) else len(np.unique(ref[ref>0]))
+        settings.update(groundTruthSourceFormat=kind,groundTruthSourceName=title,groundTruthObjectCount=count)
+        payload["groundTruth"]=owner.reference_source or "in-memory:"+title
+    selected = owner.selected()
+    if not selected or "Count" not in selected:
+        selected = owner.winner()
+    _,lo,hi=owner.chart.hist
+    for row in owner.results:
+        name=row["Variant"]
+        source=("CLICK_FIT" if "points" in row else "GRID" if name.startswith("Grid ") else
+                "FIXED" if name.startswith(("Pinned ","Fixed ")) else "AUTO")
+        raw=dict(variant=name,source=source,countingMode=counting,thresholdLabel=_format(row.get(VALUE)),
+                 imageMinimum=lo,imageMaximum=hi,status="SUCCESS" if "Count" in row else "FAILED")
+        raw.update({key:row[key2] for key,key2 in _RESULT_FIELDS.items() if row.get(key2) is not None})
+        if "Count" in row:
+            raw["coverage"]=row["Coverage %"]/100
+        else:
+            raw["error"]=row["Status"]
+        if row["Status"].startswith("Recommended"):
+            raw.update(recommended=True,recommendationReason=row["Status"].removeprefix("Recommended "))
+        if source=="CLICK_FIT":
+            settings["clickPoints"]=row["points"]
+            payload["clickFit"]=dict(points=row["points"],thresholdValue=row[VALUE],variant=name)
+        payload["results"].append(raw)
+        if row is selected:
+            payload["chosenVariant"]=raw
+    return payload
+
+
 def saved_results(payload,counting):
     """Restore table values without applying saved measurements to new pixels."""
     rows=payload.get("results",[])
@@ -279,16 +349,14 @@ def saved_results(payload,counting):
             raise ValueError("Invalid comparison row.")
         return rows
     restored=[]
-    keys={"thresholdValue":VALUE,"count":"Count","meanSize":"Mean size","precision":"precision",
-          "recall":"recall","f1":"f1","separation":"Separation","distinctness":"Distinctness",
-          "fragility":"Fragility","agreement":"Agreement"}
     for raw in rows:
         status=raw.get("error") or raw.get("status") or "OK"
         if raw.get("recommended"):
             status="Recommended "+(raw.get("recommendationReason") or "in saved comparison")
-        result={"Variant":raw.get("variant") or raw.get("thresholdLabel",""),
+        dark=raw.get("source")=="AUTO" and not payload["settings"]["darkBackground"]
+        result={"Variant":raw.get("variant") or raw.get("thresholdLabel",""),"dark":dark,
                 "Count mode":counting,"Status":str(status)}
-        for src,dst in keys.items():
+        for src,dst in _RESULT_FIELDS.items():
             if raw.get(src) is not None:
                 result[dst]=int(raw[src]) if src=="count" else float(raw[src])
         if raw.get("coverage") is not None:
@@ -479,7 +547,7 @@ class _Plane(W.QLabel):
 
 
 class _Mask(W.QDialog):
-    def __init__(self,owner,kind):
+    def __init__(self,owner,kind,batch=None):
         super().__init__(owner)
         self.setWindowTitle(kind)
         self.resize(740,560)
@@ -490,6 +558,9 @@ class _Mask(W.QDialog):
         self.reference = owner.reference
         self.selected = owner.selected() or {}
         self.consensus = owner.consensus
+        if batch is not None:
+            self.data,self.settings,self.selected=batch
+            self.reference=self.consensus=None
         self.clicks = []
         layout = W.QVBoxLayout(self)
         self.plane = _Plane()
@@ -560,6 +631,7 @@ class _Mask(W.QDialog):
         stable = [p for p in candidates if abs(p[1]-median)<=.25*median]
         best = max(stable or candidates,key=lambda p:(p[0],-abs(p[1]-median)))
         self.owner.pin(best[2],"Click-fit")
+        self.owner.results[-1]["points"]=[[p[-1],p[-2],p[0]+1 if len(p)==3 else 1] for p in self.clicks]
         self.accept()
 
     def resizeEvent(self,event):
@@ -608,27 +680,79 @@ class _Mask(W.QDialog):
         self.plane.setPixmap(G.QPixmap.fromImage(q).scaled(self.plane.size(),C.Qt.KeepAspectRatio))
 
 
-def batch_stacks(path):
-    """Yield zero-based series and CZYX pixels for one input at a time."""
+_BATCH_FIELDS = ("file title width height channels slices frames counting_mode variant "
+                 "threshold_value count mean_size coverage range_min range_max status error "
+                 "series_index channel_index precision recall f1 agreement_score fragility_score dark_objects").split()
+_BITMAPS = (".png",".jpg",".jpeg",".bmp",".gif")
+
+
+def _batch_record(name,r,settings):
+    success="Count" in r
+    record={key:r.get(key,"") for key in _BATCH_FIELDS}
+    record.update(file=name,title=Path(name).name,counting_mode=_JAVA_COUNTERS[COUNTERS.index(settings["counting"])],
+                  variant=r.get("Variant",""),threshold_value=r.get(VALUE),count=r.get("Count"),
+                  mean_size=r.get("Mean size"),coverage=r["Coverage %"]/100 if success else "",
+                  status="SUCCESS" if success else "FAILED",error="" if success else r["Status"],
+                  agreement_score=r.get("Agreement"),fragility_score=r.get("Fragility"),dark_objects=r.get("dark"))
+    return record
+
+
+def _channels_in_file(path):
     import tifffile
     from .containers import read_container
+    ext=Path(path).suffix.lower()
+    if ext in _BITMAPS:
+        return 1
+    if ext in (".tif",".tiff"):
+        with tifffile.TiffFile(path) as tif:
+            return max(dict(zip(s.axes,s.shape)).get("C",1) for s in tif.series)
+    return max(shape[2] for shape in read_container(path))
+
+
+def batch_stacks(path):
+    """Yield series, channel stacks and frame count in ImageJ stack order.
+
+    The Java ObjectCounter operates on stack indices, with depth varying
+    faster than time. Preserve both original dimensions in the batch CSV.
+    """
+    import tifffile
+    from .containers import read_container
+    if Path(path).suffix.lower() in _BITMAPS:
+        from PIL import Image
+        with Image.open(path) as image:
+            if getattr(image,"n_frames",1)>1 or image.mode not in ("L","I","I;16","1","F"):
+                raise ValueError("Select a single grayscale image.")
+            yield "",np.asarray(image)[None,...],1
+        return
     if Path(path).suffix.lower() not in (".tif",".tiff"):
         for index,shape in enumerate(read_container(path)):
-            if shape[0]!=1:
-                raise ValueError("Select a single time point before batch comparison.")
-            yield index,read_container(path,index)
+            frames=shape[0]
+            first=read_container(path,index)
+            if frames==1:
+                yield index,first,frames
+                continue
+            c,z,h,w=first.shape
+            stack=np.empty((c,z*frames,h,w),dtype=first.dtype)
+            stack[:,:z]=first
+            for frame in range(1,frames):
+                stack[:,frame*z:(frame+1)*z]=read_container(path,index,frame)
+            yield index,stack,frames
         return
     with tifffile.TiffFile(path) as tif:
         for index,series in enumerate(tif.series):
             axes=series.axes
-            if axes not in ("YX","ZYX","QYX","IYX","CYX","CZYX","ZCYX"):
-                raise ValueError(f"Expected grayscale channels and one time point, found {axes}.")
-            pixels=series.asarray()
-            if "C" in axes:
-                pixels=np.moveaxis(pixels,axes.index("C"),0)
-            else:
-                pixels=pixels[None,...]
-            yield index,pixels
+            if axes in ("QYX","IYX"):
+                axes="ZYX"
+            if not axes.endswith("YX") or not set(axes[:-2])<=set("TCZ") or len(set(axes))!=len(axes):
+                raise ValueError(f"Expected grayscale channels, found {axes}.")
+            shape=dict(zip(axes,series.shape))
+            frames=shape.get("T",1)
+            order=[axes.index(axis) for axis in "CTZYX" if axis in axes]
+            pixels=series.asarray().transpose(order)
+            size=(shape.get("C",1),frames*shape.get("Z",1),shape["Y"],shape["X"])
+            pixels=pixels.reshape(size) if "Z" in axes or "T" in axes else pixels.reshape(size[0],*size[-2:])
+            container=len(tif.series)>1 or str(path).lower().endswith((".ome.tiff",".ome.tif"))
+            yield index if container else "",pixels,frames
 
 
 class _Batch(C.QThread):
@@ -649,7 +773,10 @@ class _Batch(C.QThread):
             if self.cancel.is_set():
                 return
             try:
-                for series,pixels in batch_stacks(path):
+                for series,pixels,frames in batch_stacks(path):
+                    metadata=dict(series_index=series,width=pixels.shape[-1],height=pixels.shape[-2],
+                                  channels=len(pixels),slices=pixels.shape[1]//frames if pixels.ndim==4 else 1,frames=frames)
+                    missing=False
                     source={f"C{j}":read_image(a) for j,a in enumerate(pixels,1)}
                     for channel in self.channels:
                         if self.cancel.is_set():
@@ -657,20 +784,25 @@ class _Batch(C.QThread):
                         try:
                             key=f"C{channel}"
                             if key not in source:
-                                raise ValueError(f"Missing channel {key}")
+                                if missing:
+                                    continue
+                                missing=True
+                                raise ValueError(f"Missing channel {key}. Image contains {len(source)} channel(s).")
                             data=self.recipe.run(source[key],channels=source)
                             rows,_=shootout(data,self.settings,cancel=self.cancel)
+                            for result in rows:
+                                result.update(range_min=float(data.min()),range_max=float(data.max()))
                         except InterruptedError:
                             return
                         except Exception as exc:
                             rows=[{"Variant":"Failed","Status":str(exc)}]
                         for result in rows:
-                            result.update(series_index=series,channel_index=channel)
+                            result.update(metadata,channel_index=channel)
                             self.results.append((str(path),result))
             except InterruptedError:
                 return
             except Exception as exc:
-                self.results.append((str(path),{"Variant":"Failed","Status":str(exc)}))
+                self.results.append((str(path),{"Variant":"Failed","Status":str(exc),"channel_index":self.channels[0]}))
             self.progress.emit(round((i+1)*100/len(self.files)),Path(path).name)
 
 
@@ -699,6 +831,9 @@ class Counts(W.QDialog):
         self.recipe = None
         self.settings = {}
         self.batch_results = []
+        self.saved_channels = []
+        self.saved_payload = {}
+        self.reference_source = None
         root = W.QVBoxLayout(self)
         root.setSpacing(5)
         self.ref_name = note("no reference")
@@ -759,7 +894,7 @@ class Counts(W.QDialog):
         self.table.cellDoubleClicked.connect(lambda *_:self.preview())
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
-        self.table.setVerticalScrollMode(W.QAbstractItemView.ScrollPerItem)
+        self.table.setVerticalScrollMode(W.QAbstractItemView.ScrollPerPixel)
         self.table.setItemDelegate(_Scores(self.table))
         root.addWidget(self.table,3)
         self.status = note("Choose settings, then run the comparison.")
@@ -779,6 +914,7 @@ class Counts(W.QDialog):
         self.export_button = button("Export CSV...",self.export)
         self.recommend_button = button("Copy recommended value",self.copy_recommended)
         self.batch_button = button("Run batch...",self.batch)
+        self.folder_button = button("Run folder...",lambda:self.batch(folder=True))
         self.heatmap_button = button("Open batch heatmap...",self.heatmap)
         self.cancel_button = button("Cancel batch",self.cancel_batch)
         self.run_button = button("Run",self.run,True)
@@ -788,7 +924,7 @@ class Counts(W.QDialog):
         root.addWidget(row(self.preview_button,self.fit_button,self.scrub_button,
                            self.apply_button,self.sidecar_button))
         root.addWidget(row(self.methods_button,self.consensus_button,self.export_button,self.recommend_button))
-        root.addWidget(row(self.batch_button,self.heatmap_button,self.cancel_button,self.run_button,close))
+        root.addWidget(row(self.batch_button,self.folder_button,self.heatmap_button,self.cancel_button,self.run_button,close))
         self.mode.currentIndexChanged.connect(self.update_controls)
         self.steps.valueChanged.connect(self.update_controls)
         self.quality.toggled.connect(self.populate)
@@ -822,6 +958,7 @@ class Counts(W.QDialog):
         self.accessible.setEnabled(self.job is None and self.reference is not None)
         self.run_button.setEnabled(self.job is None)
         self.batch_button.setEnabled(self.job is None)
+        self.folder_button.setEnabled(self.job is None)
         self.cancel_button.setEnabled(self.job is not None)
         self.selection_changed()
 
@@ -860,12 +997,15 @@ class Counts(W.QDialog):
         selected = self.selected()
         good = selected is not None and "Count" in selected
         enabled = self.data is not None and self.job is None
-        for control in (self.preview_button,self.apply_button,self.methods_button):
-            control.setEnabled(enabled and good)
-        for control in (self.fit_button,self.scrub_button,self.export_button):
+        usable = self.job is None and good and selected.get(VALUE) is not None
+        self.preview_button.setEnabled(enabled and good)
+        self.apply_button.setEnabled(usable)
+        self.methods_button.setEnabled(usable and "Coverage %" in selected)
+        self.export_button.setEnabled(self.job is None and bool(self.results))
+        for control in (self.fit_button,self.scrub_button):
             control.setEnabled(enabled)
         self.consensus_button.setEnabled(enabled and self.consensus is not None)
-        self.recommend_button.setEnabled(enabled and self.winner() is not None)
+        self.recommend_button.setEnabled(self.job is None and (self.winner() or {}).get(VALUE) is not None)
         self.chart.selected = selected.get(VALUE) if good else None
         self.chart.update()
 
@@ -914,6 +1054,7 @@ class Counts(W.QDialog):
             if self.results:
                 self.table.selectRow(index)
                 self.table.scrollToItem(self.table.item(index,0),W.QAbstractItemView.PositionAtCenter)
+        self.chart.setVisible(self.data is not None or not self.results)
         self.chart.rows = self.results if self.data is not None else []
         self.selection_changed()
         self.reveal_selected()
@@ -926,7 +1067,8 @@ class Counts(W.QDialog):
     def resizeEvent(self,event):
         super().resizeEvent(event)
         if hasattr(self,"table"):
-            self.reveal_selected()
+            # The horizontal scrollbar can reduce the viewport after the window resize.
+            C.QTimer.singleShot(0,self.reveal_selected)
 
     def run(self):
         try:
@@ -939,6 +1081,10 @@ class Counts(W.QDialog):
             self.close_preview()
             self.data,self.settings,self.recipe = data,settings,recipe
             self.results,self.consensus = results,consensus
+            primary=self.studio.primary.currentText()
+            self.run_name=self.studio.name.text() if hasattr(self.studio,"name") else "Macro Builder"
+            self.saved_payload={}
+            self.run_channel=int(primary[1:]) if primary.startswith("C") and primary[1:].isdigit() else 1
             self.chart.hist = _histogram(data)
             self.range.setText(f"Macro output range: {data.min():g} to {data.max():g}")
             self.table.clearSelection()
@@ -964,7 +1110,7 @@ class Counts(W.QDialog):
             self.viewer = None
 
     def preview(self):
-        if self.selected() and "Count" in self.selected():
+        if self.preview_button.isEnabled() and self.selected() and "Count" in self.selected():
             self.view("Test Counts mask preview")
 
     def view(self,title):
@@ -987,7 +1133,7 @@ class Counts(W.QDialog):
         if self.studio.editor.recipe.to_dict()!=self.recipe.to_dict():
             self.status.setText("The filter chain changed. Run again before applying.")
             return
-        if result["dark"]:
+        if result.get("dark"):
             recipe = self.recipe.threshold_range(low=-float(np.finfo(float).max),high=result[VALUE])
         else:
             recipe = self.recipe.threshold_range(low=result[VALUE],high=float(np.finfo(float).max))
@@ -1001,10 +1147,12 @@ class Counts(W.QDialog):
     def copy_methods(self):
         r = self.selected()
         cfg = self.settings
-        bound = "at or below" if r["dark"] else "at or above"
+        bound = "at or below" if r.get("dark") else "at or above"
         units = "pixels" if cfg["counting"]==COUNTERS[0] else "voxels"
         chain = ", ".join(s.name for s in self.recipe.steps) or "unfiltered input"
-        text = (f"Macro Builder applied {chain}. {cfg['counting']} were identified at intensities "
+        source=(f"Macro Builder applied {chain}." if self.data is not None or "pythonRecipe" in self.saved_payload
+                else "Counts were loaded from a saved Macro Builder comparison.")
+        text = (f"{source} {cfg['counting']} were identified at intensities "
                 f"{bound} {r[VALUE]:g} using {r['Variant']}. The accepted size range was "
                 f"{cfg['min_size']:g} to {cfg['max_size']:g} {units}. "
                 f"The analysis retained {r['Count']} objects with {r['Coverage %']:.3g}% coverage.")
@@ -1013,6 +1161,7 @@ class Counts(W.QDialog):
 
     def set_reference(self,reference,title="no reference"):
         self.reference = reference
+        self.reference_source = None
         self.ref_name.setText(title)
         self.update_controls()
         self.close_preview()
@@ -1031,6 +1180,7 @@ class Counts(W.QDialog):
                 path = Path(name)
                 shape = self.studio.editor.recipe.run(self.studio.input,channels=self.studio.channels).shape
                 self.set_reference(_load_reference(path,shape),path.name)
+                self.reference_source={"path":str(path.resolve())}
             except Exception as exc:
                 self.status.setText(str(exc))
 
@@ -1041,14 +1191,10 @@ class Counts(W.QDialog):
             return
         try:
             path = Path(name).with_suffix(".csv")
-            sidecar = path.with_suffix(".json")
+            sidecar = path.with_suffix(".testcounts.json")
             if sidecar.exists() or path.exists():
                 raise ValueError("Choose a new filename for the CSV and its settings.")
-            cfg = self.settings.copy()
-            if math.isinf(cfg["max_size"]):
-                cfg["max_size"] = "Infinity"
-            payload = dict(schema="macro-builder-counts/1",settings=cfg,recipe=self.recipe.to_dict(resolved=True),
-                           results=self.results,reference=self.ref_name.text() if self.reference is not None else None)
+            payload = _manifest(self)
             text = json.dumps(payload,allow_nan=False,indent=2,default=lambda scalar:scalar.item())
             with path.open("x",encoding="utf8",newline="") as stream:
                 writer = csv.writer(stream)
@@ -1070,13 +1216,14 @@ class Counts(W.QDialog):
                     recipe = Macro.from_dict(payload["recipe"])
                 elif payload.get("schemaVersion")==1:
                     raw = payload["settings"]
-                    mode = ("AUTO_GRID","AUTO_METHODS","FIXED_VALUES","AUTO_AND_FIXED").index(raw["thresholdMode"])
-                    counter = ("PARTICLES_2D","OBJECTS_3D").index(raw["countingMode"])
+                    mode = _JAVA_MODES.index(raw["thresholdMode"])
+                    counter = _JAVA_COUNTERS.index(raw["countingMode"])
                     cfg = dict(counting=COUNTERS[counter],mode=MODES[mode],steps=raw.get("gridSteps",10),
                                auto=raw.get("autoMethods",METHODS),fixed=raw.get("fixedThresholds",[]),
                                min_size=raw["minSize"],max_size=raw["maxSize"],bright=raw["darkBackground"],
                                fragility=raw.get("runFragilityChecks",True))
-                    recipe = self.studio.editor.recipe
+                    recipe = (Macro.from_dict(payload["pythonRecipe"]) if "pythonRecipe" in payload
+                              else self.studio.editor.recipe)
                 else:
                     raise ValueError("Choose a Macro Builder Test Counts settings file.")
                 recipe.validate_graph()
@@ -1092,27 +1239,56 @@ class Counts(W.QDialog):
                 self.maximum.setText(str(cfg["max_size"]))
                 self.bright.setChecked(bool(cfg["bright"]))
                 self.fragility.setChecked(bool(cfg["fragility"]))
-                self.current_settings()
+                settings=self.current_settings()
                 if recipe is not self.studio.editor.recipe:
                     self.studio.editor.set_recipe(recipe)
-                self.set_reference(None)
-                action = "Java settings loaded for the current macro." if "schemaVersion" in payload else "Settings and macro loaded."
+                ground=payload.get("groundTruth")
+                # Retain a reference the user already opened, never follow an arbitrary file from JSON.
+                if self.reference_source and self.reference_source==ground:
+                    old_source=self.reference_source
+                    self.set_reference(self.reference,self.ref_name.text())
+                    self.reference_source=old_source
+                else:
+                    self.set_reference(None)
+                self.settings,self.recipe=settings,recipe
+                self.saved_payload=payload
+                self.saved_channels=payload["settings"].get("channelsToSweep",[])
+                action = ("Java settings loaded for the current macro."
+                          if "schemaVersion" in payload and "pythonRecipe" not in payload else "Settings and macro loaded.")
                 if rows:
                     self.results=rows
                     self.populate()
-                    self.range.setText("Saved results only. Run to measure the current image.")
+                    chosen=payload.get("chosenVariant") or {}
+                    for i,raw in enumerate(payload["results"]):
+                        if chosen and raw.get("variant")==chosen.get("variant") and (
+                                "thresholdValue" not in chosen or chosen["thresholdValue"]==raw.get("thresholdValue")):
+                            self.table.selectRow(i)
+                            self.reveal_selected()
+                            break
+                    source=payload.get("imageSource")
+                    label=Path(source["path"]).name if isinstance(source,dict) and source.get("path") else ""
+                    self.range.setText(f"Saved results{(' for '+label) if label else ''}. Run to measure the current image.")
                     self.progress.setFormat("Sidecar loaded")
                     self.progress.setValue(100)
                 reference=payload.get("reference") or payload.get("settings",{}).get("groundTruthSourceName")
-                prompt=f" Reload reference {Path(reference).name} before running." if reference else " Select Run to update."
+                prompt=(f" Reload reference {Path(reference).name} before running."
+                        if reference and self.reference is None else " Select Run to update.")
                 self.status.setText(action+prompt)
             except Exception as exc:
                 self.status.setText(str(exc))
 
-    def choose_channels(self):
+    def choose_channels(self,files):
         keys=[int(k[1:]) for k in self.studio.channels if k.startswith("C") and k[1:].isdigit()]
-        if len(keys)<2:
-            return keys or [1]
+        maximum=max([1,*keys])
+        for path in files:
+            try:
+                maximum=max(maximum,_channels_in_file(path))
+            except Exception:
+                # Keep unreadable inputs in the batch so the CSV records the failure.
+                pass
+        if maximum==1:
+            return [1]
+        keys=range(1,maximum+1)
         primary=self.studio.primary.currentText()
         if primary=="@input":
             primary="C1"
@@ -1121,9 +1297,12 @@ class Counts(W.QDialog):
         layout=W.QVBoxLayout(dialog)
         layout.addWidget(note(f"Primary channel: {primary}"))
         choices={i:W.QCheckBox(f"C{i}") for i in sorted(keys)}
-        for box in choices.values():
-            box.setChecked(box.text()==primary)
-        layout.addWidget(row(*choices.values()))
+        preferred=set(self.saved_channels).intersection(keys)
+        grid=W.QGridLayout()
+        for i,box in choices.items():
+            box.setChecked(i in preferred if preferred else box.text()==primary)
+            grid.addWidget(box,(i-1)//8,(i-1)%8)
+        layout.addLayout(grid)
         ok=button("OK",dialog.accept,True)
         layout.addWidget(row(button("Cancel",dialog.reject),ok))
         def refresh():
@@ -1135,19 +1314,29 @@ class Counts(W.QDialog):
             return [i for i,box in choices.items() if box.isChecked()]
         return []
 
-    def batch(self):
+    def batch(self,folder=False):
         from .session import CONTAINERS
         try:
             settings = self.current_settings()
-            patterns=" ".join("*"+ext for ext in CONTAINERS)
-            files = W.QFileDialog.getOpenFileNames(self,"Choose batch images","",
-                                                    f"Images (*.tif *.tiff {patterns})")[0]
+            extensions=(".tif",".tiff",".ics",".ids",*_BITMAPS,*CONTAINERS)
+            patterns=" ".join("*"+ext for ext in extensions)
+            if folder:
+                parent=W.QFileDialog.getExistingDirectory(self,"Choose batch folder")
+                if not parent:
+                    return
+                files=sorted((str(p) for p in Path(parent).iterdir()
+                              if p.is_file() and p.suffix.lower() in extensions),key=str.casefold)
+                if not files:
+                    raise ValueError("No supported images in that folder.")
+            else:
+                files = W.QFileDialog.getOpenFileNames(self,"Choose batch images","",f"Images ({patterns})")[0]
             if not files:
                 return
-            channels=self.choose_channels()
+            files=list(dict.fromkeys(str(Path(f).resolve()) for f in files))
+            channels=self.choose_channels(files)
             if not channels:
                 return
-            name = W.QFileDialog.getSaveFileName(self,"Save Batch Count Shootout CSV","Batch_counts.csv","CSV files (*.csv)")[0]
+            name = W.QFileDialog.getSaveFileName(self,"Save Batch Count Shootout CSV","Macro_Builder_Batch_Count_Shootout.csv","CSV files (*.csv)")[0]
             if not name:
                 return
             self.batch_path = Path(name).with_suffix(".csv")
@@ -1177,12 +1366,15 @@ class Counts(W.QDialog):
         else:
             try:
                 with self.batch_path.open("x",encoding="utf8",newline="") as stream:
-                    writer = csv.writer(stream)
-                    writer.writerow(["file","series_index","channel_index",*(key.lower().replace(" ","_") for key in CSV_COLUMNS)])
-                    for name,r in job.results:
-                        writer.writerow([name,r.get("series_index",""),r.get("channel_index",""),*next(_csv_rows([r]))])
+                    writer = csv.DictWriter(stream,fieldnames=_BATCH_FIELDS)
+                    writer.writeheader()
+                    writer.writerows(_batch_record(name,r,job.settings) for name,r in job.results)
                 self.batch_results = job.results
-                self.status.setText(f"Saved {len(job.files)} image comparisons in {self.batch_path.name}.")
+                self.batch_context=(self.batch_path,job.recipe,job.settings,set(job.files))
+                failed=sum("Count" not in r for _,r in job.results)
+                self.status.setText(f"Saved {len(job.results)} rows in {self.batch_path.name}. {failed} failed.")
+                if len(job.results)>failed:
+                    self.heatmap(str(self.batch_path))
             except Exception as exc:
                 self.status.setText(str(exc))
         job.deleteLater()
@@ -1192,9 +1384,9 @@ class Counts(W.QDialog):
             self.job.cancel.set()
             self.status.setText("Cancelling after the current filter step.")
 
-    def heatmap(self):
+    def heatmap(self,name=None):
         try:
-            name = W.QFileDialog.getOpenFileName(self,"Open batch heatmap",
+            name = name or W.QFileDialog.getOpenFileName(self,"Open batch heatmap",
                                                  str(getattr(self,"batch_path","")),"CSV files (*.csv)")[0]
             if not name:
                 return
@@ -1230,12 +1422,26 @@ class Counts(W.QDialog):
             self.viewer.setWindowTitle("Batch counts")
             layout = W.QVBoxLayout(self.viewer)
             metric = combo(available)
-            layout.addWidget(row(W.QLabel("Metric"),metric,note("Darker cells indicate higher values.")))
+            normalise=W.QCheckBox("Normalise per row")
+            controls=row(W.QLabel("Colour by"),metric,normalise)
+            controls.layout().addStretch()
+            layout.addWidget(controls)
+            multi=any(int(r.get("frames") or 1)>1 for r in records)
+            status=note(("Frames are stacked in time order for counting. " if multi else "")+
+                        "Click a cell to open its mask. Yellow indicates higher values.")
+            context=getattr(self,"batch_context",None)
+            if context and context[0]==Path(name):
+                _,recipe,cfg,paths=context
+            else:
+                recipe,cfg,paths=self.studio.editor.recipe,self.current_settings(),set()
             if align:
                 layout.addWidget(note("Each row spans its own intensity range. Hover over a step to see its threshold."))
             table = W.QTableWidget(len(images),len(variants))
             table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
             table.setHorizontalHeaderLabels(variants)
+            table.horizontalHeader().setMinimumSectionSize(60)
+            table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+            table.verticalHeader().setDefaultSectionSize(40)
             table.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
             table.setVerticalHeaderLabels([Path(n).name+(" / Series "+str(int(series)+1) if series.isdigit() else "")+
                                            (" / C"+channel if channel else "") for n,series,channel in images])
@@ -1248,21 +1454,70 @@ class Counts(W.QDialog):
                     except (TypeError,ValueError):
                         value = math.nan
                     cells.append((r,value))
-                peak = max([v for _,v in cells if math.isfinite(v)]+[1])
+                ranges={}
+                for r,v in cells:
+                    if math.isfinite(v):
+                        group=identity(r) if normalise.isChecked() else None
+                        lo,hi=ranges.get(group,(v,v))
+                        ranges[group]=(min(lo,v),max(hi,v))
                 for r,value in cells:
                     valid = math.isfinite(value)
                     item = W.QTableWidgetItem(_format(value) if valid else "-")
-                    item.setToolTip(identity(r)[0]+"\n"+r["variant"]+"   "+r.get("status",""))
+                    item.setTextAlignment(C.Qt.AlignCenter)
+                    item.setData(C.Qt.UserRole,r)
+                    item.setToolTip(identity(r)[0]+"\n"+r["variant"]+"   "+(r.get("error") or r.get("status","")))
                     if valid:
-                        strength = max(0,value/peak)
-                        item.setBackground(G.QColor.fromRgbF(.96-.8*strength,.99-.57*strength,1-.39*strength))
-                        item.setForeground(G.QColor("white" if strength>.65 else "black"))
+                        lo,hi=ranges[identity(r) if normalise.isChecked() else None]
+                        strength=(value-lo)/(hi-lo) if hi>lo else .5
+                        palette=((68,1,84),(59,82,139),(33,145,140),(94,201,98),(253,231,37))
+                        rgb=[round(np.interp(4*strength,range(5),c)) for c in zip(*palette)]
+                        item.setBackground(G.QColor(*rgb))
+                        item.setForeground(G.QColor("white" if strength<.52 else "black"))
                     table.setItem(images.index(identity(r)),variants.index(r["column"]),item)
-                table.resizeColumnsToContents()
+            def drill(item):
+                record=item.data(C.Qt.UserRole)
+                if not record:
+                    return
+                try:
+                    path,series,channel=identity(record)
+                    value=record.get("threshold_value") or record.get("threshold value")
+                    if not value:
+                        raise ValueError(record.get("error") or "No threshold in this cell.")
+                    if path not in paths:
+                        # Never open a path from an imported CSV without an explicit selection.
+                        source=W.QFileDialog.getOpenFileName(self.viewer,"Locate "+Path(path).name)[0]
+                        if not source:
+                            return
+                    else:
+                        source=path
+                    for index,pixels,_ in batch_stacks(source):
+                        if int(index or 0)==int(series or 0):
+                            break
+                    else:
+                        raise ValueError("Series unavailable.")
+                    channels={f"C{j}":a for j,a in enumerate(pixels,1)}
+                    data=recipe.run(channels[f"C{channel or 1}"],channels=channels)
+                    dark=record.get("dark_objects")
+                    selected={VALUE:float(value),"dark":dark=="True" if dark else (
+                        not cfg["bright"] and record["variant"] in cfg["auto"])}
+                    settings=cfg.copy()
+                    if record.get("counting_mode") in _JAVA_COUNTERS:
+                        settings["counting"]=COUNTERS[_JAVA_COUNTERS.index(record["counting_mode"])]
+                    mask=_Mask(self,"Batch heatmap mask - "+record["variant"],batch=(data,settings,selected))
+                    mask.setParent(self.viewer,C.Qt.Dialog)
+                    mask.setAttribute(C.Qt.WA_DeleteOnClose)
+                    self.viewer.mask=mask
+                    mask.show()
+                    status.setText(f"Opened {Path(source).name} / C{channel or 1} / {record['variant']}.")
+                except Exception as exc:
+                    status.setText(str(exc))
+            table.itemClicked.connect(drill)
             metric.currentTextChanged.connect(redraw)
+            normalise.toggled.connect(lambda *_:redraw(metric.currentText()))
             redraw(metric.currentText())
             layout.addWidget(table)
-            self.viewer.resize(780,430)
+            layout.addWidget(status)
+            self.viewer.resize(920,450)
             self.viewer.show()
         except Exception as exc:
             self.status.setText(str(exc))
