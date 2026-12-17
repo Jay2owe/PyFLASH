@@ -3,7 +3,7 @@ import time
 import numpy as np
 from qtpy import API_NAME
 
-from test_imaging_parity import app,Workspace,W,Q,click,capture
+from test_imaging_parity import app,Workspace,W,Q,QTest,click,capture
 from PyFLASH.imaging.figure_choice import FigureChoice,measurements
 
 
@@ -52,7 +52,9 @@ def test_choose_figure(app):
         def select():
             d=w.figure_choice
             try:
-                d.options[1].click()
+                assert not d.column_box.isVisible()
+                QTest.mouseClick(d.cards[1],Q.Qt.LeftButton)
+                assert d.options[1].isChecked() and d.column_box.isVisible()
                 d.column_box.setCurrentText("Count")
                 d.name.setText("Cell counts")
                 capture(d,"figure-selection")

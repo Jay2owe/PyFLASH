@@ -1,6 +1,6 @@
 """Choose one unambiguous numeric value per field for representative selection."""
 import numpy as np
-from qtpy import QtWidgets as W
+from qtpy import QtWidgets as W, QtCore as Q
 from .editor import button,combo,heading,note,row
 from .workflow import IDENTITY
 
@@ -39,6 +39,33 @@ def measurements(result,fields):
     return options
 
 
+class ChoiceCard(W.QGroupBox):
+    """Make the label, description and surrounding card one click target."""
+    def __init__(self,title,detail):
+        super().__init__()
+        layout=W.QVBoxLayout(self)
+        self.radio=W.QRadioButton(title)
+        self.description=note(detail)
+        for child in (self.radio,self.description):
+            child.setAttribute(Q.Qt.WA_TransparentForMouseEvents)
+            layout.addWidget(child)
+        self.radio.toggled.connect(self.highlight)
+        self.setCursor(Q.Qt.PointingHandCursor)
+        self.highlight(False)
+
+    def highlight(self,checked):
+        color="#e5f5ea" if checked else "#ffffff"
+        border="#51a573" if checked else "#bec9d1"
+        self.setStyleSheet(f"QGroupBox {{background:{color};border:1px solid {border};border-radius:4px;}}")
+
+    def mouseReleaseEvent(self,event):
+        if event.button()==Q.Qt.LeftButton and self.rect().contains(event.pos()):
+            self.radio.click()
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+
 class FigureChoice(W.QDialog):
     def __init__(self,w):
         super().__init__(w)
@@ -49,31 +76,34 @@ class FigureChoice(W.QDialog):
         layout.addWidget(note("Statistic   /   Conditions   /   Select Images   /   Display Ranges   /   Layout   /   Build"))
         layout.addWidget(heading("Guiding Statistic"))
         self.options=[]
+        self.cards=[]
         cards=W.QHBoxLayout()
         layout.addLayout(cards)
         for title,detail in (("Quick","Mean of the brightest 1% of pixels in each channel."),
                              ("Existing result","Rank candidates by a measured column from these fields."),
                              ("None","Select images manually without a guiding statistic.")):
-            box=W.QGroupBox()
-            column=W.QVBoxLayout(box)
-            radio=W.QRadioButton(title)
-            self.options.append(radio)
-            column.addWidget(radio)
-            column.addWidget(note(detail))
+            box=ChoiceCard(title,detail)
+            self.cards.append(box)
+            self.options.append(box.radio)
             cards.addWidget(box)
         self.buttons=W.QButtonGroup(self)
         for i,b in enumerate(self.options):
             self.buttons.addButton(b,i)
         self.options[0].setChecked(True)
-        self.options[1].setEnabled(bool(self.metrics))
+        self.cards[1].setEnabled(bool(self.metrics))
+        if not self.metrics:
+            self.cards[1].description.setText("Measure the images first to use a numeric result.")
         form=W.QFormLayout()
         layout.addLayout(form)
         self.column_box=combo(self.metrics or ["Measure the images first"])
-        self.column_box.setEnabled(False)
-        self.options[1].toggled.connect(self.column_box.setEnabled)
+        self.column_box.hide()
+        self.options[1].toggled.connect(self.column_box.setVisible)
         self.name=W.QLineEdit()
         self.name.setPlaceholderText("Optional name for the figure and saved project")
-        form.addRow("Existing result",self.column_box)
+        label=W.QLabel("Existing result")
+        label.hide()
+        self.options[1].toggled.connect(label.setVisible)
+        form.addRow(label,self.column_box)
         form.addRow("Save name",self.name)
         layout.addWidget(note("Each choice has one finite value per field. The editor shows whole images, including "
                               "when the measurement used a drawn region. Choose Save project there to keep your picks."))
