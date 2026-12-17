@@ -29,11 +29,81 @@ def test_recent_times():
         assert home.last_opened(timestamp,now)=="unknown"
 
 
-def test_home(tmp_path,monkeypatch):
-    app=W.QApplication.instance() or W.QApplication([])
+@pytest.fixture(scope="module")
+def app():
+    instance=W.QApplication.instance() or W.QApplication([])
     if os.name=="nt":
         for font in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
             G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/font))
+        instance.setFont(G.QFont("Segoe UI",10))
+        assert G.QFontMetrics(instance.font()).inFont("W")
+    return instance
+
+
+def test_reconnect_project(tmp_path,monkeypatch,app):
+    from PyFLASH.imaging.fields import demo_data
+    monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"recent.ini"),Q.QSettings.IniFormat))
+    old=tmp_path/"old"/"Team Dropbox"/"Experiment"/"Animals.pyflash"
+    root=tmp_path/"new"/"Team Dropbox"
+    monkeypatch.setenv("DROPBOX",str(root))
+    moved=root/"Experiment"/old.name
+    moved.parent.mkdir(parents=True)
+    home.Project(demo_data(),{"method":"otsu","centroid_roi":True}).save(moved)
+    home.remember(old)
+    h=imaging.launch(home=True)
+    app.processEvents()
+    prompts=[]
+    def respond(answer):
+        def choose():
+            box=app.activeModalWidget()
+            prompts.append(box.text())
+            if os.getenv("IMAGING_CAPTURE"):
+                box.grab().save(str(Path(os.environ["IMAGING_CAPTURE"])/"reconnect-project.png"))
+            box.button(answer).click()
+        Q.QTimer.singleShot(75,choose)
+        h.list.setCurrentRow(0)
+        QTest.keyClick(h.list,Q.Qt.Key_Return)
+        app.processEvents()
+    respond(W.QMessageBox.No)
+    assert str(moved) in prompts[-1] and h.isVisible()
+    assert home.recent()[0]["path"]==str(old)
+    invalid=tmp_path/"bad.pyflash"
+    invalid.write_bytes(b"broken")
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(invalid),""))
+    click(h.list.itemWidget(h.list.item(0)),"Locate...")
+    assert h.isVisible() and "not loaded" in h.status.text()
+    assert home.recent()[0]["path"]==str(old)
+    respond(W.QMessageBox.Yes)
+    assert h.workspace.isVisible() and len(h.workspace.fields)==6
+    assert [r["path"] for r in home.recent()]==[str(moved)]
+    h.workspace.close()
+    h.show()
+    home.remember(old)
+    h.refresh()
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *a:W.QMessageBox.Yes)
+    h.action(h.list.item(0),"Edit project")
+    app.processEvents()
+    assert h.builder.isVisible() and h.builder.table.rowCount()==6
+    assert [r["path"] for r in home.recent()]==[str(moved)]
+    h.builder.reject()
+    h.close()
+
+
+def test_multiple_project_matches_require_selection(tmp_path,monkeypatch):
+    from PyFLASH.imaging.reconnect import locate_project
+    stored=tmp_path/"old"/"OneDrive - Example"/"Mouse.pyflash"
+    for variable in ("OneDriveCommercial","OneDriveConsumer"):
+        root=tmp_path/variable/stored.parent.name
+        root.mkdir(parents=True)
+        (root/stored.name).touch()
+        monkeypatch.setenv(variable,str(root))
+    prompts=[]
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *a:prompts.append(a[2]) or W.QMessageBox.No)
+    assert locate_project(None,stored) is None
+    assert "Several copies" in prompts[0]
+
+
+def test_home(tmp_path,monkeypatch,app):
     monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"prefs.ini"),Q.QSettings.IniFormat))
     chooser=imaging.launch(home=True)
     app.processEvents()
@@ -71,9 +141,13 @@ def test_home(tmp_path,monkeypatch):
     found.write_bytes(saved.read_bytes())
     monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(found),""))
     click(h.list.itemWidget(h.list.item(1)),"Locate...")
-    assert home.recent()[1]["path"]==str(found)
-    assert "Available" in h.list.item(1).text()
-    pos=h.list.visualItemRect(h.list.item(1)).center()
+    assert h.workspace.isVisible() and h.workspace.origin.text()==found.name
+    assert home.recent()[0]["path"]==str(found) and home.recent()[0]["label"]=="Old project"
+    h.workspace.close()
+    h.show()
+    app.processEvents()
+    assert "Available" in h.list.item(0).text()
+    pos=h.list.visualItemRect(h.list.item(0)).center()
     QTest.mouseClick(h.list.viewport(),Q.Qt.LeftButton,pos=pos)
     QTest.mouseDClick(h.list.viewport(),Q.Qt.LeftButton,pos=pos)
     app.processEvents()

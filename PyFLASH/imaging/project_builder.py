@@ -379,17 +379,10 @@ class Builder(W.QDialog):
             _,path=entries[projects.currentRow()]
         finally:
             picker.deleteLater()
-        if path.is_file():
-            self.switch_project(path)
-            return
-        if W.QMessageBox.question(self,"Recent project moved",
-                f"Could not find {path}. Locate the moved project now?",
-                W.QMessageBox.Yes|W.QMessageBox.No,W.QMessageBox.No)!=W.QMessageBox.Yes:
-            return
-        folder=next((p for p in path.parents if p.is_dir()),Path.home())
-        chosen=W.QFileDialog.getOpenFileName(self,"Locate project",str(folder),"Project (*.pyflash)")[0]
-        if chosen:
-            self.switch_project(Path(chosen),previous=path)
+        from .reconnect import locate_project
+        chosen=locate_project(self,path)
+        if chosen is not None:
+            self.switch_project(chosen,previous=path if chosen!=path else None)
 
     def switch_project(self,path,previous=None):
         from .home import remember

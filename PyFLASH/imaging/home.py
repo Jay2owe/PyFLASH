@@ -132,7 +132,7 @@ class Home(W.QWidget):
         self.list.setItemDelegate(CardBackground(self.list))
         self.list.setContextMenuPolicy(Q.Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self.menu)
-        self.list.itemActivated.connect(lambda item:self.open_path(item.data(Q.Qt.UserRole)))
+        self.list.itemActivated.connect(lambda item:self.action(item,"Open"))
         left.addWidget(self.list,1)
         left.addWidget(note("Double-click to open. Right-click to edit, locate or remove."))
         right.addWidget(heading("START SOMETHING"))
@@ -255,8 +255,19 @@ class Home(W.QWidget):
         if record is None:
             self.refresh()
             return
+        previous=None
+        if action in ("Open","Edit project","Locate...") and Path(path).suffix.lower()==".pyflash":
+            from .reconnect import locate_project
+            original=Path(path)
+            path=locate_project(self,original,manual=action=="Locate...")
+            if path is None:
+                return
+            if path!=original:
+                previous=original
+            if action=="Locate...":
+                action="Open"
         if action=="Open":
-            self.open_path(path)
+            self.open_path(path,previous=previous)
             return
         if action=="Edit project":
             from .project_builder import Builder
@@ -273,6 +284,9 @@ class Home(W.QWidget):
                 else:
                     self.builder.restore(project,path)
                 self.builder.open()
+                if previous is not None:
+                    remember(path,project,previous=previous)
+                    self.refresh()
             except Exception as exc:
                 self.status.setText(f"Cannot edit project. {exc}")
             return
@@ -326,7 +340,7 @@ class Home(W.QWidget):
             event.acceptProposedAction()
             self.open_path(urls[0].toLocalFile())
 
-    def open_path(self,path):
+    def open_path(self,path,*,previous=None):
         try:
             path=Path(path)
             if path.is_dir():
@@ -364,16 +378,18 @@ class Home(W.QWidget):
                 project=Project([read_tiff(path,subject=subject,condition=condition)],{"method":"otsu","centroid_roi":True})
             else:
                 raise ValueError("Open a .pyflash project, CSV sample sheet or TIFF.")
-            self.enter(project,path)
+            self.enter(project,path,previous=previous)
         except Exception as exc:
             self.status.setText(f"Project not loaded. {exc}")
 
-    def enter(self,project,path):
+    def enter(self,project,path,*,previous=None):
         window=Workspace()
         if project is not None:
             try:
                 window.load(project,path.name,root=path.resolve().parent)
-                remember(path,project)
+                remember(path,project,previous=previous)
+                if previous is not None:
+                    self.refresh()
             except Exception:
                 window.deleteLater()
                 raise
