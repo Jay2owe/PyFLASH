@@ -17,8 +17,24 @@ _KIND = {value:key for key,value in _TYPES.items()}
 _MERGE = {value:key for key,value in _OPS.items()}
 
 
+def _threshold_call(args):
+    values = {}
+    for token in args.split():
+        key, sep, value = token.partition("=")
+        if not sep or key in values or key not in {"mode","lower","upper"}:
+            raise ValueError("Expected a fixed Fiji threshold with lower and upper bounds")
+        values[key] = value
+    if values.get("mode","fixed") != "fixed":
+        raise ValueError("Use a fixed threshold for Fiji exchange")
+    low, high = float(values.get("lower",0)), float(values.get("upper",255))
+    COMMANDS["threshold_range"].validate(dict(low=low, high=high))
+    return f'setThreshold({low}, {high});\nrun("Convert to Mask", "stack");'
+
+
 def _literal(node):
     kind = node["type"]
+    if kind=="THRESHOLD":
+        return _threshold_call(node.get("args",""))
     if kind not in _TYPES:
         raise ValueError(f"Unsupported Fiji filter {kind}")
     title = COMMANDS[_TYPES[kind]].title
@@ -26,6 +42,13 @@ def _literal(node):
     if not isinstance(args, str) or not re.fullmatch(r"[a-zA-Z0-9=. +\-]*", args):
         raise ValueError(f"Invalid arguments for {title}")
     return f'run("{title}...", "{args}");' if args else f'run("{title}");'
+
+
+def _check_masks(graph):
+    for line in graph["lines"]:
+        for index,node in enumerate(line["ops"]):
+            if node["type"]=="THRESHOLD" and (graph["combiners"] or index+1!=len(line["ops"])):
+                raise ValueError("Use JSON for operations after a binary mask to preserve foreground scaling")
 
 
 def read_graph(text):
@@ -38,6 +61,7 @@ def read_graph(text):
         graph = json.loads(header[1])
         if graph["version"] != 1 or graph["primaryChannel"] != 1:
             raise ValueError("Expected a version 1 graph with C1 as the primary channel")
+        _check_masks(graph)
         known = {}
         used = set()
         for line in graph["lines"]:
@@ -90,6 +114,14 @@ def read_graph(text):
 
 
 def _node(step, node_id):
+    if step.name in {"threshold","threshold_range"}:
+        params = COMMANDS[step.name].defaults() | step.params
+        if step.name == "threshold":
+            if params["value"] <= 0:
+                raise ValueError("Save non-positive cutoffs as JSON to preserve zero exclusion")
+            params = dict(low=params["value"], high=3.4028234663852886e38)
+        return dict(id=node_id, type="THRESHOLD",
+                    args=f"mode=fixed lower={params['low']} upper={params['high']}")
     if step.name not in _KIND:
         raise ValueError(f"Save as JSON to keep {step.name}. It has no portable Fiji mapping.")
     values = COMMANDS[step.name].defaults() | step.params
@@ -174,6 +206,7 @@ def to_imagej(recipe):
     if not recipe.steps:
         raise ValueError("Add a filter first")
     graph = _graph(recipe)
+    _check_masks(graph)
     body = ["// @ihf-dag v1 executionTier=native",
             "// " + json.dumps(graph, separators=(",", ":"), allow_nan=False)]
     if not graph["combiners"]:

@@ -118,11 +118,24 @@ def test_fiji_graph_roundtrip(tmp_path):
     graph["lines"][0]["ops"][0]["type"] = "UNKNOWN"
     with pytest.raises(ValueError, match="Unsupported Fiji"):
         translate()
-    for unsupported in (recipe.gaussian(), Macro().threshold(), Macro().combine("Red", operation="add")):
+    for unsupported in (recipe.gaussian(), Macro().threshold(value=0), Macro().combine("Red", operation="add")):
         with pytest.raises(ValueError, match="JSON"):
             unsupported.save(tmp_path/"invalid.ijm")
         assert not (tmp_path/"invalid.ijm").exists()
 
+
+
+def test_practice_threshold_exchange(tmp_path):
+    from MacroBuilder import demo_data
+    a = demo_data()
+    for recipe in (Macro().gaussian(sigma=1).threshold(value=65),
+                   Macro().threshold_range(low=12.5, high=80)):
+        text = recipe.to_imagej()
+        assert 'run("Convert to Mask", "stack");' in text
+        np.testing.assert_array_equal(Macro.from_imagej(text).run(a),recipe.run(a))
+    with pytest.raises(ValueError, match="foreground scaling"):
+        Macro().threshold().multiply(value=255).save(tmp_path/"mask.ijm")
+    assert not (tmp_path/"mask.ijm").exists()
 
 
 def test_fiji_merge_pixels(tmp_path):
@@ -165,14 +178,21 @@ class MergePixels {
             dest = tmp_path/f"{op}-{pos}.ijm"
             r.save(dest)
             cases[str(dest)] = r
+    fixed = Macro().threshold_range(low=3,high=22)
+    fixed.save(tmp_path/"mask.ijm")
+    cases[str(tmp_path/"mask.ijm")] = fixed
     subprocess.run(["java", "-Djava.awt.headless=true", "-cp", os.pathsep.join([jar,str(ij)]),
                     str(probe), *cases], check=True, timeout=60,
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     a = np.arange(30.).reshape(5,6)
     for path,recipe in cases.items():
         expected = np.loadtxt(path+".txt").reshape(a.shape)
-        np.testing.assert_allclose(recipe.run(a),expected,rtol=1e-6,err_msg=path)
         reopened = Macro.load(path+".ijm")
+        if recipe is fixed:
+            np.testing.assert_array_equal(recipe.run(a)*255,expected)
+            np.testing.assert_array_equal(reopened.run(a)*255,expected)
+            continue
+        np.testing.assert_allclose(recipe.run(a),expected,rtol=1e-6,err_msg=path)
         assert not reopened.steps[-1].included
         np.testing.assert_allclose(reopened.run(a),expected,rtol=1e-6,err_msg=path)
 

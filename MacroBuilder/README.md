@@ -92,6 +92,8 @@ print(restored.steps[-1].branch_name)  # Background
 
 Use channel 1 as the primary image and C2, C3 and higher for additional channels. The example subtracts the smoothed second channel from the filtered first channel. Run the macro on a copy. A single filter line changes the active image directly. A branched macro creates new windows.
 
+The practice filter ends with a cutoff of 65. Save it as **Fiji Macro Builder (*.ijm)** to edit the blur and cutoff in Fiji. A fixed threshold includes both endpoints. Fiji stores foreground as 255 and Python returns a Boolean mask. Use **JSON recipe** if further steps depend on the mask values.
+
 This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min, Max, AND and OR combinations. AND takes the pixel minimum and OR takes the maximum. Use **JSON recipe** for shared outputs, custom channel names, filters after a merge, nested selections and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
 
 In **Create Macro Variations**, **Copy IJM** copies the displayed variants in order. Paste into the ImageJ macro editor and run one labelled block at a time on fresh copies of the same input. **Save preset** saves only the selected variant.
