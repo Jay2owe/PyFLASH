@@ -604,6 +604,82 @@ def test_visual_branches(studio, monkeypatch):
     np.testing.assert_allclose(studio.output, 0)
 
 
+def test_plane_contrast(studio):
+    raw = np.empty((2,32,32),dtype=np.uint16)
+    raw[0].flat[:512]=101
+    raw[0].flat[512:]=604
+    raw[0,0,0]=0
+    raw[0,-1,-1]=1000
+    raw[1]=raw[0]+12000
+    studio.load(raw)
+    studio.editor.set_recipe(Macro())
+    studio.process()
+    studio.slice.setValue(1)
+    click(studio,"Large view")
+    click(studio.enlarged,"Brightness/Contrast")
+    dialog=studio.limits
+    assert dialog.source.domain==(0,1000)
+    click(dialog.source,"Auto")
+    first=(25*1000/256,155*1000/256)
+    assert studio.source_range==first and studio.display_range==(0,1000)
+    studio.enlarged.slice.setValue(2)
+    assert studio.source_range==first
+    assert dialog.source.plane_range==(12000,13000)
+    click(dialog.result,"Auto")
+    assert studio.display_range==tuple(n+12000 for n in first)
+    click(dialog.source,"Reset")
+    assert studio.source_range==(12000,13000)
+    capture(dialog,"plane-contrast")
+    np.testing.assert_array_equal(studio.output,raw)
+    click(dialog,"Close")
+    click(studio.enlarged,"Close")
+
+
+def test_fiji_histogram_auto(studio,tmp_path):
+    import subprocess
+    jar=os.getenv("MACRO_BUILDER_JAR")
+    ij=os.getenv("FPB_IMAGEJ_JAR")
+    if not jar or not ij:
+        pytest.skip("Set MACRO_BUILDER_JAR and FPB_IMAGEJ_JAR for the released contrast controls")
+    probe=tmp_path/"CheckLimits.java"
+    probe.write_text("""
+import macro.builder.ui.MinMaxControlPanel;
+import ij.ImagePlus;
+import ij.process.FloatProcessor;
+class CheckLimits {
+    public static void main(String[] args) throws Exception {
+        var panel=new MinMaxControlPanel(false);
+        var auto=MinMaxControlPanel.class.getDeclaredMethod("calculateAutoDisplayRange");
+        auto.setAccessible(true);
+        for(int k=0;k<3;k++) {
+            float[] data=new float[1024];
+            for(int i=0;i<data.length;i++) data[i]=k==0 ? (i<512?101:604) : k==1 ? -7 : i/4f;
+            if(k!=1){ data[0]=-20;data[1023]=1000; }
+            panel.setImage(new ImagePlus("Plane",new FloatProcessor(32,32,data)));
+            var range=(double[])auto.invoke(panel);
+            System.out.println(range[0]+" "+range[1]);
+        }
+    }
+}
+""",encoding="utf8")
+    reference=subprocess.run(["java","-Djava.awt.headless=true","-XX:ActiveProcessorCount=2","-cp",
+        os.pathsep.join([jar,ij]),str(probe)],capture_output=True,text=True,timeout=30,
+        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    assert reference.returncode==0,reference.stderr
+    ranges=np.loadtxt(reference.stdout.splitlines())
+    assert ranges.shape==(3,2)
+    planes=np.array([np.repeat([101,604],512),np.full(1024,-7),np.arange(1024)/4],dtype=np.float32)
+    planes[[0,2],0]=-20
+    planes[[0,2],-1]=1000
+    studio.load(planes.reshape(3,32,32))
+    click(studio,"Brightness/Contrast")
+    for i,expected in enumerate(ranges,1):
+        studio.slice.setValue(i)
+        click(studio.limits.source,"Auto")
+        np.testing.assert_allclose(studio.source_range,expected,rtol=0,atol=1e-9)
+    click(studio.limits,"Close")
+
+
 def test_linked_preview_and_contrast(studio, tmp_path):
     from qtpy import QtWidgets as W
     image = np.asarray(studio.input, dtype=np.uint8)

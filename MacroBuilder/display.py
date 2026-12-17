@@ -102,7 +102,7 @@ class Limits(W.QGroupBox):
             slider.valueChanged.connect(lambda value, k=i: self.adjust(k, self.value(k, value)))
             spin.valueChanged.connect(lambda value, k=i: self.adjust(k, value))
             self.controls.append((slider, spin))
-        layout.addWidget(row(button("Auto", self.auto), button("Reset", lambda: self.update_limits(*self.domain))))
+        layout.addWidget(row(button("Auto", self.auto), button("Reset", lambda: self.set_domain(self.plane_range))))
 
     def value(self, key, index):
         a, b = self.domain
@@ -112,18 +112,33 @@ class Limits(W.QGroupBox):
         data = self.studio.input if self.source else self.studio.output
         self.setEnabled(data is not None)
         if data is None:
+            self.values = None
             self.histogram.values = []
             self.histogram.update()
             return
-        self.data = data
-        a, b = float(data.min()), float(data.max())
-        if a == b:
-            a, b = min(0., a), max(1., b)
-        self.domain = a, b
-        counts, _ = np.histogram(np.asarray(data, dtype=float), bins=256, range=self.domain)
-        self.histogram.values = counts/max(1, counts.max())
+        plane = data if data.ndim == 2 else data[self.studio.slice.value()-1]
+        self.values = plane if np.isfinite(plane).all() else plane[np.isfinite(plane)]
+        if self.values.size:
+            a, b = float(self.values.min()), float(self.values.max())
+            self.plane_range = (a, b if b > a else a+1.)
+        else:
+            self.plane_range = (0., 255.)
         limits = self.studio.source_range if self.source else self.studio.display_range
-        self.update_limits(*(limits or self.domain))
+        self.set_domain(limits or self.plane_range)
+
+    def set_domain(self, limits):
+        # Retain the chosen window when scrolling, even on a much darker slice.
+        a, b = self.plane_range
+        self.domain = min(a, limits[0]), max(b, limits[1])
+        counts = self.bins(self.domain)
+        self.histogram.values = counts/max(1, counts.max())
+        self.update_limits(*limits)
+
+    def bins(self, domain):
+        a, b = domain
+        values = np.asarray(self.values, dtype=float).ravel()
+        indices = np.floor((values-a)/(b-a)*256).astype(np.intp)
+        return np.bincount(indices.clip(0,255), minlength=256)
 
     def adjust(self, key, value):
         a, b = self.domain
@@ -165,9 +180,19 @@ class Limits(W.QGroupBox):
         self.studio.draw()
 
     def auto(self):
-        sorted_values = np.sort(self.data.ravel())
-        drop = int(len(sorted_values)*.0035)
-        self.update_limits(float(sorted_values[drop]), float(sorted_values[-drop-1]))
+        # Fiji MinMaxControlPanel takes the outer edges of the retained bins.
+        a, b = self.plane_range
+        if not self.values.size:
+            self.set_domain(self.plane_range)
+            return
+        self.domain = self.plane_range
+        counts = self.bins(self.domain)
+        self.histogram.values = counts/max(1, counts.max())
+        drop = int(self.values.size*.0035)
+        cumulative = counts.cumsum()
+        low = cumulative.searchsorted(drop,side="right")
+        high = cumulative.searchsorted(self.values.size-drop,side="left")+1
+        self.update_limits(a+low/256*(b-a), a+high/256*(b-a))
 
 
 class DisplayDialog(W.QDialog):
@@ -181,8 +206,14 @@ class DisplayDialog(W.QDialog):
         layout.addWidget(self.source)
         layout.addWidget(self.result)
         layout.addWidget(button("Close", self.hide))
+        studio.slice.valueChanged.connect(self.slice_changed)
+
+    def slice_changed(self):
+        if self.isVisible():
+            self.refresh()
 
     def refresh(self):
+        self.setWindowTitle("Preview Brightness/Contrast - "+self.source.studio.depth.text())
         self.source.refresh()
         self.result.refresh()
 
