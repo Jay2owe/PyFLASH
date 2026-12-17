@@ -72,6 +72,13 @@ def test_variations(tmp_path,monkeypatch):
             assert block.startswith(" ".join(label.splitlines())+"\n")
             assert 'run("Gaussian Blur..."' in block
         capture(v,"sweep")
+        for width,height in ((810,570),(1200,790)):
+            v.resize(width,height)
+            app.processEvents()
+            boxes=[v.grid.visualItemRect(v.grid.item(i)) for i in range(5)]
+            assert boxes[0].top()==boxes[2].top()<boxes[3].top()
+            assert boxes[3].left()==boxes[0].left()
+            assert v.grid.viewport().rect().contains(boxes[-1]),boxes
         v.mip.click()
         assert v.names[0]=="RAW" and v.grid.count()==5
         for index,modifier in ((1,Q.Qt.NoModifier),(3,Q.Qt.ControlModifier)):

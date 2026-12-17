@@ -149,6 +149,34 @@ class Comparison(W.QDialog):
             image.setPixmap(frame.scaled(image.size(),C.Qt.KeepAspectRatio,C.Qt.SmoothTransformation))
 
 
+class TileGrid(W.QListWidget):
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self.fit_tiles()
+
+    def fit_tiles(self):
+        if not self.count():
+            return
+        # Fiji's near-square grid, with scrolling for extra tiles or narrow screens.
+        cols=min(4,int(np.ceil(np.sqrt(self.count()))))
+        available=self.viewport().size()
+        gap=2*self.spacing()
+        cols=min(cols,max(1,available.width()//(218+gap)))
+        rows=min(4,(self.count()+cols-1)//cols)
+        width=max(218,available.width()//cols-gap-1)
+        height=max(158,available.height()//rows-gap-1)
+        size=C.QSize(width,height)
+        for i in range(self.count()):
+            item=self.item(i)
+            tile=self.itemWidget(item)
+            if tile is None or item.sizeHint()==size:
+                continue
+            item.setSizeHint(size)
+            tile.preview.setPixmap(tile.frame.scaled(width-8,height-66,C.Qt.KeepAspectRatio,
+                                                     C.Qt.SmoothTransformation))
+        self.doItemsLayout()
+
+
 class Variations(W.QDialog):
     def __init__(self,studio):
         super().__init__(studio)
@@ -201,7 +229,7 @@ class Variations(W.QDialog):
         self.names=[]
         self.compare=button("Compare",self.compare_selected)
         self.montage=button("Save montage",self.save_montage)
-        self.grid=W.QListWidget()
+        self.grid=TileGrid()
         self.grid.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
         self.grid.setViewMode(W.QListView.IconMode)
         self.grid.setResizeMode(W.QListView.Adjust)
@@ -380,7 +408,8 @@ class Variations(W.QDialog):
             for plane,name in zip(planes,self.names):
                 frame=plane_pixmap(plane,limits if self.shared.isChecked() else None,palette)
                 self.frames.append(frame)
-                self.add_tile(name,frame.scaled(200,150,C.Qt.KeepAspectRatio,C.Qt.SmoothTransformation))
+                self.add_tile(name,frame)
+            self.grid.fit_tiles()
             self.grid.setCurrentRow(selected)
             for i in picked:
                 if i<self.grid.count():
@@ -399,12 +428,11 @@ class Variations(W.QDialog):
         self.use.setEnabled(index>0)
         self.save_button.setEnabled(index>0)
 
-    def add_tile(self,name,thumb):
+    def add_tile(self,name,frame):
         index=self.grid.count()
         item=W.QListWidgetItem()
         item.setData(C.Qt.AccessibleTextRole,name)
         item.setToolTip(name)
-        item.setSizeHint(C.QSize(218,222))
         self.grid.addItem(item)
         tile=W.QWidget()
         layout=W.QVBoxLayout(tile)
@@ -417,7 +445,8 @@ class Variations(W.QDialog):
         preview=W.QLabel()
         preview.setAlignment(C.Qt.AlignCenter)
         preview.setStyleSheet("background: #1a1a1a;")
-        preview.setPixmap(thumb)
+        tile.preview=preview
+        tile.frame=frame
         preview.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Ignored)
         layout.addWidget(preview,1)
         if index:
