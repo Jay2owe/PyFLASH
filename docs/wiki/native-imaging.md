@@ -32,7 +32,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
 
 | Argument | How to choose |
 |---|---|
-| `fields` | One `Field` or a sequence with distinct condition, subject, image and region keys. Use one region name per analysis. |
+| `fields` | One `Field` or a sequence with distinct condition, subject, image and region keys. [Count regions separately](image-results.md#compare-regions-on-the-same-image) by giving each outline its own name. |
 | `detection`, `signal` | Channel names. Detection uses the processed first channel. Intensity comes from unfiltered samples in the selected signal channel. |
 | `threshold` | Required finite value in processed image units for the counter and watershed. Includes equality and excludes zeros. Leave unset for automatic methods. |
 | `macro` | Optional [Macro](image-recipes.md) applied to the detection channel before clipping to the region. |
@@ -59,7 +59,7 @@ Use either raw channels throughout or saved integer maps throughout. A region cl
 
 ## Returns
 
-An [ImagingResult](image-results.md) contains pandas tables and a segmentation result keyed by field. Incorrect axes, inconsistent regions or incompatible detector options raise an error before export.
+An [ImagingResult](image-results.md) contains pandas tables and a segmentation result keyed by field. Incorrect axes, duplicate field keys or incompatible detector options raise an error before export.
 
 ## Accessing results
 

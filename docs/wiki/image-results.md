@@ -17,11 +17,30 @@ print(seg.measurements[["Label", "Mean"]])  # labels 1 and 2, means 31 and 32
 
 A field is one image, subject, condition and region. Use the complete key because image and region names can repeat. A label only identifies an object within its field.
 
+## Compare regions on the same image
+
+Outline the two objects in the first practice image. The points use horizontal and vertical pixel coordinates. With `centroid_roi=True`, a region includes a whole object when its rounded centre lies inside the outline.
+
+```python
+from PyFLASH import imaging
+
+field = imaging.demo_data()[0]
+left = imaging.select_region(field, "Left", [(5, 5), (40, 5), (40, 38), (5, 38)])
+right = imaging.select_region(field, "Right", [(50, 5), (85, 5), (85, 38), (50, 38)])
+run = imaging.run_pipeline([left, right], threshold=100, centroid_roi=True)
+print(run.fields[["Image", "Region", "Count"]])
+print(run.subject_data("Left")[["AnimalName", "MeanCount"]])
+```
+
+Expect one object on each side. Both rows refer to image `F1`. Access the left label map with `run.segmentation[left.key].labels`. For overlapping outlines, each region can contain the same object. Keep the region column when joining tables.
+
+Use `run.subject_data("Left")` for a copy of that region’s subject table. With multiple regions, pass `region="Left"` to `run.group_summary`, `run.to_experiment` or `run.compare_groups`. The single animal here illustrates counting only.
+
 ## ImagingResult
 
 | Access | What it contains |
 |---|---|
-| `run.summary` | One row per Condition and AnimalName. Fields counts images. FieldsWithObjects counts images with detected objects. MeanCount, MeanIntensity, MeanObjectIntensity and MeanForegroundFraction average the corresponding field values. |
+| `run.summary` | One row per Condition and AnimalName within each measured region. Fields counts images. FieldsWithObjects counts images with detected objects. MeanCount, MeanIntensity, MeanObjectIntensity and MeanForegroundFraction average the corresponding field values. |
 | `run.fields` | One row per field. Frame is one-based. Count is the number of retained IDs. MeanIntensity and IntDen cover the selected region including background. ObjectMean gives every object equal weight. ForegroundFraction is the share of selected voxels covered by labels. LabelFile is the exported TIFF name. |
 | `run.objects` | One row per object with Condition, AnimalName, Image, Region and the measurements below. Empty fields contribute no rows. |
 | `run.segmentation[key]` | Primary labels and measurements for one field. Empty dictionary for intensity-only runs. |

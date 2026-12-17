@@ -17,7 +17,7 @@ For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs
 ## Create a project from folders
 
 1. In **FLASH Home** choose **+ New project → Add folder...**. Nested folders are included. Use **Add files...** for individual images or **Open sample sheet...** if you already have a CSV with path, subject and condition columns.
-2. Check the table. For a folder organised as condition, animal and then image, the two enclosing folder names suggest **Condition** and **Animal**. The table lists each series separately. **Frame** starts at 1. Untick unwanted rows. Keep one region name and matching channels across the selected images.
+2. Check the table. For a folder organised as condition, animal and then image, the two enclosing folder names suggest **Condition** and **Animal**. The table lists each series separately. **Frame** starts at 1. Untick unwanted rows. Use matching channels across the selected images. Region names can differ.
 3. Check the animal identifiers, especially leading zeros. **Review next** jumps to a missing animal or condition. Double-click a cell to edit it. To copy a value, select rows, right-click the column and choose **Fill down** or **Fill blanks (from above)**.
 4. Set **Output root** to an existing writable folder. Give the project a new name and choose **Save & Open**. The project contains the selected image data. The original files stay in place.
 
@@ -106,13 +106,27 @@ Leave **Choose images for each region** checked and choose **Next**. Edit **Regi
 
 ![Three images with Left and Right selected for the first, Right for the second and neither for the third](imaging-assets/region-images.png)
 
-In this example, draw Left on the first image, then Right on the first and second images. **Back** revisits a drawing. **Cancel** discards the session. **Apply** keeps both sets. Object counting uses the first checked region on each image. An image with no checks retains its previous mask or whole-image setting. To exclude an image from object counting, omit it from the project.
+In this example, draw Left on the first image, then Right on the first and second images. **Back** revisits a drawing. **Cancel** discards the session. **Apply** keeps both sets. When counting named regions, the third image contributes no rows because it has no drawing in either set.
 
 Intensity measurements for a named set include only images with a drawing in that set. In **Fluorescence Intensity Analysis**, check the region list separately. Both sets are selected by default on a new analysis. A drawing channel controls what you see while outlining the region. Your detection and intensity settings still choose what gets measured.
 
 ![The second region drawn on the Signal channel](imaging-assets/region-right.png)
 
 Choose **Append to existing** to add areas or to reactivate a saved set. The picker starts with the images already in that set. Tick a new image to add it. Existing drawings on unticked images stay intact. **Import ROI zip** accepts one unpositioned ImageJ polygon, freehand region or rectangle per image in field order. Keep **Preview ROIs before saving** selected to check the alignment.
+
+### Count and review objects by region
+
+In **Pipeline → 3D Object Analysis → Settings...**, scroll to **Regions**. New sets start selected. Choose **Select all** to measure both sets, or switch off **Right** to count just **Left** as shown here. Choose **Apply** and then **Run**.
+
+![Only Left is selected for object counts](imaging-assets/object-regions.png)
+
+With both sets selected, **Results → Fields** gives one row for each image and region with a drawing. **Summary** averages fields separately for each animal and region. An object in overlapping regions can appear once in each. Adding those counts can therefore count the same object twice.
+
+In **Review**, choose the image and then **Measured region**. In this example the same object lies in two regions named Left and Overlap. Clicking the object in Overlap excludes it there and leaves the Left count unchanged. Save the project to keep the edits.
+
+![Reviewing just the Overlap region of one image](imaging-assets/review-region.png)
+
+In **Statistical Analysis**, choose the object region under **Region and channel** before running a comparison. The Excel summary separates regions within each condition.
 
 ### Count objects that touch the boundary
 
