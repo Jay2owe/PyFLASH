@@ -194,6 +194,197 @@ def test_region_image_selection(app,tmp_path):
         w.close()
 
 
+def test_orientation_java(tmp_path):
+    import subprocess
+    from itertools import product
+    from PyFLASH.imaging.region_orientation import map_path,IDENTITY
+    if not os.getenv("FLASH_JAR") or not os.getenv("FPB_IMAGEJ_JAR"):
+        pytest.skip("Needs the FLASH and ImageJ jars")
+    source=tmp_path/"OrientationCheck.java"
+    source.write_text("""
+import ij.ImagePlus;
+import ij.process.ByteProcessor;
+import flash.pipeline.image.OrientationOps;
+class OrientationCheck {
+    public static void main(String[] args) {
+        for (int n=0; n<16; n++) {
+            ByteProcessor plane=new ByteProcessor(7,5);
+            for (int i=0; i<35; i++) plane.set(i,i);
+            ImagePlus field=new ImagePlus("Coordinates",plane);
+            field.getCalibration().pixelWidth=3;
+            field.getCalibration().pixelHeight=2;
+            OrientationOps.applyTransform(field,90*(n/4),(n&2)!=0,(n&1)!=0,"",null);
+            System.out.print(field.getWidth()+" "+field.getHeight()+" "+(int)field.getCalibration().pixelWidth);
+            for (int i=0; i<35; i++) System.out.print(" "+field.getProcessor().get(i));
+            System.out.println();
+        }
+    }
+}
+""","utf8")
+    cp=os.pathsep.join([os.environ["FLASH_JAR"],os.environ["FPB_IMAGEJ_JAR"]])
+    output=subprocess.check_output(["java","-XX:ActiveProcessorCount=2","-Djava.awt.headless=true",
+        "-cp",cp,str(source)],text=True,timeout=25,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    states=product(range(4),(False,True),(False,True))
+    for state,line in zip(states,output.splitlines(),strict=True):
+        w,h,pitch,*pixels=map(int,line.split())
+        assert pitch==(2 if state[0]%2 else 3)
+        points=[[i%7,i//7] for i in range(35)]
+        mapped=map_path(points,(5,7),IDENTITY,state)
+        assert [pixels[y*w+x] for x,y in mapped]==list(range(35))
+
+
+def test_orientation_coordinates():
+    from itertools import product
+    from PyFLASH.imaging.region_orientation import map_path,IDENTITY
+    source=np.arange(35).reshape(5,7)
+    points=[[0,0],[3,1],[5,4]]
+    states=list(product(range(4),(False,True),(False,True)))
+    for state in states:
+        out=np.rot90(source,-state[0])
+        if state[1]:
+            out=out[:,::-1]
+        if state[2]:
+            out=out[::-1]
+        path=map_path(points,source.shape,IDENTITY,state)
+        assert [out[y,x] for x,y in path]==[0,10,33]
+        for target in states:
+            assert map_path(path,source.shape,state,target)==map_path(points,source.shape,IDENTITY,target)
+
+
+def test_region_orientation(app,tmp_path,monkeypatch):
+    from copy import deepcopy
+    from dataclasses import replace
+    from PyFLASH.imaging.project import Project
+    from PyFLASH.imaging.measurement import select_region
+    w=Workspace()
+    w.load_demo()
+    w.configuration={"windows":[[2,4]]*3,"channels":{
+        "Nuclei":dict(color="Green",range=[0,150]),"Signal":dict(color="Magenta",range=[0,100])}}
+    original=[]
+    outline=[[4,8],[52,8],[52,36],[4,36]]
+    line=[[10,15],[50,35]]
+    for f,hemisphere in zip(w.fields,["LH","RH","LH"]):
+        channels={k:a[:,:65,:91] for k,a in f.channels.items()}
+        labels=(next(iter(channels.values()))>100).astype("uint16")
+        original.append(replace(f,channels=channels,hemisphere=hemisphere,labels=labels,
+                                spacing_um=(2.,.2,.4),reviewed_regions={"Old":labels}))
+    w.fields=original
+    w.landmarks={"Border":[deepcopy(line) for _ in original]}
+    w.region_sets={"Old":dict(channel="Signal",included=[True]*3,
+                       polygons=[[deepcopy(outline)] for _ in original],lines=[deepcopy(line) for _ in original],
+                       line_name="Border")}
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    def draw(name):
+        click(w,"Draw ROIs")
+        d=w.pipeline.dialog
+        d.name.setText(name)
+        d.subset.setCurrentIndex(1)
+        d.draw_line.setChecked(True)
+        click(d,"Next")
+        click(d,"Select all")
+        click(d,"Draw")
+        return d
+    def mark(d):
+        for point in outline:
+            d.add_point(*point)
+        d.tool.setCurrentIndex(1)
+        for point in line:
+            d.add_point(*point)
+        d.tool.setCurrentIndex(0)
+    try:
+        d=draw("New")
+        assert np.array_equal(d.display_plane(),d.raw()[1:4].max(axis=0))
+        assert not d.slice.isEnabled() and d.grey.isEnabled()
+        def rendered():
+            return next(item for item in d.canvas.scene().items() if hasattr(item,"pixmap")).pixmap().toImage()
+        colored=rendered()
+        click(d,"Grey LUT")
+        assert rendered()!=colored
+        click(d,"Green LUT")
+        assert rendered()==colored
+        d.maximum.click()
+        d.slice.setValue(2)
+        assert d.slice.isEnabled() and np.array_equal(d.display_plane(),d.raw()[1])
+        d.maximum.click()
+        click(d,"Adjust Brightness/Contrast")
+        d.high.setValue(d.low.value())
+        click(d,"Next")
+        assert d.step==0 and "maximum" in d.error.text()
+        d.high.setValue(900)
+        assert rendered()!=colored
+        click(d,"Adjust Brightness/Contrast")
+        assert rendered()==colored
+        mark(d)
+        click(d,"Rotate right")
+        assert d.points()[0]==[56,4] and d.lines[0][0]==[49,10]
+        click(d,"All LH images")
+        click(d,"Next")
+        assert d.states[1]==(0,False,False)
+        click(d,"Repeat last")
+        assert d.states[1]==(1,False,False)
+        click(d,"Reset")
+        mark(d)
+        click(d,"Next")
+        assert d.states[2]==(1,False,False)
+        click(d,"Cancel")
+        assert w.fields is original and w.landmarks["Border"][0]==line
+        assert w.region_sets["Old"]["polygons"][0]==[outline]
+        d=draw("New")
+        mark(d)
+        click(d,"Rotate left")
+        click(d,"Flip vertical")
+        click(d,"Reset")
+        assert d.points()==outline and d.lines[0]==line
+        click(d,"Rotate right")
+        monkeypatch.setattr(W.QInputDialog,"getText",lambda *args:("Quarter turn",True))
+        click(d,"+ Save...")
+        click(d,"Reset")
+        click(d,"Use preset")
+        click(d,"All, mirror L↔R")
+        capture(d,"region-orient")
+        click(d,"Next")
+        assert d.states[1]==(1,True,False)
+        mark(d)
+        click(d,"Back")
+        assert d.points()[0]==[56,4]
+        click(d,"Next")
+        assert d.points()==outline
+        click(d,"This image")
+        click(d,"Next")
+        assert d.states[2]==(0,False,False)
+        mark(d)
+        click(d,"Apply")
+        assert not d.isVisible(),d.error.text()
+        assert w.fields[0].spacing_um==(2.,.4,.2)
+        assert w.fields[2].spacing_um==(2.,.2,.4)
+        for k in original[0].channels:
+            assert np.array_equal(w.fields[0].channels[k],np.rot90(original[0].channels[k],-1,axes=(-2,-1)))
+            assert np.array_equal(w.fields[1].channels[k],original[1].channels[k].swapaxes(-1,-2))
+        mask=select_region(original[0],"New",outline).roi
+        assert np.array_equal(w.fields[0].roi,np.rot90(mask,-1,axes=(-2,-1)))
+        assert np.array_equal(w.fields[1].labels,original[1].labels.swapaxes(-1,-2))
+        assert np.array_equal(w.fields[0].reviewed_regions["Old"],w.fields[0].labels)
+        assert w.region_sets["Old"]["polygons"][0]==w.region_sets["New"]["polygons"][0]
+        assert w.landmarks["Border"][0][0]==[49,10]
+        assert w.landmarks["Border"][1][0]==[15,10]
+        saved=Project.load(w.project().save(tmp_path/"oriented.pyflash"))
+        assert saved.landmarks["Border"]==w.landmarks["Border"]
+        assert saved.provenance["orientation_presets"]["Quarter turn"]==[1,False,False]
+        assert len(saved.provenance["orientations"])==2
+        assert np.array_equal(saved.fields[0].roi,w.fields[0].roi)
+        w.load(saved,"Oriented")
+        w.show_pipeline(True)
+        d=draw("Again")
+        assert d.preset.currentText()=="Quarter turn"
+        click(d,"Use preset")
+        assert d.states[0]==(1,False,False)
+        click(d,"Cancel")
+    finally:
+        w.close()
+
+
 def test_region_sets(app,tmp_path):
     from PyFLASH.imaging.project import Project
     from PyFLASH.imaging.region_dialog import transform_sets

@@ -6,9 +6,10 @@ from pathlib import Path
 import numpy as np
 from qtpy import QtWidgets as W, QtGui as G, QtCore as Q
 
-from .desktop import Canvas, _scaled, _plane
+from .desktop import Canvas, _plane
 from .editor import button, combo, heading, note, row
 from .measurement import select_region
+from .region_orientation import OrientationControls
 from .setup_dialog import number
 
 
@@ -76,7 +77,7 @@ def selected_field(field,name,polygons):
     return replace(field,roi=mask,region=name)
 
 
-class Regions(W.QDialog):
+class Regions(OrientationControls,W.QDialog):
     def __init__(self,w):
         super().__init__(w)
         self.w=w
@@ -140,7 +141,7 @@ class Regions(W.QDialog):
         form.addRow(self.draw_line,self.line_name)
         options.addStretch()
         options.addWidget(note("Apply saves all regions. Choose which to count in 3D Object Analysis settings. "
-                               "Use Prepare images to rotate or mirror the fields before drawing."))
+                               "Rotate or flip individual images while drawing. Cancel leaves the project unchanged."))
         self.error=note("")
         box.addWidget(self.error)
         self.back=button("Back",self.previous)
@@ -254,13 +255,26 @@ class Regions(W.QDialog):
         layout=W.QVBoxLayout(editor)
         self.info=note("")
         layout.addWidget(self.info)
+        self.orientation_controls(layout)
         self.canvas=Canvas()
         self.canvas.clicked.connect(self.add_point)
         layout.addWidget(self.canvas,1)
         self.slice=W.QSlider(Q.Qt.Horizontal)
         self.slice.valueChanged.connect(self.render)
         self.position=W.QLabel()
-        layout.addWidget(row(self.position,self.slice,button("Fit",self.canvas.fit)))
+        self.maximum=W.QCheckBox("Max projection")
+        self.maximum.setChecked(True)
+        self.maximum.toggled.connect(self.render)
+        self.manual={}
+        self.grey=W.QPushButton("Grey LUT")
+        self.grey.setToolTip("Switch between the configured channel colour and grey.")
+        self.grey.setCheckable(True)
+        self.grey.toggled.connect(self.render)
+        self.contrast=W.QPushButton("Adjust Brightness/Contrast")
+        self.contrast.setCheckable(True)
+        self.contrast.toggled.connect(self.adjust_levels)
+        layout.addWidget(row(self.maximum,self.position,self.slice,button("Fit",self.canvas.fit),
+                             self.grey,self.contrast))
         self.low=number(0)
         self.high=number(255)
         self.levels=row(W.QLabel("Display min"),self.low,W.QLabel("Display max"),self.high)
@@ -361,6 +375,8 @@ class Regions(W.QDialog):
             self.enter()
             return
         self.draft_key=None
+        self.reset_session()
+        self.projection_key=None
         self.drafts=[([[[]] for _ in fields],[[] for _ in fields]) for _ in self.specs]
         self.select_group(0)
         self.polygons=[[] for _ in fields]
@@ -385,7 +401,8 @@ class Regions(W.QDialog):
     def enter(self):
         self.pages.setCurrentIndex(1)
         self.tool.setVisible(self.draw_line.isChecked())
-        self.levels.setVisible(self.adjust.currentIndex()==2)
+        with Q.QSignalBlocker(self.contrast):
+            self.contrast.setChecked(self.adjust.currentIndex()==2)
         self.visit(0)
 
     def visit(self,step):
@@ -399,22 +416,27 @@ class Regions(W.QDialog):
         self.title.setText(f"{self.key}    {self.step+1} of {len(self.route)}     {self.w.field.itemText(i)}")
         self.back.setEnabled(True)
         self.next.setText("Apply" if self.step==len(self.route)-1 else "Next")
-        self.tool.setCurrentIndex(0)
+        with Q.QSignalBlocker(self.tool):
+            self.tool.setCurrentIndex(0)
         raw=self.raw()
         first,last=self.windows[i] if self.subset.currentIndex() else (1,len(raw) if raw.ndim==3 else 1)
-        self.slice.setRange(first,last)
-        self.slice.setValue((first+last)//2)
+        with Q.QSignalBlocker(self.slice):
+            self.slice.setRange(first,last)
+            self.slice.setValue((first+last)//2)
+        self.maximum.setEnabled(last>first)
+        self.adjust_levels(self.contrast.isChecked())
+        self.visit_orientation()
         self.render()
         self.canvas.fit()
 
     def raw(self):
-        return self.w.fields[self.i].channels[self.drawing_channel]
+        return self.oriented[self.i].channels[self.drawing_channel]
 
     def points(self):
         return self.lines[self.i] if self.tool.currentIndex() else self.polygons[self.i][-1]
 
     def add_point(self,x,y):
-        h,w=dimensions(self.w.fields[self.i])
+        h,w=dimensions(self.oriented[self.i])
         if 0<=x<w and 0<=y<h:
             self.points().append([x,y])
             self.render()
@@ -433,30 +455,61 @@ class Regions(W.QDialog):
     def another(self):
         self.tool.setCurrentIndex(0)
         try:
-            check_path(self.w.fields[self.i],self.points(),3)
+            check_path(self.oriented[self.i],self.points(),3)
             self.polygons[self.i].append([])
             self.render()
         except ValueError as exc:
             self.error.setText(str(exc))
 
+    def display_plane(self):
+        raw=self.raw()
+        if raw.ndim==3 and self.maximum.isChecked():
+            key=(self.i,self.drawing_channel,self.states[self.i],self.slice.minimum(),self.slice.maximum())
+            if key!=getattr(self,"projection_key",None):
+                self.projection=raw[self.slice.minimum()-1:self.slice.maximum()].max(axis=0)
+                self.projection_key=key
+            return self.projection
+        return _plane(raw,self.slice.value()-1)
+
+    def adjust_levels(self,checked):
+        self.levels.setVisible(checked)
+        if checked:
+            a=self.display_plane()
+            lo,hi=self.manual.get(self.drawing_channel,(a.min(),a.max()))
+            with Q.QSignalBlocker(self.low),Q.QSignalBlocker(self.high):
+                self.low.setValue(float(lo))
+                self.high.setValue(float(hi) if hi>lo else float(lo)+1)
+        self.render()
+
     def render(self,*_):
         if self.pages.currentIndex()!=1:
             return
         self.error.clear()
-        z=self.slice.value()
-        self.position.setText(f"Z  {z} / {self.slice.maximum()}")
-        a=_plane(self.raw(),z-1)
-        if self.adjust.currentIndex()==0:
-            display=_scaled(a)
-        elif self.adjust.currentIndex()==1:
-            display=np.clip(a.astype(float)/(np.iinfo(a.dtype).max if a.dtype.kind in "ui" else 1),0,1)
-        else:
+        self.slice.setEnabled(not self.maximum.isChecked() and self.slice.maximum()>self.slice.minimum())
+        self.position.setText(f"Z  {self.slice.minimum()}–{self.slice.maximum()}" if self.maximum.isChecked()
+                              else f"Z  {self.slice.value()} / {self.slice.maximum()}")
+        a=self.display_plane()
+        if self.contrast.isChecked():
             lo,hi=self.low.value(),self.high.value()
             if lo>=hi:
                 self.error.setText("Display maximum must exceed minimum.")
-                return
-            display=np.clip((a.astype(float)-lo)/(hi-lo),0,1)
-        self.canvas.display(np.repeat((display*255)[...,None],3,axis=2))
+                lo,hi=self.manual.get(self.drawing_channel,(a.min(),a.max()))
+            else:
+                self.manual[self.drawing_channel]=(lo,hi)
+        elif self.adjust.currentIndex()==1:
+            lo,hi=(0,np.iinfo(a.dtype).max) if a.dtype.kind in "ui" else (0,1)
+        else:
+            lo,hi=np.percentile(a,[.5,99.5])
+            if hi<=lo:
+                lo,hi=a.min(),a.max()
+        display=np.clip((a.astype(float)-lo)/max(float(hi)-float(lo),1e-10),0,1)
+        from .setup_dialog import COLORS
+        style=(self.w.configuration or {}).get("channels",{}).get(self.drawing_channel,{})
+        color=style.get("color","Gray")
+        self.grey.setEnabled(color!="Gray")
+        self.grey.setText(f"{color} LUT" if self.grey.isChecked() else "Grey LUT")
+        tint=G.QColor(COLORS["Gray" if self.grey.isChecked() else color]).getRgb()[:3]
+        self.canvas.display(display[...,None]*tint)
         scene=self.canvas.scene()
         for is_line,paths in enumerate((self.polygons[self.i],[self.lines[self.i]])):
             pen=G.QPen(G.QColor("#4adfff" if is_line else "#ffd450"))
@@ -472,7 +525,7 @@ class Regions(W.QDialog):
                           "Yellow regions are combined. Blue marks the reference line.")
 
     def validate_field(self,i):
-        field=self.w.fields[i]
+        field=self.oriented[i]
         if self.draw_line.isChecked():
             check_path(field,self.lines[i],2)
         return selected_field(field,self.key,[p for p in self.polygons[i] if p])
@@ -496,6 +549,8 @@ class Regions(W.QDialog):
                 self.choose()
             elif self.pages.currentIndex()!=1:
                 self.start()
+            elif self.contrast.isChecked() and self.low.value()>=self.high.value():
+                raise ValueError("Display maximum must exceed minimum.")
             elif self.step==len(self.route)-1:
                 self.commit()
             else:
@@ -532,6 +587,7 @@ class Regions(W.QDialog):
                               lines=[line if i in selected else [] for i,line in enumerate(self.lines)],
                               line_name=self.line_name.text().strip() if self.draw_line.isChecked() else "")
         self.select_group(0)
+        changed=self.oriented_history(active)
         if not self.choices[1].isChecked():
             prior=w.advanced.get("object_regions",list(w.region_sets))
             w.advanced["object_regions"]=list(dict.fromkeys([*prior,*groups]))
@@ -548,5 +604,7 @@ class Regions(W.QDialog):
         elif not w.selected_landmarks and w.region_sets.get(self.previous_region,{}).get("line_name"):
             w.lines={}
         w.invalidate()
+        if changed:
+            w.select_field()
         w.message(f"Applied {', '.join(groups)} to {len(active)} of {len(fields)} images. Save the project to keep the sets.")
         self.accept()
