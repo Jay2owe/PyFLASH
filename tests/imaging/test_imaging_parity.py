@@ -974,6 +974,14 @@ def test_object_dialog(app,tmp_path):
         d.methods[key].click()
     assert d.rows["Signal"][3].isEnabled()
     d.rows["Signal"][3].setValue(65)
+    assert d.strictness.currentText()=="Standard (30%)"
+    for index,value in ((1,10),(3,60),(2,30)):
+        d.strictness.activated.emit(index)
+        assert all(controls[2].value()==value for controls in d.rows.values())
+        assert d.rows["Signal"][3].value()==65
+    d.rows["Signal"][2].setValue(40)
+    assert d.strictness.currentText()=="Custom"
+    d.strictness.activated.emit(2)
     d.marker.setCurrentText("Nuclei")
     d.process.click()
     capture(d,"object-settings")

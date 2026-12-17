@@ -75,7 +75,7 @@ To restrict measurement, select **Draw region**, click the polygon vertices and 
 
 ## Measure overlap between objects
 
-In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the primary channel and select **Signal** as a partner. Use **10** for the Signal detection threshold. Select the three bounding-box options and set **BB Coloc %** to **65** for Signal. Choose **Apply**, then **Run**.
+In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the primary channel and select **Signal** as a partner. Use **10** for the Signal detection threshold. Choose **Loose (10%)**, **Standard (30%)** or **Strict (60%)** to set **Coloc %** for all channels together. Editing one row lets you use different thresholds per channel. Start with **Standard** for this example. Select the three bounding-box options and set **BB Coloc %** to **65** for Signal. Choose **Apply**, then **Run**.
 
 ![Object and bounding-box cutoffs for two practice channels](imaging-assets/object-settings.png)
 

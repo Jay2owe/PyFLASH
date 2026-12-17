@@ -91,6 +91,8 @@ class Objects(W.QDialog):
         content.addWidget(heading("Colocalisation Thresholds (%)"))
         content.addWidget(note("Select partner channels to compare in both directions. Partner objects use "
                                "3D Objects Counter+. The primary channel uses your detection settings."))
+        self.strictness=combo(["Custom","Loose (10%)","Standard (30%)","Strict (60%)"])
+        content.addWidget(row(W.QLabel("Volumetric overlap strictness"),self.strictness))
         grid=W.QGridLayout()
         content.addLayout(grid)
         for j,title in enumerate(("Channel","Detection threshold","Coloc %","BB Coloc %")):
@@ -111,6 +113,10 @@ class Objects(W.QDialog):
             self.rows[name]=(selected,threshold,*[number(v,0,100) for v in limits])
             for j,control in enumerate(self.rows[name]):
                 grid.addWidget(control,i,j)
+        for controls in self.rows.values():
+            controls[2].valueChanged.connect(self.show_strictness)
+        self.show_strictness()
+        self.strictness.activated.connect(self.set_strictness)
         content.addWidget(heading("Resolve Fused Objects"))
         self.marker=combo(["None",*self.rows])
         self.marker.setCurrentText(cfg.get("marker") or "None")
@@ -141,7 +147,18 @@ class Objects(W.QDialog):
         self.deconvolved.toggled.connect(self.enable)
         self.enable()
 
+    def show_strictness(self,*_):
+        current={controls[2].value() for controls in self.rows.values()}
+        self.strictness.setCurrentIndex({10:1,30:2,60:3}.get(next(iter(current)),0) if len(current)==1 else 0)
+
+    def set_strictness(self,index):
+        if index:
+            for controls in self.rows.values():
+                controls[2].setValue((10,30,60)[index-1])
+        self.show_strictness()
+
     def enable(self):
+        self.strictness.setEnabled(self.methods["volume"].isChecked())
         restored=self.inputs["restored"]
         if self.deconvolved.isChecked() and restored:
             self.sources.setText("Restored inputs: " + ", ".join(restored) + ". Other channels use their original stacks.")
