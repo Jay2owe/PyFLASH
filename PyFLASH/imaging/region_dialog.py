@@ -100,9 +100,8 @@ class Regions(W.QDialog):
             buttons.addWidget(choice)
             self.choices.append(choice)
         options.addLayout(buttons)
-        self.name=W.QLineEdit()
-        self.name.setPlaceholderText("Name this set of regions")
         self.existing=combo(w.region_sets)
+        self.existing.currentIndexChanged.connect(self.restore_channel)
         self.path=W.QLineEdit()
         self.path.setPlaceholderText("ImageJ archive with one ROI per image, in field order")
         self.source=row(self.path,button("Browse",self.browse))
@@ -113,13 +112,17 @@ class Regions(W.QDialog):
         options.addWidget(heading("Drawing Settings"))
         form=W.QFormLayout()
         options.addLayout(form)
-        self.names=W.QStackedWidget()
-        self.names.addWidget(self.name)
-        self.names.addWidget(self.existing)
-        form.addRow("ROI Set Name",self.names)
-        self.channel=combo(w.fields[0].channels)
-        self.channel.setCurrentIndex(w.detection.currentIndex())
-        form.addRow("ROI Channel",self.channel)
+        self.table=W.QTableWidget(0,2)
+        self.table.setHorizontalHeaderLabels(["Region","Channel"])
+        self.table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+        self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(W.QAbstractItemView.SingleSelection)
+        self.table.setMinimumHeight(108)
+        self.add_region_row()
+        form.addRow(self.table)
+        self.row_buttons=row(button("Add region",self.add_region_row),
+                             button("Remove selected",self.remove_region_row))
+        form.addRow(self.row_buttons)
         self.adjust=combo(["Automatic","None","Manual"])
         form.addRow("Image Adjustment",self.adjust)
         self.subset=combo(["Full image","Selected z-slices"])
@@ -133,7 +136,7 @@ class Regions(W.QDialog):
         self.draw_line.toggled.connect(self.line_name.setEnabled)
         form.addRow(self.draw_line,self.line_name)
         options.addStretch()
-        options.addWidget(note("Apply activates one region set for analysis. Save the project to keep all sets. "
+        options.addWidget(note("Apply saves all drawn regions and activates the first for analysis. Save the project to keep all sets. "
                                "Use Prepare images to rotate or mirror the fields before drawing."))
         self.error=note("")
         box.addWidget(self.error)
@@ -147,9 +150,88 @@ class Regions(W.QDialog):
         self.build_canvas()
         self.i=0
 
+    def add_region_row(self):
+        i=self.table.rowCount()
+        self.table.insertRow(i)
+        name=W.QLineEdit()
+        name.setPlaceholderText("Name this set of regions")
+        channel=combo(self.w.fields[0].channels)
+        channel.setCurrentIndex(self.w.detection.currentIndex())
+        if i==0:
+            self.name=name
+            self.channel=channel
+            self.names=W.QStackedWidget()
+            self.names.addWidget(name)
+            self.names.addWidget(self.existing)
+        name.installEventFilter(self)
+        channel.installEventFilter(self)
+        self.table.setCellWidget(i,0,self.names if i==0 else name)
+        self.table.setCellWidget(i,1,channel)
+        self.table.setRowHeight(i,34)
+        self.table.setCurrentCell(i,0)
+        self.table.scrollToBottom()
+        name.setFocus()
+
+    def eventFilter(self,widget,event):
+        if event.type()==Q.QEvent.FocusIn:
+            for i in range(self.table.rowCount()):
+                if widget in (self.name if not i else self.table.cellWidget(i,0),self.table.cellWidget(i,1)):
+                    self.table.setCurrentCell(i,0)
+                    break
+        return super().eventFilter(widget,event)
+
+    def remove_region_row(self):
+        i=self.table.currentRow()
+        if i<0:
+            return
+        if i==0:
+            if self.table.rowCount()==1:
+                self.name.clear()
+                return
+            self.name.setText(self.table.cellWidget(1,0).text())
+            self.channel.setCurrentText(self.table.cellWidget(1,1).currentText())
+            i=1
+        self.table.removeRow(i)
+
+    def restore_channel(self,*_):
+        if self.choices[1].isChecked():
+            channel=self.w.region_sets.get(self.existing.currentText(),{}).get("channel")
+            if channel:
+                self.channel.setCurrentText(channel)
+
+    def region_specs(self):
+        if self.choices[1].isChecked():
+            return [(self.existing.currentText(),self.channel.currentText())]
+        specs=[]
+        seen=set()
+        taken={key.casefold() for key in self.w.region_sets}
+        for i in range(self.table.rowCount()):
+            if self.table.isRowHidden(i):
+                continue
+            name=(self.name if not i else self.table.cellWidget(i,0)).text().strip()
+            if not name or name.casefold() in seen:
+                continue
+            if name.casefold() in taken:
+                raise ValueError(f"{name} already exists. Choose Append to existing or a new name.")
+            seen.add(name.casefold())
+            specs.append((name,self.table.cellWidget(i,1).currentText()))
+        if not specs:
+            raise ValueError("Give the new ROI set a unique name.")
+        return specs
+
+    def select_group(self,index):
+        self.group_index=index
+        self.key,self.drawing_channel=self.specs[index]
+        self.polygons,self.lines=self.drafts[index]
+
     def mode_changed(self,*_):
         importing=self.choices[2].isChecked()
         self.names.setCurrentIndex(int(self.choices[1].isChecked()))
+        new=self.choices[0].isChecked()
+        self.row_buttons.setVisible(new)
+        for i in range(1,self.table.rowCount()):
+            self.table.setRowHidden(i,not new)
+        self.restore_channel()
         self.source.setVisible(importing)
         self.preview.setVisible(importing)
         self.error.clear()
@@ -188,16 +270,19 @@ class Regions(W.QDialog):
     def start(self):
         fields=self.w.fields
         append=self.choices[1].isChecked()
-        self.key=self.existing.currentText() if append else self.name.text().strip()
-        if not self.key or (not append and self.key in self.w.region_sets):
-            raise ValueError("Give the new ROI set a unique name.")
-        signature=(append,self.key,self.path.text() if self.choices[2].isChecked() else None)
+        self.specs=self.region_specs()
+        if self.draw_line.isChecked() and not self.line_name.text().strip():
+            raise ValueError("Give the line set a name.")
+        signature=(append,tuple(name for name,_ in self.specs),
+                   self.path.text() if self.choices[2].isChecked() else None)
         if getattr(self,"draft_key",None)==signature:
+            self.select_group(0)
             self.enter()
             return
         self.draft_key=None
+        self.drafts=[([[[]] for _ in fields],[[] for _ in fields]) for _ in self.specs]
+        self.select_group(0)
         self.polygons=[[] for _ in fields]
-        self.lines=[[] for _ in fields]
         if append:
             group=deepcopy(self.w.region_sets[self.key])
             self.polygons=group["polygons"]
@@ -205,8 +290,6 @@ class Regions(W.QDialog):
             if group.get("line_name"):
                 self.draw_line.setChecked(True)
                 self.line_name.setText(group["line_name"])
-        if self.draw_line.isChecked() and not self.line_name.text().strip():
-            raise ValueError("Give the line set a name.")
         if self.choices[2].isChecked():
             self.polygons=import_polygons(self.path.text(),fields)
             if not self.preview.isChecked() and not self.draw_line.isChecked():
@@ -214,6 +297,7 @@ class Regions(W.QDialog):
                 return
         for group in self.polygons:
             group.append([])
+        self.drafts[0]=(self.polygons,self.lines)
         self.draft_key=signature
         self.enter()
 
@@ -227,7 +311,7 @@ class Regions(W.QDialog):
         self.i=i
         self.title.setText(f"{self.key}    {i+1} of {len(self.w.fields)}     {self.w.field.itemText(i)}")
         self.back.setEnabled(True)
-        self.next.setText("Apply" if i==len(self.w.fields)-1 else "Next")
+        self.next.setText("Apply" if i==len(self.w.fields)-1 and self.group_index==len(self.specs)-1 else "Next")
         self.tool.setCurrentIndex(0)
         raw=self.raw()
         first,last=self.windows[i] if self.subset.currentIndex() else (1,len(raw) if raw.ndim==3 else 1)
@@ -237,7 +321,7 @@ class Regions(W.QDialog):
         self.canvas.fit()
 
     def raw(self):
-        return self.w.fields[self.i].channels[self.channel.currentText()]
+        return self.w.fields[self.i].channels[self.drawing_channel]
 
     def points(self):
         return self.lines[self.i] if self.tool.currentIndex() else self.polygons[self.i][-1]
@@ -297,7 +381,7 @@ class Regions(W.QDialog):
                     if j or (not is_line and len(points)>=3):
                         a,b=points[j-1]
                         scene.addLine(a+.5,b+.5,x+.5,y+.5,pen)
-        self.info.setText(f"{self.channel.currentText()}    Click to add points. Drag to pan. "
+        self.info.setText(f"{self.drawing_channel}    Click to add points. Drag to pan. "
                           "Yellow regions are combined. Blue marks the reference line.")
 
     def validate_field(self,i):
@@ -309,6 +393,9 @@ class Regions(W.QDialog):
     def previous(self):
         if self.i:
             self.show_field(self.i-1)
+        elif self.group_index:
+            self.select_group(self.group_index-1)
+            self.show_field(len(self.w.fields)-1)
         else:
             self.pages.setCurrentIndex(0)
             self.title.setText("Create ROIs")
@@ -321,7 +408,12 @@ class Regions(W.QDialog):
             if not self.pages.currentIndex():
                 self.start()
             elif self.i==len(self.w.fields)-1:
-                self.commit()
+                if self.group_index+1<len(self.specs):
+                    self.validate_field(self.i)
+                    self.select_group(self.group_index+1)
+                    self.show_field(0)
+                else:
+                    self.commit()
             else:
                 self.validate_field(self.i)
                 self.show_field(self.i+1)
@@ -330,10 +422,18 @@ class Regions(W.QDialog):
 
     def commit(self):
         w=self.w
-        fields=[self.validate_field(i) for i in range(len(w.fields))]
-        group=dict(polygons=[[p for p in group if p] for group in self.polygons],
-                   lines=self.lines,line_name=self.line_name.text().strip() if self.draw_line.isChecked() else "")
-        w.region_sets={**w.region_sets,self.key:group}
+        self.drafts[self.group_index]=(self.polygons,self.lines)
+        groups={}
+        for j,(name,channel) in enumerate(self.specs):
+            self.select_group(j)
+            checked=[self.validate_field(i) for i in range(len(w.fields))]
+            if j==0:
+                fields=checked
+            groups[name]=dict(channel=channel,polygons=[[p for p in group if p] for group in self.polygons],
+                              lines=self.lines,line_name=self.line_name.text().strip() if self.draw_line.isChecked() else "")
+        self.select_group(0)
+        group=groups[self.key]
+        w.region_sets={**w.region_sets,**groups}
         w.fields=fields
         w.polygons={i:p[0] for i,p in enumerate(group["polygons"]) if len(p)==1}
         if self.draw_line.isChecked():

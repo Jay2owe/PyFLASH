@@ -1205,3 +1205,60 @@ def test_presentation(app,tmp_path,monkeypatch):
         export(w.fields,cfg,path)
     assert np.array_equal(f.channels[a],before)
     w.close()
+
+
+def test_multiple_region_channels(app,tmp_path):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.fields=w.fields[:1]
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    original=w.fields
+    try:
+        for cancel in (True,False):
+            click(w,"Draw ROIs")
+            d=w.pipeline.dialog
+            d.name.setText("Left")
+            click(d,"Add region")
+            d.table.cellWidget(1,0).setText("Right")
+            d.table.cellWidget(1,1).setCurrentText("Signal")
+            click(d,"Add region")
+            d.table.cellWidget(2,0).setText("right")
+            assert d.region_specs()==[("Left","Nuclei"),("Right","Signal")]
+            click(d,"Remove selected")
+            assert d.table.rowCount()==2
+            capture(d,"region-channels")
+            click(d,"Next")
+            for offset,key in [(0,"Nuclei"),(45,"Signal")]:
+                assert d.raw() is original[0].channels[key]
+                for x,y in [(5,5),(40,5),(40,38),(5,38)]:
+                    pos=d.canvas.mapFromScene(x+offset+.5,y+.5)
+                    QTest.mouseClick(d.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+                if not offset:
+                    click(d,"Next")
+            capture(d,"region-second")
+            click(d,"Back")
+            assert d.points()[0]==[5,5]
+            click(d,"Next")
+            assert d.points()[0]==[50,5]
+            click(d,"Cancel" if cancel else "Apply")
+            if cancel:
+                assert w.fields is original and not w.region_sets
+        assert w.fields[0].region=="Left"
+        assert w.fields[0].roi[2,20,20] and not w.fields[0].roi[2,20,60]
+        path=w.project().save(tmp_path/"two.pyflash")
+        w.load(Project.load(path),"Reopened")
+        w.show_pipeline(True)
+        assert w.region_sets["Left"]["channel"]=="Nuclei"
+        assert w.region_sets["Right"]["channel"]=="Signal"
+        click(w,"Draw ROIs")
+        d=w.pipeline.dialog
+        d.choices[1].setChecked(True)
+        d.existing.setCurrentText("Right")
+        assert d.channel.currentText()=="Signal"
+        click(d,"Next")
+        click(d,"Apply")
+        assert not w.fields[0].roi[2,20,20] and w.fields[0].roi[2,20,60]
+    finally:
+        w.close()
