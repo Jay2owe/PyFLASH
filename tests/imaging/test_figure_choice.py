@@ -23,6 +23,54 @@ def test_measurement_order(app):
         w.close()
 
 
+def compare_flash(w,folder,chosen,ranges,tmp_path):
+    import os
+    import subprocess
+    import tifffile
+    from pathlib import Path
+    from PyFLASH.imaging.preparation import _panel_inputs
+    images,_=_panel_inputs(w.fields,["Nuclei","Signal"])
+    jars=os.pathsep.join([os.environ["FLASH_JAR"],str(Path(os.environ["FIJI_HOME"])/"jars"/"*")])
+    def run(*args):
+        subprocess.run(args,check=True,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    run("javac","-J-XX:ActiveProcessorCount=1","-cp",jars,"-d",tmp_path,
+        Path(__file__).parent/"reference"/"FigureReference.java")
+    picks=tmp_path/"suggestions.txt"
+    counts=measurements(w.run_result,w.fields)["Count"]
+    args=[value for field,count in zip(w.fields,counts,strict=True)
+          for value in (field.condition,field.subject,field.image,str(count))]
+    run("java","-XX:ActiveProcessorCount=1","-Xmx384m","-Djava.awt.headless=true",
+        "-cp",str(tmp_path)+os.pathsep+jars,"flash.pipeline.representative.FigureReference",
+        "recommend",picks,*args)
+    recommended=[list(images)[int(i)] for i in picks.read_text().splitlines()]
+    assert chosen==recommended
+    for name in chosen:
+        field=w.fields[list(images).index(name)]
+        source=tmp_path/f"{field.condition}.tif"
+        tifffile.imwrite(source,images[name],imagej=True,metadata={"axes":"ZCYX"})
+        out=tmp_path/f"Flash-{field.condition}"
+        out.mkdir()
+        run("java","-XX:ActiveProcessorCount=1","-Xmx384m","-Djava.awt.headless=true",
+            "-cp",str(tmp_path)+os.pathsep+jars,"flash.pipeline.representative.FigureReference",
+            source,out,field.condition,*(f"{a:g}-{b:g}" for a,b in ranges.values()),field.subject)
+        import pandas as pd
+        from PIL import Image
+        reference=pd.read_csv(out/"Figure Panels"/"Counts"/"Supporting files"/"manifest.csv",dtype=str)
+        actual=pd.read_csv(folder/"Supporting files"/"manifest.csv",dtype=str)
+        actual=actual[actual.Group==field.condition].set_index("ChannelName")
+        assert set(reference.ChannelName)==set(actual.index)=={"Nuclei","Signal","Merge"}
+        for row in reference.itertuples():
+            match=actual.loc[row.ChannelName]
+            assert match.Subject==row.Subject==field.subject
+            assert match.ChannelIndex==row.ChannelIndex
+            if row.ChannelName!="Merge":
+                assert float(match.DisplayMin)==float(row.DisplayMin)
+                assert float(match.DisplayMax)==float(row.DisplayMax)
+            with Image.open(row.PanelFile) as java,Image.open(match.PanelFile) as python:
+                np.testing.assert_array_equal(np.asarray(java.convert("RGB")),np.asarray(python.convert("RGB")),
+                                              err_msg=f"{field.condition} {row.ChannelName}")
+
+
 def test_choose_figure(app,tmp_path,monkeypatch):
     import os
     from pathlib import Path
@@ -96,6 +144,14 @@ def test_choose_figure(app,tmp_path,monkeypatch):
         assert list(panel.plot.scores)==["Count"]
         assert len(panel.result.selected)==2
         capture(panel,"figure-guided",sizes)
+        assert panel.ranking.isVisible()
+        panel.ranking.setCurrentIndex(0)
+        wait()
+        subjects=list(panel.result.selected)
+        panel.ranking.setCurrentIndex(1)
+        wait()
+        assert panel.result.selected!=subjects
+        capture(panel,"figure-fields",sizes)
         panel.steps[3].click()
         wait()
         chosen=list(panel.result.selected)
@@ -113,6 +169,10 @@ def test_choose_figure(app,tmp_path,monkeypatch):
         assert set(counts.StatisticName)=={"Count"}
         assert set(counts.loc[counts.Chosen,"SourceImage"])==set(chosen)
         np.testing.assert_allclose(counts.SectionValue,choice["values"])
+        selection=pd.read_csv(support/"selection.csv")
+        assert set(selection.AggregationUnit)=={"field"}
+        assert set(selection.loc[selection.Suggested=="yes","SourceImage"])==set(chosen)
+        assert set(selection.loc[selection.Chosen=="yes","SourceImage"])==set(chosen)
         table=pd.read_csv(support/"manifest.csv",na_values=["not available"])
         assert set(table.SourceImageId)==set(chosen)
         for label,limits in ranges.items():
@@ -148,6 +208,8 @@ def test_choose_figure(app,tmp_path,monkeypatch):
         panel.build_button.click()
         wait()
         assert panels(second)==paths
+        if os.getenv("FLASH_JAR"):
+            compare_flash(w,folder,chosen,ranges,tmp_path)
         with Image.open(folder/"figure.png") as original, Image.open(second/"figure.png") as rebuilt:
             np.testing.assert_array_equal(np.asarray(original),np.asarray(rebuilt))
             if os.getenv("IMAGING_CAPTURE"):
