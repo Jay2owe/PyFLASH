@@ -25,7 +25,12 @@ class Colocalization(W.QDialog):
         scroll.setWidgetResizable(True)
         scroll.setWidget(panel)
         self.pages.addWidget(scroll)
-        body.addWidget(heading("Label images"))
+        from .fiji_inputs import connect_button
+        def fields():
+            return [(f"{label} {i+1}",field,"image") for i in range(5)
+                    for label,field in (("Labels",self.labels[i]),("Intensity",self.signals[i]))]+[
+                    ("Region",self.region,"region")]
+        body.addWidget(row(heading("Label images"),connect_button(self,fields)))
         body.addWidget(note("Choose two to five aligned object maps. Each positive number identifies one object. "
                             "For intensity measurements supply a raw image for every channel."))
         grid=W.QGridLayout()
@@ -114,8 +119,13 @@ class Colocalization(W.QDialog):
 
     def remember(self):
         store=preferences()
+        store.remove("fiji")
         for i,field in enumerate([*self.labels,*self.signals,self.region,self.output]):
             path=field.text().strip()
+            if path in self.fiji_titles:
+                label,title=self.fiji_titles[path]
+                store.setValue("fiji/"+label,title)
+                path=""
             store.setValue(f"path{i}",str(Path(path).absolute()) if path else "")
         store.setValue("methods",",".join(self.methods))
         store.setValue("engine",self.engine.currentText())
@@ -150,7 +160,16 @@ class Colocalization(W.QDialog):
         missing=[]
         for i,field in enumerate([*self.labels,*self.signals,self.region]):
             path=store.value(f"path{i}","",type=str)
-            if path:
+            if i<5:
+                name=f"Labels {i+1}"
+            elif i<10:
+                name=f"Intensity {i-4}"
+            else:
+                name="Region"
+            title=store.value("fiji/"+name,"",type=str)
+            if title:
+                field.setText("From Fiji: "+title)
+            elif path:
                 field.setText(path)
                 if not Path(path).is_file():
                     missing.append(Path(path).name)
@@ -161,6 +180,8 @@ class Colocalization(W.QDialog):
         self.refresh()
         if missing:
             self.status.setText("Replace or clear missing inputs before running: "+", ".join(missing))
+        elif "fiji" in store.childGroups():
+            self.status.setText("Choose From Fiji... to reconnect the images from your last run.")
         elif not self.show_tables.isChecked():
             self.status.setText("Choose a new output folder or turn on Show result tables.")
 
@@ -214,6 +235,8 @@ class Colocalization(W.QDialog):
 
     def run(self):
         try:
+            if any(field.text().startswith("From Fiji: ") for field in [*self.labels,*self.signals,self.region]):
+                raise ValueError("Reconnect with From Fiji... or clear the previous Fiji inputs.")
             labels,signals=self.values()
             destination=self.output.text().strip()
             if not destination and not self.show_tables.isChecked():

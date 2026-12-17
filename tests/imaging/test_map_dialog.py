@@ -1,5 +1,6 @@
 """Exercise prelabelled channels through FLASH Home and the released suite."""
 import os
+import subprocess
 from pathlib import Path
 import numpy as np
 import pytest
@@ -263,3 +264,124 @@ def test_maps_reopen(suite):
     click(reopened,"Run")
     assert reopened.pages.currentIndex()==0 and "Left.zip" in reopened.status.text()
     click(reopened,"Close")
+
+
+@pytest.mark.skipif(not os.getenv("FIJI_HOME"),reason="Requires Fiji")
+@pytest.mark.parametrize("profile",[False,True])
+def test_live_inputs(suite,profile):
+    import tifffile
+    jars=Path(os.environ["FIJI_HOME"])/"jars"
+    cp=os.pathsep.join(str(next(jars.glob(p))) for p in ("ij-1*.jar","groovy-[0-9]*.jar"))
+    script=Path("images.groovy")
+    script.write_text(r"""
+import ij.IJ
+import ij.WindowManager
+import ij.gui.Roi
+import ij.macro.Interpreter
+import ij.plugin.frame.RoiManager
+Interpreter.batchMode=true
+def rm=new RoiManager(true)
+assert !rm.isVisible()
+def instance=RoiManager.getDeclaredField('instance')
+instance.accessible=true
+instance.set(null,rm)
+rm.addRoi(new Roi(4,4,8,8))
+rm.addRoi(new Roi(4,24,8,8))
+def imgs=['Cells-1','Cells-2','Signal-1','Signal-2'].collect {title ->
+    def img=IJ.openImage(new File(title+'.tif').absolutePath)
+    Interpreter.addBatchModeImage(img)
+    img
+}
+imgs.last().setRoi(new Roi(6,3,13,30))
+def dir=new File(args[0]).parentFile
+new GroovyShell().evaluate(new File(args[0]))
+for(int i=0;i<400 && dir.exists();i++) Thread.sleep(100)
+assert !dir.exists()
+assert imgs.every {it.window==null && !it.isLocked() && it.stackSize==1}
+assert imgs.last().roi.bounds.width==13 && rm.count==2
+System.exit(0)
+""","utf8")
+    d=suite
+    if profile:
+        home=suite.parent()
+        suite.reject()
+        click(home,"Profile individual images...")
+        d=home.images
+        d.source.setCurrentIndex(1)
+    else:
+        for field in d.labels:
+            field.clear()
+    click(d,"From Fiji...")
+    picker=d.fiji_picker
+    proc=subprocess.Popen(["java","-XX:ActiveProcessorCount=2","-Xmx256m","-cp",cp,
+                           "groovy.ui.GroovyMain",str(script),str(picker.script)],
+                          creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    try:
+        def wait(predicate):
+            for _ in range(200):
+                QTest.qWait(100)
+                if predicate() or proc.poll() is not None or not picker.timer.isActive():
+                    break
+            assert predicate(),picker.message.text()
+        wait(lambda:bool(picker.boxes))
+        def choose(label,text):
+            box=picker.boxes[label]
+            assert box.findText(text)>0,[box.itemText(i) for i in range(box.count())]
+            box.setCurrentText(text)
+        if profile:
+            choose("Object ROI set","ROI Manager (2)")
+            choose("Raw 1","Signal-1.tif")
+            choose("Region ROI set (optional)","Active selection")
+        else:
+            assert all(picker.boxes[f"Labels {i}"].currentIndex()==i for i in (1,2))
+            for i in (1,2):
+                choose(f"Labels {i}",f"Cells-{i}.tif")
+                choose(f"Intensity {i}",f"Signal-{i}.tif")
+            choose("Region","Active selection")
+        capture(picker,"profile-live" if profile else "suite-live")
+        click(picker,"Use selected")
+        wait(lambda:bool(picker.result()))
+        if profile:
+            from PyFLASH.imaging.profile_roi import roi_map
+            shape=tifffile.imread("Signal-1.tif").shape
+            assert np.max(roi_map(d.paths["Object ROI set"].text(),shape))==2
+            assert roi_map(d.paths["Region ROI set (optional)"].text(),shape).sum()==390
+            np.testing.assert_array_equal(tifffile.imread(d.paths["Raw 1"].text()),tifffile.imread("Signal-1.tif"))
+        else:
+            d.methods=["whole-image-intensity","volume-overlap"]
+            d.refresh()
+            click(d,"Run")
+            assert d.pages.currentIndex()==1,d.status.text()
+            assert d.data["whole"].VoxelsAnalyzed.tolist()==[390,390]
+            assert d.data["whole"].Pearson.iloc[0]==pytest.approx(.76309424)
+        if profile:
+            def apply():
+                dialog=W.QApplication.activeModalWidget()
+                dialog.confirm.click()
+                if dialog.isVisible():
+                    dialog.reject()
+            Q.QTimer.singleShot(60,apply)
+            click(d,"Profile settings...")
+            assert hasattr(d,"workspace"),d.message.text()
+            assert d.workspace.run_result.objects.Label.tolist()==[1,2]
+            assert set(d.workspace.run_result.tables["profiles"].Label)=={1,2}
+            if hasattr(d.workspace,"figure_dialog"):
+                d.workspace.figure_dialog.close()
+            d.workspace.close()
+        else:
+            from PyFLASH.imaging.colocalization_dialog import preferences
+            assert preferences().value("fiji/Labels 1")=="Cells-1.tif"
+            assert not preferences().value("path0")
+            home=d.parent()
+            d.reject()
+            click(home,"Object Colocalization Suite...")
+            assert home.suite.region.text()=="From Fiji: Active selection"
+            click(home.suite,"Run")
+            assert "Reconnect" in home.suite.status.text()
+            home.suite.reject()
+        assert not picker.folder.exists()
+        assert proc.wait(timeout=5)==0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()

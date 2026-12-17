@@ -12,7 +12,12 @@ class ProfileImages(W.QDialog):
         self.setWindowTitle("Object Intensity Profiling")
         self.resize(720,515)
         layout=W.QVBoxLayout(self)
-        layout.addWidget(heading("Object Intensity Profiling"))
+        from .fiji_inputs import connect_button
+        def fields():
+            return [(key,field,"objects" if key=="Object ROI set" else
+                     "region" if "Region" in key else "image")
+                    for key,field in self.paths.items() if field.isEnabled()]
+        layout.addWidget(row(heading("Object Intensity Profiling"),connect_button(self,fields)))
         layout.addWidget(note("Choose a label image or an ImageJ region of interest (ROI) set to define "
                               "objects. Choose one to four matching single-channel TIFF images to measure."))
         grid=W.QFormLayout()
