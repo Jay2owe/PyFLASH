@@ -52,6 +52,16 @@ Right-click a value in **Condition** or an extra grouping column such as **Treat
 - **Rename condition value...** replaces every exact match. For example, rename `Control` to `Vehicle`.
 - **Merge similar values...** suggests spellings within two letter edits, ignoring case. Choose the spelling to keep or select **Cancel** to skip that group. Short labels such as `A` and `B` may be distinct groups even when the editor suggests combining them.
 
+### Switch projects inside the builder
+
+Choose **Open project...** or drop one `.pyflash` file onto the builder. For a project you have used before, choose **Open recent...**, select its name and press **Open**. Hover over a shortened path to see the full filename.
+
+If the entry says **Missing**, select it and choose **Open**. Locate the moved file when prompted. The recent list updates once the file opens successfully.
+
+If you have a draft open, choose **No** to keep editing it. **Yes** discards unsaved edits and opens the selected project. Check the project name and rows before saving a new copy.
+
+![A moved project reopened in the builder with the two saved identifiers 01 and 1](imaging-assets/switched-project.png)
+
 ### Edit a saved project
 
 1. In **Recent projects**, right-click the project and choose **Edit project**. **Edit name** only changes the label in this list. If the file moved, use **Locate...** to find it.
