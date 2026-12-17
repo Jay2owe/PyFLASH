@@ -1,0 +1,43 @@
+# Java and Python desktop workflow comparison
+
+Working checklist for the Python ports. The first review compared PyFLASH at `910068d` and FigurePanelBuilder at `436e9a0` with FLASH at `45ad871`, Macro Builder at `145d6e8` and the Java sources in the FigurePanelBuilder checkout. Look for the named classes and methods when line numbers move.
+
+Four reviewers traced the workflows in source. **Open** means a difference needs a fix or a narrower comparison. **Checked** requires exercising the action and inspecting its outcome. For visible changes inspect a populated window after the action, including compact width where it matters. Keep original files untouched and compare measured values with a Java fixture before claiming numerical agreement.
+
+## First fixes
+
+| State | User action and consequence | Reference to compare | Acceptance check |
+|---|---|---|---|
+| Open | Export a second figure to the same parent. Python rejects an existing destination after Browse. | FigurePanelBuilder Java `Step5Export`, `OutputTree.nextFigureDirectory` and Python `desktop.browse`, `export_page.begin_export` | Export twice. Declining leaves the first export intact. Accepting creates a distinct numbered folder and Open folder points to it. |
+| Open | Save a folder project before picking a section. Python requires an exportable preview. | `FPBWizard.saveProject`, `FigureProjectIO.capture` and `project_page.Projects.save_project` | Deselect all manual picks, save, reopen, recover the empty selection and select a section. Preserve source hashes. Keep export disabled until valid. |
+| Open | Pick a pipeline recipe, save it, and repeat a run. Python selects analyses only and launches setup and output steps separately. | FLASH `FLASH_Pipeline.applyRecipe`, `PipelineRecipe.fromSelections`, five bundled JSON files and `imaging/pipeline_panel.Pipeline` | Compare all five selections to the bundled files, plus clear, last run and custom save/load. A cancelled stage must stop later exports. |
+| Open | Check inputs before starting. Missing calibration, inconsistent labels or an unsuitable output folder may only surface later. | `FLASH_Pipeline.runPreFlightGuards`, `PreFlightChecks` and `Pipeline.run` | Exercise a truncated file, duplicate identity, absent calibration, low space and unwritable output. Block writes to unsuitable targets and preserve valid in-memory work. |
+| Open | Create a project from a raw folder. Python asks for a TIFF or a prepared table. | `ProjectBuilderDialog` and `imaging/home.Home.create`, `fields.read_manifest` | Scan a nested folder, review inferred subject and condition labels, correct ambiguous matches, import a roster and reopen the project. Preserve multiple condition axes. |
+
+## Analysis and results
+
+| State | User action and consequence | Reference to compare | Acceptance check |
+|---|---|---|---|
+| Open | Assign different drawing channels to named regions in one session. Python currently needs separate passes. | `RegionSetupPanel.toSpecs` and `imaging/region_dialog.Regions.start` | Draw two sets against different channels, cancel once and then save. Check both channels and masks on reopen. |
+| Open | Select a second input for Cellpose. Python currently passes a single image. | `ThreeDObjectAnalysis` companion channel handling and `ObjectSegmentation/models.segment_model` | For a supported model check channel order, alignment, saved choices and label output against the same paired data. Reject unsupported model versions explicitly. |
+| Open | Select extended measurements for branched objects. The standalone Python counter lacks the full optional catalog. | 3D Objects Counter Plus `ExtendedFeatureCatalog` and `ObjectSegmentation.measure_objects` | Cross-check existing profile outputs first, then compare fractal, lacunarity, Sholl and skeleton columns on calibrated objects. |
+| Open | Correct condition assignments directly from statistics. Current correction controls are in aggregation and workbook export. | `StatisticalAnalysis.showConditionDialog`, `imaging/statistics_dialog.Statistics.run`, `aggregation_dialog.AggregationDialog` | Start with one condition, correct it in context, rerun and check the subject counts and saved assignments. |
+| Open | Pick a condition axis and reuse a named statistics preset. Python offers fixed presets. | `StatisticalAnalysis.buildStatTestControls`, `showConditionDialog` and `imaging/subject_tests.PRESETS` | Choose one of two axes, save custom pairing, distribution and post-hoc choices and recover the same groups after reopening. |
+| Open | Carry a measured statistic into a named representative figure. The Python editor supports statistic selection, but the handoff currently sends images, identities, channels and pitch. | `RepresentativeFigureAnalysis.showStatisticChooser`, `imaging/panel_handoff.open_editor`, FigurePanelBuilder `channel_page` | Choose a measured column in the workspace, review ranked candidates, save under a name and rebuild with unchanged ranges and picks. |
+
+## Macro Builder
+
+| State | User action and consequence | Reference to compare | Acceptance check |
+|---|---|---|---|
+| Open | Open the same source formats for interactive filters and aligned channels. The Python desktop pickers are TIFF-only. | Java `SessionDialog`, Python `MacroBuilder/desktop.open_file`, `add_channel`, `containers` | Open a grayscale PNG and a microscopy container, select series and channel, reject shape mismatches without replacing the current input. |
+| Open | Enter a calibrated filter width. Python shows pixel parameters. | `ArgsEditorModel` and `MacroBuilder/editor.MacroEditor` | With 0.5 µm pixels, 2 µm must store 4 pixels. Include unequal spacing and an uncalibrated image. Verify recipe replay and editing. |
+| Open | Choose the Auto Local Threshold method. Python currently exposes Bernsen through this action. | `FilterCatalog`, `FilterExecutor`, `MacroBuilder/commands._bernsen` and `extended` | Compare method list, foreground polarity, radius and optional parameters with Fiji. Round-trip a Phansalkar step and compare pixels. |
+| Open | Exchange an editable Fiji macro with shared outputs or plugin calls. Python supports a subset of statements and graph shapes. | `FilterMacroParser`, `IjmToDagLoader`, `MacroBuilder/presets` and `imagej` | Import, edit and re-export a shared-output graph. Identify unsupported lines and preserve the existing recipe on failure. Never execute arbitrary imported text. |
+| Host difference | Record actions from an external Fiji window. The standalone recorder captures its own actions. | `RecorderDialog` and `MacroBuilder/recorder.Recorder` | Distinguish application-local recording from Fiji-wide capture. Validate any optional Fiji bridge separately. Keep standalone recording independent of Java. |
+
+## Findings that should not trigger a rewrite
+
+- **Line distances.** `LineDistanceAnalysis.resolveSectionIndex` reads the trailing number of Region, SCN or ROI. It does not select by the object's Z coordinate. Compare region ordering with Python's per-field lines before changing any distance calculation.
+- **Representative picks and contrast.** Both chooser implementations provide display ranges, cohort histograms, statistic-guided suggestions and group picks. The Python editor also opens individual files and distinguishes mixed channel counts. Keep those conveniences.
+- **Other existing workflows.** Branch editing, basic parameter sweeps, workbook previews, radial profile extent and spatial method selection were present on both sides. Presence alone does not establish identical outputs.
+- **Restoration.** The Java Wiener and Tikhonov commands behaved differently from the direct Python inverse filters on the synthetic reference. See [the comparison test](../test_restoration.py) and [the user guide](../../../docs/wiki/imaging-desktop.md). Do not claim interchangeability.
