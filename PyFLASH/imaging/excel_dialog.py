@@ -105,14 +105,14 @@ def _project_presets(directory):
 
 
 class _Conditions(W.QDialog):
-    def __init__(self, parent):
+    def __init__(self, parent, *, statistics=False):
         super().__init__(parent)
-        self.setWindowTitle("Excel Summary Export - Condition Assignment")
+        self.setWindowTitle("Statistical Analysis - Condition Assignment" if statistics else "Excel Summary Export - Condition Assignment")
         self.resize(620, 440)
         layout = W.QVBoxLayout(self)
-        layout.addWidget(heading("Setup   /   Conditions   /   Export"))
+        layout.addWidget(heading("Assign conditions" if statistics else "Setup   /   Conditions   /   Export"))
         layout.addWidget(note("Edit one condition per animal. Changes update the measured tables and clear "
-                              "previous statistics. Run statistics again to include them in the workbook."))
+                              "previous statistics. Run statistics again after changing groups."))
         self.subjects = parent.subjects
         self.table = W.QTableWidget(len(self.subjects), 2)
         self.table.setHorizontalHeaderLabels(["Animal", "Condition"])

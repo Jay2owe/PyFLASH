@@ -1262,3 +1262,54 @@ def test_multiple_region_channels(app,tmp_path):
         assert not w.fields[0].roi[2,20,20] and w.fields[0].roi[2,20,60]
     finally:
         w.close()
+
+
+def test_fix_conditions_in_statistics(app,tmp_path,monkeypatch):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.show()
+    w.measure()
+    w.apply_conditions({f.key[:2]:"Unknown" for f in w.fields})
+    w.statistics()
+    d=w.statistics_dialog
+    app.processEvents()
+    try:
+        click(d,"Run")
+        assert d.data is None and "two conditions" in d.info.text()
+        click(d,"Assign conditions...")
+        assignments=d.conditions_dialog
+        for i,(_,animal) in enumerate(assignments.subjects):
+            assignments.table.item(i,1).setText("A" if animal in ("01","1") else "B")
+        capture(assignments,"stat-groups")
+        click(assignments,"Save conditions")
+        assert not assignments.isVisible(),assignments.error.text()
+        assert w.latest_stats is None and not d.export.isEnabled()
+        click(d,"Run")
+        assert d.data is not None and d.data.Subjects.iloc[0]=="A (2), B (2)",d.info.text()
+        capture(d,"stat-fixed")
+        path=tmp_path/"paired.json"
+        monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *args:(str(path),""))
+        monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(path),""))
+        d.design.setCurrentIndex(1)
+        d.distribution.setCurrentIndex(2)
+        d.post.setCurrentIndex(3)
+        click(d,"Save preset...")
+        d.preset.setCurrentIndex(0)
+        click(d,"Save preset...")
+        assert "exist" in d.info.text()
+        click(d,"Close")
+        saved=w.project().save(tmp_path/"assigned.pyflash")
+        w.load(Project.load(saved),"Reopened")
+        w.measure()
+        w.statistics()
+        app.processEvents()
+        d=w.statistics_dialog
+        assert set(d.summary.Condition)=={"A","B"}
+        click(d,"Open preset...")
+        assert [c.currentIndex() for c in d.controls]==[1,2,3]
+        assert d.preset.currentText()=="Saved / paired"
+        click(d,"Run")
+        assert d.data is None and "every subject" in d.info.text()
+        click(d,"Close")
+    finally:
+        w.close()

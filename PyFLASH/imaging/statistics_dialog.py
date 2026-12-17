@@ -1,4 +1,5 @@
 """Statistical Analysis settings and table for the imaging desktop."""
+import json
 from pathlib import Path
 from qtpy import QtCore as Q, QtWidgets as W
 
@@ -16,34 +17,18 @@ class Statistics(W.QDialog):
         self.summary=result.summary
         box=W.QVBoxLayout(self)
         box.addWidget(heading("Statistical Analysis"))
-        self.sources=[self.summary]
-        self.source=combo(["Object analysis" if result.segmentation else "Primary summary"])
-        if "combined" in result.tables:
-            combined=result.tables["combined"]
-            if "Image" not in combined:
-                axis=next((k for k in ("Hemisphere","Region") if k in combined),None)
-                if axis:
-                    for value,frame in combined.groupby(axis,sort=False):
-                        self.source.addItem(f"Combined / {value}")
-                        self.sources.append(frame)
-                else:
-                    self.source.addItem("Combined / animal")
-                    self.sources.append(combined)
-        if "intensity_subjects" in result.tables:
-            values=result.tables["intensity_subjects"]
-            for (region,channel),frame in values.groupby(["Region","ChannelName"],sort=False):
-                self.source.addItem(f"{region} / {channel}")
-                self.sources.append(frame)
-            if not result.segmentation:
-                self.source.setCurrentIndex(self.source.findText(
-                    f"{result.settings['region']} / {result.settings['signal']}"))
+        self.source=combo([])
+        self.load_sources(result)
         if len(self.sources)>1:
             box.addWidget(row(W.QLabel("Region and channel"),self.source))
         self.measurement=combo([])
         self.measurement.setMinimumContentsLength(23)
         self.source.currentIndexChanged.connect(self.select_source)
         self.select_source()
-        self.preset=combo([*PRESETS,"Custom"])
+        self.presets=PRESETS.copy()
+        self.preset=combo([*self.presets,"Custom"])
+        box.addWidget(row(button("Assign conditions...",self.conditions),
+                          button("Open preset...",self.open_preset),button("Save preset...",self.save_preset)))
         box.addWidget(row(W.QLabel("Preset"),self.preset,W.QLabel("Subject mean"),self.measurement))
         box.addWidget(heading("Test Settings"))
         form=W.QFormLayout()
@@ -74,8 +59,85 @@ class Statistics(W.QDialog):
         self.measurement.currentIndexChanged.connect(self.reset)
         self.apply(self.preset.currentText())
 
+    def load_sources(self,result):
+        self.sources=[result.summary]
+        self.source.addItems(["Object analysis" if result.segmentation else "Primary summary"])
+        if "combined" in result.tables:
+            combined=result.tables["combined"]
+            if "Image" not in combined:
+                axis=next((k for k in ("Hemisphere","Region") if k in combined),None)
+                if axis:
+                    for value,frame in combined.groupby(axis,sort=False):
+                        self.source.addItem(f"Combined / {value}")
+                        self.sources.append(frame)
+                else:
+                    self.source.addItem("Combined / animal")
+                    self.sources.append(combined)
+        if "intensity_subjects" in result.tables:
+            values=result.tables["intensity_subjects"]
+            for (region,channel),frame in values.groupby(["Region","ChannelName"],sort=False):
+                self.source.addItem(f"{region} / {channel}")
+                self.sources.append(frame)
+            if not result.segmentation:
+                self.source.setCurrentIndex(self.source.findText(
+                    f"{result.settings['region']} / {result.settings['signal']}"))
+
+    def conditions(self):
+        from .excel_dialog import _Conditions
+        self.subjects=list(dict.fromkeys(f.key[:2] for f in self.workspace.fields))
+        self.conditions_dialog=_Conditions(self,statistics=True)
+        self.conditions_dialog.open()
+
+    def assign(self,values):
+        source=self.source.currentText()
+        metric=self.measurement.currentText()
+        self.workspace.apply_conditions(values)
+        with Q.QSignalBlocker(self.source):
+            self.source.clear()
+            self.load_sources(self.workspace.current_result())
+            self.source.setCurrentText(source)
+        self.select_source()
+        self.measurement.setCurrentText(metric)
+        self.reset()
+
+    def save_preset(self):
+        path=W.QFileDialog.getSaveFileName(self,"Save new statistics preset","comparison.json","JSON (*.json)")[0]
+        if not path:
+            return
+        doc=dict(schema="pyflash-statistics/1",name=Path(path).stem,
+                 design=self.design.currentText(),distribution=self.distribution.currentText(),
+                 posthoc=self.post.currentText())
+        try:
+            with Path(path).open("x",encoding="utf8") as out:
+                json.dump(doc,out,indent=2)
+            self.info.setText(f"Saved {Path(path).name}. Open preset to reuse these test settings.")
+        except OSError as exc:
+            self.info.setText(str(exc))
+
+    def open_preset(self):
+        path=W.QFileDialog.getOpenFileName(self,"Open statistics preset","","JSON (*.json)")[0]
+        if not path:
+            return
+        try:
+            doc=json.loads(Path(path).read_text(encoding="utf-8-sig"))
+            if not isinstance(doc,dict) or doc.get("schema")!="pyflash-statistics/1":
+                raise ValueError("Choose a PyFLASH statistics preset.")
+            values=tuple(c.findText(str(doc[k])) for c,k in zip(self.controls,("design","distribution","posthoc")))
+            if min(values)<0 or (values[0] and values[2] in (1,2)):
+                raise ValueError("Check the design, distribution and post-hoc choices.")
+            label="Saved / "+str(doc["name"])
+            self.presets[label]=values
+            if self.preset.findText(label)<0:
+                self.preset.addItem(label)
+            self.preset.setCurrentText(label)
+            self.apply(label)
+        except (OSError,KeyError,ValueError) as exc:
+            self.info.setText(str(exc))
+
     def select_source(self,*_):
         self.summary=self.sources[self.source.currentIndex()]
+        if hasattr(self,"post"):
+            self.post.setEnabled(self.summary.Condition.nunique()>2)
         self.measurement.clear()
         for name in self.summary.select_dtypes(include="number"):
             if (name.startswith("Mean") or name in ("Count_permm3","Count")) and self.summary[name].notna().any():
@@ -83,8 +145,8 @@ class Statistics(W.QDialog):
         self.measurement.setCurrentText("MeanIntensity")
 
     def apply(self,name):
-        if name in PRESETS:
-            for control,index in zip(self.controls,PRESETS[name]):
+        if name in self.presets:
+            for control,index in zip(self.controls,self.presets[name]):
                 with Q.QSignalBlocker(control):
                     control.setCurrentIndex(index)
         self.reset()
