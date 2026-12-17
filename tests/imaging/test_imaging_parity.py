@@ -1276,6 +1276,79 @@ def test_studio(app):
         w.close()
 
 
+def test_counter_slice_and_threshold(app):
+    from dataclasses import replace
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    try:
+        field=w.current()
+        key=w.detection.currentText()
+        data=field.channels[key].astype(np.uint16)*200
+        data[0,0,0]=65535
+        data[0,0,1]=0
+        data[0,20,20]=30000
+        w.fields[0]=replace(field,channels={**field.channels,key:data})
+        w.select_field()
+        w.goto(2)
+        w.threshold.setValue(30000)
+        assert w.threshold_slider.minimum()==0 and w.threshold_slider.maximum()==65535
+        assert w.threshold_slider.value()==30000
+        w.slice_number.selectAll()
+        QTest.keyClicks(w.slice_number,"1")
+        QTest.keyClick(w.slice_number,Q.Qt.Key_Return)
+        assert w.slice.value()==1
+        def pixel():
+            item=next(item for item in w.canvas.scene().items() if hasattr(item,"pixmap"))
+            return item.pixmap().toImage().pixelColor(20,20).getRgb()[:3]
+        assert pixel()==(255,0,0)
+        QTest.keyClick(w.threshold_slider,Q.Qt.Key_Right)
+        assert w.threshold.value()==30001 and pixel()!=(255,0,0)
+        QTest.keyClick(w.threshold_slider,Q.Qt.Key_Left)
+        assert w.threshold.value()==30000 and pixel()==(255,0,0)
+        click(w,"Preview")
+        result=w.preview_result
+        assert result is not None,w.status.text()
+        QTest.keyClick(w.slice,Q.Qt.Key_Right)
+        assert w.slice_number.value()==2 and w.preview_result is result
+        QTest.keyClick(w.threshold_slider,Q.Qt.Key_Right)
+        assert w.preview_result is None and not w.count.text()
+        assert "Preview" in w.status.text()
+        w.resize(810,570)
+        app.processEvents()
+        scroll=w.pages.currentWidget().findChild(W.QScrollArea).verticalScrollBar()
+        for offset in (scroll.maximum(),0):
+            scroll.setValue(offset)
+            app.processEvents()
+            for control in (w.preview_button,w.calculate):
+                assert w.childAt(control.mapTo(w,control.rect().center())) is control
+        capture(w,"counter-threshold")
+        w.fields[0]=replace(field,channels={**field.channels,key:data.astype(float)/65535})
+        w.select_field()
+        w.threshold.setValue(.5)
+        assert w.threshold_slider.value()==500
+        w.threshold_slider.setValue(601)
+        assert w.threshold.value()==.601
+        w.fields[0]=replace(field,channels={name:a[0] for name,a in field.channels.items()},spacing_um=field.spacing_um[-2:])
+        w.select_field()
+        assert w.slice_number.value()==1 and not w.slice_number.isEnabled()
+        w.load_demo()
+        w.goto(2)
+        w.threshold.setValue(100)
+        capture(w,"threshold-demo")
+        w.resize(810,570)
+        app.processEvents()
+        click(w,"Preview")
+        assert w.preview_result.count==2
+        capture(w,"objects-demo")
+        w.resize(810,570)
+        app.processEvents()
+        click(w,"Measure all fields")
+        assert w.run_result is not None,w.status.text()
+    finally:
+        w.close()
+
+
 def test_counter_and_measurements(app,tmp_path,monkeypatch):
     w=Workspace()
     w.show()

@@ -191,9 +191,14 @@ class Workspace(Tasks,W.QMainWindow):
         self.measured_regions={}
         preview.addWidget(self.canvas,1)
         self.slice=W.QSlider(Q.Qt.Horizontal)
+        self.slice_number=W.QSpinBox()
+        self.slice_number.setAccessibleName("Slice")
+        self.slice_number.setKeyboardTracking(False)
+        self.slice_number.valueChanged.connect(self.slice.setValue)
+        self.slice.valueChanged.connect(self.slice_number.setValue)
         self.slice.valueChanged.connect(self.render)
         self.slice_text=W.QLabel("")
-        preview.addWidget(row(self.slice_text,self.slice))
+        preview.addWidget(row(W.QLabel("Slice"),self.slice,self.slice_number,self.slice_text))
         self.info=note("")
         preview.addWidget(self.info)
         self.pages=W.QStackedWidget()
@@ -247,7 +252,7 @@ class Workspace(Tasks,W.QMainWindow):
     def intensity_only(self):
         return self.pipeline.selected()=={1}
 
-    def add_page(self,content):
+    def add_page(self,content,footer=None):
         panel=W.QFrame()
         panel.setObjectName("panel")
         layout=W.QVBoxLayout(panel)
@@ -257,17 +262,21 @@ class Workspace(Tasks,W.QMainWindow):
         area.setWidget(content)
         area.setHorizontalScrollBarPolicy(Q.Qt.ScrollBarAlwaysOff)
         layout.addWidget(area)
+        if footer is not None:
+            layout.addWidget(footer)
         self.pages.addWidget(panel)
 
-    def section(self,title,hint):
+    def section(self,title,hint,footer=None):
         content=W.QWidget()
         content.setObjectName("section")
         layout=W.QVBoxLayout(content)
         layout.setContentsMargins(1,4,5,8)
         layout.setSpacing(10)
-        layout.addWidget(heading(title))
-        layout.addWidget(note(hint))
-        self.add_page(content)
+        if title:
+            layout.addWidget(heading(title))
+        if hint:
+            layout.addWidget(note(hint))
+        self.add_page(content,footer)
         return layout
 
     def make_inputs(self):
@@ -288,7 +297,17 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addStretch()
 
     def make_objects(self):
-        layout=self.section("Object segmentation","Preview this field before measuring the full set.")
+        self.preview_button=button("Preview",self.preview_field)
+        self.calculate=button("Measure all fields",self.measure,True)
+        footer=W.QWidget()
+        actions=W.QVBoxLayout(footer)
+        actions.setContentsMargins(0,0,0,0)
+        self.count=heading("")
+        actions.addWidget(self.count)
+        actions.addWidget(row(self.preview_button,self.calculate))
+        self.preview_button.setToolTip("Count objects in this field before measuring the full set.")
+        layout=self.section("Object segmentation","",footer)
+        layout.setSpacing(5)
         self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed",*TITLES])
         self.model_settings=ModelOptions(self.detection)
         self.model_settings.changed.connect(self.invalidate)
@@ -300,12 +319,14 @@ class Workspace(Tasks,W.QMainWindow):
         self.threshold.setRange(-1e9,1e9)
         self.threshold.setDecimals(3)
         self.threshold_slider=W.QSlider(Q.Qt.Horizontal)
-        self.threshold_slider.setRange(0,1000)
+        self.threshold_slider.setAccessibleName("Threshold")
+        self.threshold.setAccessibleName("Threshold value")
         self.threshold_slider.valueChanged.connect(self.slide_threshold)
         self.threshold.valueChanged.connect(self.invalidate)
         self.cutoff=row(W.QLabel("Threshold"),self.threshold_slider,self.threshold)
         layout.addWidget(self.cutoff)
         self.filters=SizeFilters()
+        self.filters.layout().setVerticalSpacing(4)
         self.min_size,self.max_size,self.edges=self.filters.min_size,self.filters.max_size,self.filters.edges
         self.filters.changed.connect(self.invalidate)
         layout.addWidget(self.filters)
@@ -313,6 +334,7 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addWidget(self.extended_button)
         self.maps=W.QGroupBox("Preview output")
         maps=W.QGridLayout(self.maps)
+        maps.setVerticalSpacing(3)
         self.outputs=[]
         for i,title in enumerate(("Objects","Surfaces","Centroids","Centers of mass")):
             check=W.QCheckBox(title)
@@ -323,10 +345,6 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addWidget(self.maps)
         self.sweep_button=button("Object Segmentation Sweep...",self.sweep_dialog)
         layout.addWidget(self.sweep_button)
-        self.calculate=button("Measure all fields",self.measure,True)
-        layout.addWidget(row(button("Preview",self.preview_field),self.calculate))
-        self.count=heading("")
-        layout.addWidget(self.count)
         layout.addStretch()
 
     def filter_builder(self):
@@ -349,8 +367,24 @@ class Workspace(Tasks,W.QMainWindow):
 
     def slide_threshold(self,value):
         if self.processed is not None:
-            lo,hi=float(self.processed.min()),float(self.processed.max())
-            self.threshold.setValue(lo+value*(hi-lo)/1000)
+            self.threshold.setValue(self.threshold_origin+value*self.threshold_step)
+
+    def sync_threshold(self):
+        lo,hi=float(self.processed.min()),float(self.processed.max())
+        # Keep every integer level reachable, including 16-bit image data.
+        # Normalised floating-point inputs still need fractional steps.
+        integer=self.processed.dtype.kind in "uib" or hi-lo>=1000
+        if integer and -1e9<=lo<=hi<=1e9:
+            first,last=int(np.floor(lo)),int(np.ceil(hi))
+            self.threshold_origin,self.threshold_step=0.,1.
+        else:
+            first,last=0,1000
+            self.threshold_origin,self.threshold_step=lo,(hi-lo)/1000
+        with Q.QSignalBlocker(self.threshold_slider):
+            self.threshold_slider.setRange(first,last)
+            self.threshold_slider.setEnabled(hi>lo)
+            tick=round((self.threshold.value()-self.threshold_origin)/self.threshold_step) if hi>lo else first
+            self.threshold_slider.setValue(max(first,min(last,tick)))
 
     def extended_dialog(self):
         from .extended_dialog import ExtendedMeasurements
@@ -584,9 +618,11 @@ class Workspace(Tasks,W.QMainWindow):
         self.processed=None
         shape=next(iter(f.channels.values())).shape
         z=shape[0] if len(shape)==3 else 1
-        self.slice.setRange(1,z)
-        self.slice.setValue((z+1)//2)
-        self.slice.setEnabled(z>1)
+        with Q.QSignalBlocker(self.slice),Q.QSignalBlocker(self.slice_number):
+            for control in (self.slice,self.slice_number):
+                control.setRange(1,z)
+                control.setValue((z+1)//2)
+                control.setEnabled(z>1)
         self.canvas.fit()
         self.sample.setText(f"{len(self.fields)} fields · {len({(a.condition,a.subject) for a in self.fields})} subjects\n"
                             +("Spacing (µm): "+", ".join(map(str,f.spacing_um)) if f.spacing_um else "Pixel units · no physical calibration"))
@@ -617,7 +653,10 @@ class Workspace(Tasks,W.QMainWindow):
         self.sweep_button.setEnabled(can_sweep)
         for w in (self.min_size,self.max_size,self.edges):
             w.setEnabled(self.method.currentIndex()!=6)
-        self.message("Settings changed. Measure all fields to update the results.")
+        if self.stage==2 and self.sender() is self.threshold:
+            self.message("Threshold changed. Choose Preview to update object maps and counts.")
+        else:
+            self.message("Settings changed. Measure all fields to update the results.")
         self.render()
 
     def project(self,*,preparing=False):
@@ -658,7 +697,7 @@ class Workspace(Tasks,W.QMainWindow):
         z=self.slice.value()-1
         raw=f.channels[self.detection.currentText()]
         signal=f.channels[self.signal.currentText()]
-        self.slice_text.setText(f"Z  {z+1} / {self.slice.maximum()}")
+        self.slice_text.setText(f"of {self.slice.maximum()}")
         mode=self.view.currentText()
         try:
             if self.processed is None:
@@ -666,10 +705,7 @@ class Workspace(Tasks,W.QMainWindow):
                 self.processed=raw if self.intensity_only() else self.editor.recipe.run(
                     source.channels[self.detection.currentText()],channels=source.channels)
             if self.stage==2 and self.threshold.isEnabled():
-                lo,hi=float(self.processed.min()),float(self.processed.max())
-                with Q.QSignalBlocker(self.threshold_slider):
-                    self.threshold_slider.setEnabled(hi>lo)
-                    self.threshold_slider.setValue(max(0,min(1000,round(1000*(self.threshold.value()-lo)/(hi-lo)))) if hi>lo else 0)
+                self.sync_threshold()
             a={"Processed":self.processed,"Signal":signal}.get(mode,raw)
             plane=_scaled(_plane(a,z))
             rgb=np.repeat(plane[...,None],3,axis=2)
