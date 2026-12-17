@@ -77,7 +77,11 @@ class FijiCapture:
         path=folder/"commands"
         if not path.exists():
             return None
-        text=path.read_text("utf8")
+        # The Script Editor can record its own Run command after the
+        # connection starts. Ignore only this session's exact script path.
+        launch={f'run("script:{name}");' for name in (str(self.script),self.script.as_posix())}
+        text="".join(line for line in path.read_text("utf8").splitlines(keepends=True)
+                     if line.strip() not in launch)
         self.received=text
         if text==self.last and not self.invalid:
             return None

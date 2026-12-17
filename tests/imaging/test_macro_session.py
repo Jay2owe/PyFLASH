@@ -117,6 +117,22 @@ System.exit(0)
             proc.wait()
 
 
+def test_connector_launch_filter():
+    from MacroBuilder.live import FijiCapture
+    live=FijiCapture(MacroBuilder.Macro())
+    try:
+        commands=live.folder/"commands"
+        launch=f'run("script:{live.script}");\n'
+        commands.write_text(launch+'run("Add...", "value=3 stack");\n',encoding="utf8")
+        assert [s.name for s in live.poll().steps]==["add"]
+        assert "script:" not in live.received
+        commands.write_text(launch+'run("script:other.groovy");\n',encoding="utf8")
+        with pytest.raises(ValueError,match="other.groovy"):
+            live.poll()
+    finally:
+        live.close()
+
+
 def test_recorder_sample(session,tmp_path,monkeypatch):
     image=session.image.copy()
     path=tmp_path/"sample.tif"
