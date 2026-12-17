@@ -490,6 +490,44 @@ def exercise(module):
                 workspace.pipeline.run()
                 assert len(workspace.run_result.tables["colocalization_1"])==6
                 assert "Length" in workspace.run_result.tables["colocalization_2"]
+                workspace.load_demo()
+                workspace.measure()
+                workspace.goto(4)
+                app.processEvents()
+                def choose_metric():
+                    d=workspace.figure_choice
+                    try:
+                        click(d.cards[1])
+                        assert d.options[1].isChecked() and d.column_box.isVisible()
+                        d.column_box.setCurrentText("Count")
+                        d.name.setText("Cell counts")
+                        capture(d,"installed-figure-statistic")
+                        click(next(b for b in d.findChildren(W.QPushButton) if b.text()=="Assign conditions"))
+                    except BaseException as exc:
+                        error.append(exc)
+                        d.reject()
+                C.QTimer.singleShot(50,choose_metric)
+                click(next(b for b in workspace.findChildren(W.QPushButton)
+                           if b.text()=="Open FigurePanelBuilder editor" and b.isVisible()))
+                if error:
+                    raise error[0]
+                editor=workspace.figure_window
+                end=time.monotonic()+20
+                while not editor.figure_name:
+                    app.processEvents()
+                    assert time.monotonic()<end
+                ready(editor)
+                click(editor.steps[2])
+                ready(editor)
+                assert list(editor.plot.scores)==["Count"]
+                capture(editor,"installed-figure-candidates")
+                before=editor.grid.grab().toImage()
+                QTest.mouseClick(editor.tabs,C.Qt.LeftButton,pos=editor.tabs.tabRect(1).center())
+                ready(editor)
+                assert before!=editor.grid.grab().toImage()
+                assert editor.cards.names[0].startswith("0004 B")
+                capture(editor,"installed-figure-group-b")
+                editor.close()
                 w.workspace.close()
             w.close()
             checked.append(True)

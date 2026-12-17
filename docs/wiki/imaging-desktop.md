@@ -540,6 +540,20 @@ The [Allen Institute for Cell Science sample supplied through scikit-image](http
 
 ## Arrange panels in FigurePanelBuilder
 
-In **Results**, choose **Open FigurePanelBuilder editor**. The separate window receives whole fields, detection and signal channels, group, subject and horizontal pixel size. The **Section** column shows the field identifier, so fields F1 and F2 remain distinct for a single subject. It starts with a maximum projection. Check **Channels**, choose the images, set the layout and export. **Build image panels** remains available for immediate export without opening the editor. Object exclusions affect measurements and leave the source pixels unchanged.
+In **Results**, choose **Open FigurePanelBuilder editor**. Choose how to select representative images.
+
+- **Quick** ranks animals using the brightest 1% of pixels in each channel.
+- **Existing result** uses a measured column with one finite value for every image. On the practice images choose **Count** and enter **Cell counts** as the save name. The ranking uses each animal’s mean across its fields and suggests the animal closest to its group mean.
+- **None** starts a manual selection with no suggested images.
+
+![Choosing Count as the guiding statistic](imaging-assets/figure-statistic.png)
+
+Choose **Assign conditions**. The separate window receives whole fields, detection and signal channels, group, subject and horizontal pixel size. The **Section** column shows the field identifier, so fields F1 and F2 remain distinct for a single subject. It starts with a maximum projection. Check **Channels**, choose the images, set the layout and export. **Build image panels** remains available for immediate export without opening the editor. Object exclusions affect measurements and leave the source pixels unchanged.
 
 ![Six fields with subject names and field identifiers in the Section column](imaging-assets/handoff.png)
+
+In **Choose images**, select the **B** tab to see the fields from the second group. A point in the Count plot represents one field. Select a different section to override the suggestion. Display limits affect the preview without changing measured counts.
+
+![Group B and the two current picks ranked by Count](imaging-assets/figure-group-b.png)
+
+Choose **Save project...** and save a Python figure project. It stores the guiding measurement, picks and display settings. To resume, open the same images through PyFLASH, then use **Open project...** in FigurePanelBuilder. Keep the PyFLASH project because the figure settings file contains no image pixels.
