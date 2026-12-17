@@ -93,6 +93,38 @@ def test_fiji_editor_exchange(studio, tmp_path, monkeypatch):
     capture(studio, "fiji-reopened")
 
 
+def test_fiji_edit_shared(studio,tmp_path,monkeypatch):
+    from qtpy import QtWidgets as W
+    from qtpy.QtTest import QTest
+    path=tmp_path/"shared.ijm"
+    original=(Macro().multiply(value=3).share(1)
+              .combine("@input",operation="add",branch=Macro().add(value=12))
+              .combine("@node:1",operation="add"))
+    original.save(path)
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(path),""))
+    click(studio,"Load")
+    editor=studio.editor
+    editor.canvas.edit((0,))
+    editor.inputs["value"].setValue(2)
+    click(studio,"Replace selected")
+    QTest.qWait(250)
+    expected=studio.input.astype(float)*5+12
+    np.testing.assert_allclose(studio.output,expected)
+    capture(studio,"filter-shared")
+    recipe=editor.recipe
+    again=Macro.from_imagej(recipe.to_imagej())
+    np.testing.assert_allclose(again.run(studio.input),expected)
+    assert again.steps[-1].channel=="@node:1"
+    bad=tmp_path/"unsupported.ijm"
+    bad.write_text('run("Median...", "radius=2");\nrun("Unknown Plugin");')
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(bad),""))
+    click(studio,"Load")
+    assert editor.recipe is recipe
+    assert "line 2" in studio.status.text()
+    with pytest.raises(ValueError,match="JSON"):
+        Macro().add(value=1).share(1).add(value=2).share(2).combine("@node:1",operation="add").to_imagej()
+
+
 def test_fiji_graph_roundtrip(tmp_path):
     import json
     recipe = Macro.preset("Default").combine("C2", operation="subtract",
@@ -178,6 +210,11 @@ class MergePixels {
             dest = tmp_path/f"{op}-{pos}.ijm"
             r.save(dest)
             cases[str(dest)] = r
+    reused=(Macro().multiply(value=3).share(1)
+            .combine("@input",operation="add",branch=Macro().add(value=12))
+            .combine("@node:1",operation="subtract"))
+    reused.save(tmp_path/"shared.ijm")
+    cases[str(tmp_path/"shared.ijm")]=reused
     fixed = Macro().threshold_range(low=3,high=22)
     fixed.save(tmp_path/"mask.ijm")
     cases[str(tmp_path/"mask.ijm")] = fixed
@@ -193,7 +230,11 @@ class MergePixels {
             np.testing.assert_array_equal(reopened.run(a)*255,expected)
             continue
         np.testing.assert_allclose(recipe.run(a),expected,rtol=1e-6,err_msg=path)
-        assert not reopened.steps[-1].included
+        if recipe is reused:
+            assert reopened.steps[-1].channel=="@node:1"
+            reopened=Macro.from_imagej(reopened.to_imagej())
+        else:
+            assert not reopened.steps[-1].included
         np.testing.assert_allclose(reopened.run(a),expected,rtol=1e-6,err_msg=path)
 
 

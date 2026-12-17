@@ -1,4 +1,5 @@
 """Exchange editable filter lines and ordered combinations with Fiji Macro Builder."""
+from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -53,6 +54,52 @@ def _check_masks(graph):
                 raise ValueError("Use JSON for operations after a binary mask to preserve foreground scaling")
 
 
+def _read_shared(graph,lines,uses):
+    """Visit in evaluation order so a later reference reads a saved result."""
+    merges={}
+    for row in graph["combiners"]:
+        key=row["id"]
+        if key in lines or key in merges or not isinstance(row["inputs"],list) or len(row["inputs"])<2:
+            raise ValueError("Invalid Fiji combination")
+        merges[key]=row
+    active=set()
+    done=set()
+    saved={}
+
+    def visit(key):
+        if key in active:
+            raise ValueError("Circular Fiji combination")
+        if key in saved:
+            return f"@node:{saved[key]}",Macro(),""
+        active.add(key)
+        if key in lines:
+            source,recipe,label=lines[key]
+        else:
+            row=merges[key]
+            first,*others=row["inputs"]
+            source,recipe,label=visit(first)
+            op=_OPS[row["op"]]
+            if op=="avg" and recipe.steps and recipe.steps[-1].name=="avg":
+                raise ValueError("Nested averages need separate weighting")
+            for other in others:
+                channel,branch,name=visit(other)
+                if channel=="@input" and source!="@input":
+                    raise ValueError("Cannot read the primary input inside a secondary channel")
+                recipe=recipe.combine(channel,operation=op,branch=branch,branch_name=name)
+        active.remove(key)
+        done.add(key)
+        if uses[key]>1 and recipe.steps:
+            saved[key]=len(saved)+1
+            recipe=recipe.share(saved[key])
+        return source,recipe,label
+
+    source,recipe,_=visit(graph["output"])
+    if source!="@input" or done!=set(lines)|set(merges):
+        raise ValueError("Expected one connected result starting with the primary channel")
+    recipe.validate_graph()
+    return recipe
+
+
 def read_graph(text):
     """Only interpret structured metadata, never execute the macro body."""
     from .presets import from_imagej
@@ -74,6 +121,9 @@ def read_graph(text):
             calls = "\n".join(_literal(node) for node in line["ops"])
             recipe = from_imagej(calls) if calls else Macro()
             known[line["id"]] = source, recipe, line.get("name", "")
+        uses=Counter(key for row in graph["combiners"] for key in row["inputs"])
+        if any(n>1 for n in uses.values()):
+            return _read_shared(graph,known,uses)
         for merge in graph["combiners"]:
             inputs = merge["inputs"]
             if not isinstance(inputs, list) or len(inputs) < 2 or merge["id"] in known:
@@ -144,6 +194,8 @@ def _node(step, node_id):
 def _graph(recipe):
     graph = dict(version=1, primaryChannel=1, executionTier="native", lines=[], combiners=[])
 
+    shared={}
+
     def visit(chain, channel, label):
         line = f"mb_line_{len(graph['lines'])+1}"
         nodes = []
@@ -152,30 +204,40 @@ def _graph(recipe):
         for step in chain.steps:
             if not step.included or step.primary_position != 1:
                 raise ValueError("Save this merge selection as JSON")
-            if step.node:
-                raise ValueError("Save shared outputs as JSON")
             if step.branch is None:
+                if result in shared.values():
+                    raise ValueError("Save filters after a shared intermediate step as JSON")
                 if result != line:
                     raise ValueError("Save filters after a combination as JSON")
                 nodes.append(_node(step, f"{line}_op_{len(nodes)+1}"))
+                if step.node:
+                    shared[f"@node:{step.node}"]=result
                 continue
             if step.name not in _MERGE:
                 raise ValueError(f"Save the {step.name} combination as JSON")
             if step.name == "avg" and result != line and graph["combiners"][-1]["op"] == "AVG":
                 raise ValueError("Save consecutive averages as JSON to preserve equal weighting")
-            other = channel
-            if step.channel != "@input":
-                if not re.fullmatch(r"C[2-9]|C[1-9][0-9]+", step.channel):
-                    raise ValueError("Use C2, C3, etc. for additional channels or save as JSON")
-                other = int(step.channel[1:])
-            right = visit(step.branch, other, step.branch_name)
+            if step.channel.startswith("@node:"):
+                if step.branch.steps:
+                    raise ValueError("Save a filtered shared reference as JSON")
+                right=shared[step.channel]
+            else:
+                other=channel
+                if step.channel!="@input":
+                    if not re.fullmatch(r"C[2-9]|C[1-9][0-9]+", step.channel):
+                        raise ValueError("Use C2, C3, etc. for additional channels or save as JSON")
+                    other=int(step.channel[1:])
+                right = visit(step.branch, other, step.branch_name)
             key = f"mb_merge_{len(graph['combiners'])+1}"
             graph["combiners"].append(dict(id=key, op=_MERGE[step.name], inputs=[result, right]))
             result = key
+            if step.node:
+                shared[f"@node:{step.node}"]=result
         return result
 
     branches = [s for s in recipe.steps if s.branch is not None]
-    if (branches and len({s.name for s in branches})==1
+    if (branches and not any(s.node or (s.channel or "").startswith("@node:") for s in recipe.steps)
+            and len({s.name for s in branches})==1
             and all(s.branch is not None for s in recipe.steps[-len(branches):])
             and all(not s.node and all(t.branch is None for t in s.branch.steps) for s in branches)):
         operation = branches[0].name
