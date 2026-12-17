@@ -356,10 +356,11 @@ class Builder(W.QDialog):
         picker.resize(min(680,self.width()-32),min(380,100+36*len(entries)))
         box=W.QVBoxLayout(picker)
         projects=W.QListWidget()
+        projects.setHorizontalScrollBarPolicy(Q.Qt.ScrollBarAlwaysOff)
         projects.setTextElideMode(Q.Qt.ElideMiddle)
         for label,path in entries:
-            suffix="" if path.is_file() else "  (missing)"
-            item=W.QListWidgetItem(f"{label}  —  {path}{suffix}")
+            prefix="" if path.is_file() else "Missing   ·   "
+            item=W.QListWidgetItem(f"{prefix}{label}  —  {path}")
             item.setToolTip(str(path))
             projects.addItem(item)
         projects.setCurrentRow(0)

@@ -300,6 +300,7 @@ def test_switch_project(app,tmp_path,monkeypatch):
     bad.write_bytes(b"not an archive")
     d.switch_project(bad)
     assert "not loaded" in d.status.text() and d.table.item(0,4).text()=="Changed"
+    picker_details=[]
     def picker(index):
         def select():
             modal=app.activeModalWidget()
@@ -309,6 +310,7 @@ def test_switch_project(app,tmp_path,monkeypatch):
                 return
             listing.setCurrentRow(index)
             capture(modal,"open-recent",sizes=((680,172),))
+            picker_details.append((listing.currentItem().text(),listing.currentItem().toolTip(),listing.horizontalScrollBar().isVisible()))
             QTest.keyClick(listing,Q.Qt.Key_Return)
         Q.QTimer.singleShot(50,select)
         click(d,"Open recent...")
@@ -317,6 +319,8 @@ def test_switch_project(app,tmp_path,monkeypatch):
     monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(bad),""))
     picker(1)
     assert home.recent()[1]["path"]==str(two)
+    label,tooltip,scroll=picker_details[-1]
+    assert label.startswith("Missing") and tooltip==str(two) and not scroll
     assert h.builder is d and d.table.item(0,4).text()=="Changed"
     monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(moved),""))
     picker(1)
