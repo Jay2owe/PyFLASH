@@ -536,13 +536,24 @@ Zero selects the method default for each optional parameter. Save as **.ijm** to
 
 ### Record a filter
 
-1. Select **Macro Recorder**. If a previous macro is loaded, choose **Start over** for a fresh recording.
+1. Select **Macro Recorder**. Use **Open sample** to try a different preview image without changing the home image. **Start over** restores your starting filter. **Clear all** creates an empty draft.
 2. Search for **Gaussian Blur**, choose the smoothing filter and set sigma to 2 pixels. Select **Apply and record**. Compare the original above with the smoothed plane below. Move the depth slider to inspect other planes.
 3. **Undo** removes the last change. **Preview** replays all recorded steps on a copy. **Use this filter** returns the recipe to the home screen. **Cancel** leaves the loaded recipe unchanged.
 
 ![Gaussian blur on the practice stack with the recorded command underneath](imaging-assets/macro-record.png)
 
-Recording captures filters applied in this window. To reuse a recording from Fiji, select **Load saved macro...** and browse to an ImageJ macro file. The importer translates supported filter statements and reports unsupported commands.
+### Record filters from Fiji
+
+1. Open a copy of the same sample in Fiji. Choose **Plugins → Macros → Record...** and select **Macro**. Finish opening images before you connect.
+2. In Python, select **Macro Recorder → Connect Fiji → Copy path**. In Fiji, use **File → Open**, paste the path to the temporary Groovy script and click **Run** in the script editor.
+3. Wait for **Connected** in Python. Run a filter such as **Process → Math → Add...** in Fiji. Enter 3 and apply it to the stack. New commands appear on the right. Python replays the supported steps on its own sample. Apply stack filters to every slice because Python processes the whole stack.
+4. Choose **Stop Fiji** in Python to finish receiving commands. This leaves Fiji open. Review the result and choose **Use this filter** or **Cancel**.
+
+![The new Fiji Add command and Python preview with a starting filter](imaging-assets/macro-fiji.png)
+
+Only commands recorded after connecting are read. Fiji records across its windows, so avoid unrelated actions while connected. The example keeps an existing multiplication step and adds 3. The lower code box shows only the new steps. The preview includes both.
+
+The connection uses local temporary files on the same computer. Closing the Python recorder ends the connection. Python translates supported filter statements without running the incoming text. If a command cannot be translated, the preview stays at the last supported recording. Disconnect and review it before saving. To import an existing recording, use **Load saved macro...** on the home screen.
 
 ### Build and edit a filter
 
