@@ -43,8 +43,22 @@ class MeasurementSettings(W.QDialog):
             profiles=section("Sampling",0,1)
             region=self.copy(workspace.region_mode)
             profiles.addRow("Sampling area",region)
+            self.region=region
+            self.norm=combo(["Per-object min/max","Divide by mean","Z-score"])
+            self.norm_modes=("minmax","mean","zscore")
+            self.norm.setCurrentIndex(self.norm_modes.index(previous.get("normalization","minmax")))
+            profiles.addRow("Profile normalisation",self.norm)
             margin=self.copy(workspace.extra["margin"])
+            self.padding=W.QDoubleSpinBox()
+            self.padding.setRange(0,1e6)
+            self.padding.setDecimals(3)
+            self.padding.setValue(previous.get("padding_percent",0))
+            profiles.addRow("Box padding (%)",self.padding)
             profiles.addRow("Box margin (px)",margin)
+            self.padding.setEnabled(bool(region.currentIndex()))
+            region.currentIndexChanged.connect(lambda i:self.padding.setEnabled(bool(i)))
+            self.padding.valueChanged.connect(lambda v:margin.setValue(0) if v else None)
+            margin.valueChanged.connect(lambda v:self.padding.setValue(0) if v else None)
             margin.setEnabled(bool(region.currentIndex()))
             region.currentIndexChanged.connect(lambda i:margin.setEnabled(bool(i)))
             profiles.addRow("Radial bins",self.copy(workspace.bins))
@@ -156,6 +170,8 @@ class MeasurementSettings(W.QDialog):
             settings["reference"]=selected.currentText() if settings["correlation"] else None
             settings.update({key:cut.value() for key,cut in self.cuts.items()})
             settings["curve_bins"]=self.curves.value()
+            settings["padding_percent"]=self.padding.value() if self.region.currentIndex() else 0.
+            settings["normalization"]=self.norm_modes[self.norm.currentIndex()]
             self.source.advanced["profiles"]=settings
         elif self.detection.currentText()==self.signal.currentText():
             self.message.setText("Choose two different object channels.")

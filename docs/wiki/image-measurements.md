@@ -77,6 +77,8 @@ The two gradients run in opposite directions, so Pearson is −1. Overlap compar
 
 Use `curve_bins` for marginal and principal-axis curves. It defaults to `bins` in Python. Set any of `radial_profile`, `marginal`, `principal`, `angular`, `concentric` or `correlation` to `False` to omit that output.
 
+Choose `normalization="minmax"`, `"mean"` or `"zscore"` to compare shapes across objects. `fit.profiles.Normalized` holds each transformed bin. `fit.aggregate.Normalized` averages these values across objects. `NormalizedObjects` counts objects with a defined result in each bin. `Mean` stays in raw units.
+
 ## Compare two channels
 
 ```python

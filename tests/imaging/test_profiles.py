@@ -47,6 +47,27 @@ def test_profile_reference_thresholds_and_curve_switches():
         oip.profile(labels,a,reference="missing")
 
 
+def test_fiji_profile_normalization_and_padding():
+    labels=np.ones((1,3),int)
+    data=np.array([[1.,2.,3.]])
+    for mode,expected in (("minmax",[0,.5,1]),("mean",[.5,1,1.5]),
+                          ("zscore",[-np.sqrt(1.5),0,np.sqrt(1.5)])):
+        result=oip.profile(labels,data,normalization=mode,curve_bins=3)
+        rows=result.profiles.query("Axis=='X'")
+        np.testing.assert_allclose(rows.Normalized,expected)
+        np.testing.assert_allclose(rows.Mean,[1,2,3])
+    zero=oip.profile(labels,data-2,normalization="mean")
+    assert zero.aggregate.NormalizedObjects.sum()==0
+    flat=oip.profile(labels,labels,normalization="zscore")
+    assert (flat.profiles.Normalized.dropna()==0).all()
+    assert flat.profiles.Normalized.isna().equals(flat.profiles.Samples==0)
+    patch=np.pad(np.ones((2,6),int),3)
+    result=oip.profile(patch,patch,region="box",padding_percent=25)
+    assert result.objects.Samples.item()==40
+    with pytest.raises(ValueError,match="padding"):
+        oip.profile(patch,patch,region="box",margin=1,padding_percent=5)
+
+
 def test_java_profiles():
     from pathlib import Path
     import pandas as pd

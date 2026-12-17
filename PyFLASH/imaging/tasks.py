@@ -224,6 +224,8 @@ class Tasks:
             group["region"]="box" if self.region_mode.currentIndex() else "object"
             if group["region"]=="object":
                 group["margin"]=0
+            if group["region"]=="object" or group["margin"]:
+                group.pop("padding_percent",None)
         if 3 in active:
             if self.detection.currentText()==self.signal.currentText():
                 raise ValueError("Choose different channels to compare")

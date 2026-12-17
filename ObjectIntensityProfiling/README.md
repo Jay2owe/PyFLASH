@@ -36,6 +36,17 @@ The two gradients run in opposite directions, so Pearson is −1. Overlap compar
 
 Use `curve_bins` for marginal and principal-axis curves. It defaults to `bins` in Python. Set any of `radial_profile`, `marginal`, `principal`, `angular`, `concentric` or `correlation` to `False` to omit that output.
 
+### Compare shapes across objects
+
+Each row of `fit.profiles` contains the raw bin `Mean` and a separate `Normalized` value. Use `normalization="minmax"` for the position between the object's minimum and maximum, `"mean"` to divide by its mean, or `"zscore"` for distance from the mean in population standard deviations. Each channel uses the sampled pixels of each object. Constant objects give zero for min/max and z-score. Division by a near-zero mean leaves missing values. Empty bins stay missing.
+
+```python
+curves = oip.profile(labels, raw, region="box", padding_percent=25, normalization="zscore")
+print(curves.aggregate.query("Axis == 'radial'")[["Bin", "Normalized", "NormalizedObjects"]])
+```
+
+Percentage padding adds a fraction of the box extent on each side of each axis, rounded to the nearest pixel and clipped to the image. Choose either `margin` or `padding_percent`.
+
 ## Run without a viewer
 
 Install with `python -m pip install ObjectIntensityProfiling`. From a terminal, try the synthetic example, then repeat it in a new folder.

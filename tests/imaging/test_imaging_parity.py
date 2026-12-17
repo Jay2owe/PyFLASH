@@ -745,6 +745,9 @@ def test_counter_and_measurements(app,tmp_path,monkeypatch):
         dialog.reference.setCurrentIndex(1)
         dialog.outputs["angular"].setChecked(False)
         dialog.cuts["reference_threshold"].setValue(7)
+        dialog.norm.setCurrentIndex(2)
+        dialog.region.setCurrentIndex(1)
+        dialog.padding.setValue(25)
         capture(dialog,"profile-settings")
         click(dialog,"Cancel")
         assert w.raw_channels[0].currentIndex()==0
@@ -757,6 +760,9 @@ def test_counter_and_measurements(app,tmp_path,monkeypatch):
         dialog.raw[0].setCurrentText("Nuclei")
         dialog.outputs["angular"].setChecked(False)
         dialog.cuts["reference_threshold"].setValue(7)
+        dialog.norm.setCurrentIndex(2)
+        dialog.region.setCurrentIndex(1)
+        dialog.padding.setValue(25)
         click(dialog,"OK")
         assert w.raw_channels[0].currentText()=="Nuclei"
         w.region_mode.setCurrentIndex(1)
@@ -777,6 +783,7 @@ def test_counter_and_measurements(app,tmp_path,monkeypatch):
         assert restored.reference.currentIndex()==1
         assert not restored.outputs["angular"].isChecked()
         assert restored.cuts["reference_threshold"].value()==7
+        assert restored.norm.currentText()=="Z-score" and restored.padding.value()==0
         restored.reject()
         w.goto(0)
         w.task.setCurrentIndex(3)

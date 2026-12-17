@@ -19,7 +19,9 @@ class ProfileResult:
     @property
     def aggregate(self):
         return self.profiles.groupby(["Channel","Axis","Bin"],as_index=False).agg(
-            Mean=("Mean","mean"),SD=("Mean","std"),Objects=("Mean","count"))
+            Mean=("Mean","mean"),SD=("Mean","std"),Objects=("Mean","count"),
+            Normalized=("Normalized","mean"),NormalizedSD=("Normalized","std"),
+            NormalizedObjects=("Normalized","count"))
 
     def to_dataframe(self,table="profiles"):
         if table not in ("profiles","objects","aggregate"):
@@ -77,7 +79,7 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             region="object",margin=0,ring_percent=50,texture_levels=16,
             reference=None,reference_threshold=0.,partner_threshold=0.,
             correlation=True,curve_bins=None,radial_profile=True,marginal=True,
-            principal=True,angular=True,concentric=True):
+            principal=True,angular=True,concentric=True,normalization="minmax",padding_percent=0.):
     """Measure radial, shell, angular, marginal and principal-axis bin means.
 
     Each object's centroid is the origin. Radius is divided by the largest
@@ -88,6 +90,10 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     intensities. Manders fractions sum positive intensities where the opposite
     channel exceeds its threshold. Curve bins default to the radial bin count.
     """
+    if normalization not in ("minmax","mean","zscore"):
+        raise ValueError("Choose minmax, mean or zscore for profile normalization")
+    if not np.isfinite(padding_percent) or padding_percent<0 or (padding_percent and (region!="box" or margin)):
+        raise ValueError("Use percentage padding on a bounding box without a pixel margin")
     if curve_bins is None:
         curve_bins=bins
     for n in (bins,angular_bins,shells,texture_levels,curve_bins):
@@ -110,7 +116,7 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     if not all(np.isfinite(v) for v in (reference_threshold,partner_threshold)):
         raise ValueError("Use finite reference and partner thresholds")
     enabled={"radial":radial_profile,"shell":concentric,"angle":angular}
-    axes_columns=["Label","Channel","Axis","Bin","Position","Samples","Mean"]
+    axes_columns=["Label","Channel","Axis","Bin","Position","Samples","Mean","Normalized"]
     limits={k:(float(a.min()),float(a.max())) for k,a in channels.items()}
     rows=[]
     summary=[]
@@ -118,7 +124,9 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     dense=np.searchsorted(ids,lab)+1
     dense[lab==0]=0
     for label,box in zip(ids,ndi.find_objects(dense,max_label=len(ids))):
-        box=tuple(slice(max(0,b.start-margin),min(n,b.stop+margin)) for b,n in zip(box,lab.shape))
+        pads=[margin or int(min(n,padding_percent/100*(b.stop-b.start))+.5)
+              for b,n in zip(box,lab.shape)]
+        box=tuple(slice(max(0,b.start-pad),min(n,b.stop+pad)) for b,n,pad in zip(box,lab.shape,pads))
         mask=lab[box]==label
         inside=np.argwhere(mask)
         center=inside.mean(axis=0)
@@ -145,6 +153,14 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
         for name,a in channels.items():
             patch=a[box]
             values=patch[mask].astype(float)
+            low,high,avg=values.min(),values.max(),values.mean()
+            if normalization=="mean":
+                origin=0.
+                divisor=avg if abs(avg)>1e-12*max(abs(low),abs(high)) else np.nan
+            elif normalization=="zscore":
+                origin,divisor=avg,values.std()
+            else:
+                origin,divisor=low,high-low
             means={}
             for axis,(v,n) in axes.items():
                 index=np.clip(np.floor(v*n).astype(int),0,n-1)
@@ -153,7 +169,8 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
                 means[axis]=np.divide(total,count,out=np.full(n,np.nan),where=count>0)
                 if not enabled.get(axis,principal if axis.startswith("PC") else marginal):
                     continue
-                rows.extend((label,name,axis,j,(j+.5)/n,count[j],means[axis][j]) for j in range(n))
+                norm=(means[axis]-origin)/divisor if divisor!=0 else np.where(count>0,0.,np.nan)
+                rows.extend((label,name,axis,j,(j+.5)/n,count[j],means[axis][j],norm[j]) for j in range(n))
             m=means["radial"]
             inner=_mean(m[:max(1,bins//3)])
             outer=_mean(m[min(bins-1,2*bins//3):])
@@ -180,6 +197,7 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
                               region=region,margin=margin,ring_percent=ring_percent,texture_levels=texture_levels,
                               reference=reference,reference_threshold=reference_threshold,
                               partner_threshold=partner_threshold,correlation=correlation,
+                              normalization=normalization,padding_percent=padding_percent,
                               curve_bins=curve_bins,radial_profile=radial_profile,marginal=marginal,
                               principal=principal,angular=angular,concentric=concentric,ranges=limits))
 
