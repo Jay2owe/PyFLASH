@@ -157,3 +157,55 @@ def test_companion(tmp_path,monkeypatch):
         assert "companion_channel" not in cfg.options()
     finally:
         w.close()
+
+
+def test_extended_dialog(tmp_path,monkeypatch):
+    from qtpy import QtCore as C
+    from qtpy.QtTest import QTest
+    from PyFLASH.imaging.extended_dialog import ExtendedMeasurements
+    app=W.QApplication.instance() or W.QApplication([])
+    if os.name=="nt":
+        for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+    w=im.launch()
+    try:
+        w.goto(2)
+        w.resize(810,570)
+        app.processEvents()
+        def settings(dialog):
+            dialog.show()
+            app.processEvents()
+            for check in dialog.groups.values():
+                check.click()
+            low,high=dialog.bounds["skeleton_voxels"][-2:]
+            low.setText("10")
+            high.setText("1")
+            assert not dialog.apply.isEnabled()
+            low.setText("1")
+            high.clear()
+            assert dialog.apply.isEnabled()
+            capture(app,dialog,"extended")
+            scroll=dialog.findChild(W.QScrollArea)
+            scroll.verticalScrollBar().setValue(scroll.verticalScrollBar().maximum())
+            capture(app,dialog,"extended-limits")
+            QTest.mouseClick(dialog.apply,C.Qt.LeftButton)
+            return dialog.result()
+        monkeypatch.setattr(ExtendedMeasurements,"exec",settings)
+        w.extended_button.click()
+        assert w.project().settings["measurements"]["extended"]["limits"]["skeleton_voxels"]==[1,None]
+        w.load(im.Project.load(w.project().save(tmp_path/"shape.zip")),"Reloaded")
+        w.goto(2)
+        w.preview_field()
+        assert w.preview_result is not None,w.status.text()
+        results=w.project().run()
+        assert len(results.objects)>0
+        assert {"ri","lacunarity_mean_xy","skeleton_voxels"}<=set(results.objects)
+        assert w.preview_result.count==results.segmentation[w.current().key].count
+        assert (results.objects.skeleton_voxels>=1).all()
+        w.advanced["extended"]["limits"]["skeleton_voxels"]=[999999,None]
+        w.preview_field()
+        assert w.preview_result.count==0 and not w.preview_result.labels.any()
+        assert w.project().run().objects.empty
+        assert not np.any(w.thresholds([50,100]).table.Count)
+    finally:
+        w.close()

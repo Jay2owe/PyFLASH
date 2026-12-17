@@ -164,6 +164,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
     elif threshold is not None or method=="labels":
         raise ValueError("Use threshold only for the counter or watershed and provide labels for label mode")
     measurements=dict(measurements or {})
+    extended=measurements.pop("extended",None)
     inputs=measurements.pop("object_input",None)
     if inputs:
         from .object_comparison import object_field
@@ -189,6 +190,9 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
             result.settings.update(companion_channel=model_options["companion_channel"],
                                    companion_filter=model_options.get("companion_filter","Raw"))
         retain_centers(result,area)
+        if extended:
+            from ObjectSegmentation.extended import apply_extended
+            apply_extended(result,**extended)
         values=raw if mask is None else raw[mask]
         identity=dict(zip(IDENTITY,f.key))
         results[f.key]=result
@@ -213,6 +217,8 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
     if measurements:
         from .analysis import analyze
         run=analyze(fields,run,**measurements)
+    if extended:
+        run.settings.setdefault("measurements",{})["extended"]=extended
     if inputs:
         run.settings.setdefault("measurements",{})["object_input"]=inputs
     if output is not None:

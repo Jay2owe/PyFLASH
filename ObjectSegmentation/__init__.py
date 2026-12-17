@@ -88,8 +88,13 @@ def _surface(labels, count, spacing):
     return total[1:]
 
 
-def measure_objects(labels, intensity=None, *, spacing_um=None):
-    """Measure each positive integer ID once, optionally using an aligned raw channel."""
+def measure_objects(labels, intensity=None, *, spacing_um=None, extended=None):
+    """Measure each positive integer ID once, optionally using an aligned raw channel.
+
+    Pass extended=True for all optional columns, or select "fractal",
+    "composite", "arborization" or a list of individual measurement names.
+    Sholl distances need calibrated ZYX spacing. Undefined values are NaN.
+    """
     if isinstance(labels,(str,Path)) and spacing_um is None:
         import tifffile
         with tifffile.TiffFile(labels) as tif:
@@ -150,12 +155,18 @@ def measure_objects(labels, intensity=None, *, spacing_um=None):
     data["B-volume (voxels)"] = box_size
     if dim == 3 and calibrated:
         data["B-volume (micron^3)"] = box_size*np.prod(pitch)
-    return SegmentationResult(a.copy(), pd.DataFrame(data), {
-        "method": "labels", "spacing_um": pitch.tolist() if calibrated else None})
+    settings={"method":"labels","spacing_um":pitch.tolist() if calibrated else None}
+    if extended is not None:
+        from .extended import select,append_columns
+        keys=select(extended)
+        if keys:
+            append_columns(data,dense,boxes,pitch if calibrated else None,keys)
+            settings["extended"]=list(keys)
+    return SegmentationResult(a.copy(),pd.DataFrame(data),settings)
 
 
 def connected_components(mask, *, min_size=1, max_size=None, exclude_xy_edges=False,
-                         connectivity=None, intensity=None, spacing_um=None):
+                         connectivity=None, intensity=None, spacing_um=None, extended=None):
     """Label connected foreground pixels. Default connectivity is 8 in 2D and 26 in 3D."""
     a = _image(mask)
     if a.dtype.kind != "b" and len(np.unique(a[a != 0])) > 1:
@@ -177,7 +188,7 @@ def connected_components(mask, *, min_size=1, max_size=None, exclude_xy_edges=Fa
         keep[labels[..., [0,-1], :]] = False
         keep[labels[..., :, [0,-1]]] = False
     mapping = np.where(keep, np.cumsum(keep), 0).astype(np.int32)
-    result = measure_objects(mapping[labels], intensity, spacing_um=spacing_um)
+    result = measure_objects(mapping[labels], intensity, spacing_um=spacing_um,extended=extended)
     result.settings.update(method="connected_components", connectivity=connectivity,
                            min_size=min_size, max_size=max_size, exclude_xy_edges=exclude_xy_edges)
     return result
@@ -185,14 +196,14 @@ def connected_components(mask, *, min_size=1, max_size=None, exclude_xy_edges=Fa
 
 def objects_counter_3d_plus(image, *, threshold, min_size=1, max_size=None,
                             exclude_xy_edges=False, connectivity=None, intensity=None,
-                            spacing_um=None):
+                            spacing_um=None,extended=None):
     """Count connected nonzero voxels at or above the cutoff, matching FLASH's counter convention."""
     a = _image(image)
     if isinstance(threshold, bool) or not isinstance(threshold, (int,float)) or not np.isfinite(threshold):
         raise ValueError("Expected a finite threshold")
     result = connected_components((a != 0) & (a >= threshold), min_size=min_size,
         max_size=max_size, exclude_xy_edges=exclude_xy_edges, connectivity=connectivity,
-        intensity=a if intensity is None else intensity, spacing_um=spacing_um)
+        intensity=a if intensity is None else intensity, spacing_um=spacing_um,extended=extended)
     result.settings.update(method="3d_objects_counter_plus", threshold=threshold)
     return result
 

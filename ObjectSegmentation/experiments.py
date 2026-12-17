@@ -7,9 +7,9 @@ from scipy import ndimage as ndi
 from . import _image, _spacing, measure_objects, segment
 
 
-def filter_objects(labels, *, intensity=None, spacing_um=None, limits=None, exclude_xy_edges=False):
+def filter_objects(labels, *, intensity=None, spacing_um=None, limits=None, exclude_xy_edges=False,extended=None):
     """Keep original IDs meeting all inclusive measurement ranges, ignoring background."""
-    result=measure_objects(labels,intensity,spacing_um=spacing_um)
+    result=measure_objects(labels,intensity,spacing_um=spacing_um,extended=extended)
     table=result.measurements
     keep=np.ones(len(table),bool)
     for key,(low,high) in (limits or {}).items():
@@ -26,7 +26,7 @@ def filter_objects(labels, *, intensity=None, spacing_um=None, limits=None, excl
         edges=np.union1d(a[..., [0,-1],:],a[..., :, [0,-1]])
         keep &= ~table.Label.isin(edges)
     labels=np.where(np.isin(result.labels,table.Label[keep]),result.labels,0)
-    filtered=measure_objects(labels,intensity,spacing_um=result.calibration)
+    filtered=measure_objects(labels,intensity,spacing_um=result.calibration,extended=extended)
     filtered.settings.update(method="filter_objects",limits=limits,exclude_xy_edges=exclude_xy_edges)
     return filtered
 

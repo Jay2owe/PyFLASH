@@ -299,6 +299,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.min_size,self.max_size,self.edges=self.filters.min_size,self.filters.max_size,self.filters.edges
         self.filters.changed.connect(self.invalidate)
         layout.addWidget(self.filters)
+        self.extended_button=button("Extended measurements...",self.extended_dialog)
+        layout.addWidget(self.extended_button)
         self.maps=W.QGroupBox("Preview output")
         maps=W.QGridLayout(self.maps)
         self.outputs=[]
@@ -340,12 +342,24 @@ class Workspace(Tasks,W.QMainWindow):
             lo,hi=float(self.processed.min()),float(self.processed.max())
             self.threshold.setValue(lo+value*(hi-lo)/1000)
 
+    def extended_dialog(self):
+        from .extended_dialog import ExtendedMeasurements
+        dialog=ExtendedMeasurements(self,self.advanced.get("extended",{}))
+        if dialog.exec():
+            if dialog.settings["features"]:
+                self.advanced["extended"]=dialog.settings
+            else:
+                self.advanced.pop("extended",None)
+            self.invalidate()
+
     def preview_field(self):
         try:
             project=self.project()
             field=self.object_preview(project.scoped_fields()[self.field.currentIndex()])
             opts=dict(project.settings)
-            opts.pop("measurements",None)
+            extended=(opts.pop("measurements",None) or {}).get("extended")
+            if extended:
+                opts["measurements"]={"extended":extended}
             self.preview_result=measure_project(self,Project([field],opts)).segmentation[field.key]
             self.view.setCurrentText("Overlay")
             self.render()
@@ -391,11 +405,16 @@ class Workspace(Tasks,W.QMainWindow):
         return _series(data,values,"threshold",cfg.pop("method"),cfg,self.sweep_filter())
 
     def sweep_filter(self):
-        from functools import partial
         from .region_filter import retain_centers,split_region
         field=self.project().scoped_fields()[self.field.currentIndex()]
         _,area=split_region(field.roi,self.centroid_roi and self.methods[self.method.currentIndex()] not in MODELS)
-        return partial(retain_centers,area=area)
+        extended=self.advanced.get("extended")
+        def retain(result):
+            retain_centers(result,area)
+            if extended:
+                from ObjectSegmentation.extended import apply_extended
+                apply_extended(result,**extended)
+        return retain
 
     def sweep_dialog(self):
         from .sweep_dialog import SweepDialog
