@@ -89,6 +89,7 @@ def test_reference_orients_all_axes_without_correlation():
     np.testing.assert_allclose(result.values(1,"A","PC1"),np.arange(5)[::-1])
     np.testing.assert_allclose(result.values(1,"B","PC1"),np.arange(5))
     np.testing.assert_allclose(result.objects.PCMajorPolarity,[-.5,.5])
+    np.testing.assert_allclose(result.values(1,"A","PC3"),[np.nan,np.nan,2,np.nan,np.nan])
     assert result.objects.Elongation.iloc[0]==pytest.approx(np.sqrt(3))
     lab=np.array([[1,1,1,0,0,0,1]])
     result=oip.profile(lab,lab,curve_bins=7)
@@ -171,3 +172,16 @@ def test_texture_only():
                        concentric=False,correlation=False,glcm=True)
     assert result.aggregate.empty and result.profiles.empty
     assert result.objects.Contrast.eq(0).all() and "Energy" not in result.objects
+
+
+def test_java_object_order_and_flat_reference_direction():
+    z,y,x=np.indices((5,54,78))
+    labels=np.zeros_like(x)
+    labels[(abs(x-y-26)<=4)&(y>=22)&(y<=38)]=2
+    labels[:,1:3,1:3]=9
+    signal=8+x*2+y+z*z+((x%7)*y)%13
+    result=oip.profile(labels,{"Signal":signal,"Marker":np.full_like(signal,17)},
+                       reference="Marker",spacing_um=(1.25,.39,.26),curve_bins=11,glcm=False)
+    assert result.objects.Label.tolist()==[9,9,2,2]
+    major=result.values(2,"Signal","PC1")
+    np.testing.assert_allclose(major[[0,-1]],[190.88888888888889,133.44444444444446])

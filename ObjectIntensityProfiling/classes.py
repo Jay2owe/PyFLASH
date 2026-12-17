@@ -19,7 +19,11 @@ def principal_axes(offsets):
     xyz = offsets[:, ::-1]
     a = np.zeros((3, 3))
     n = xyz.shape[1]
-    a[:n, :n] = xyz.T @ xyz / len(xyz)
+    # Sequential sums matter for a nearly symmetric object. A rounding change
+    # can reverse the sign of the reference projection or change tied axes.
+    for i in range(n):
+        for j in range(i, n):
+            a[i, j] = a[j, i] = np.cumsum(xyz[:, i] * xyz[:, j])[-1] / len(xyz)
     v = np.eye(3)
     for _ in range(50):
         if abs(a[0, 1]) + abs(a[0, 2]) + abs(a[1, 2]) < 1e-12:
@@ -29,18 +33,22 @@ def principal_axes(offsets):
                 continue
             phi = .5 * math.atan2(2 * a[p, q], a[q, q] - a[p, p])
             c, s = math.cos(phi), math.sin(phi)
-            rotation = np.eye(3)
-            rotation[p, p] = rotation[q, q] = c
-            rotation[p, q], rotation[q, p] = s, -s
-            a = rotation.T @ a @ rotation
+            pp, pq, qq = a[p, p], a[p, q], a[q, q]
+            a[p, p] = c*c*pp - 2*s*c*pq + s*s*qq
+            a[q, q] = s*s*pp + 2*s*c*pq + c*c*qq
             a[p, q] = a[q, p] = 0
-            v = v @ rotation
+            r = 3 - p - q
+            rp, rq = a[r, p], a[r, q]
+            a[r, p] = a[p, r] = c*rp - s*rq
+            a[r, q] = a[q, r] = s*rp + c*rq
+            v[:, p], v[:, q] = c*v[:, p] - s*v[:, q], s*v[:, p] + c*v[:, q]
     values = a.diagonal().copy()
     for i in range(2):
         j = i + values[i:].argmax()
         values[[i, j]] = values[[j, i]]
         v[:, [i, j]] = v[:, [j, i]]
-    return values, v[:n, :n][::-1]
+    # A single plane still has a third axis with zero projection, as in Fiji.
+    return values, v[:n][::-1]
 
 
 def cluster(x, k):

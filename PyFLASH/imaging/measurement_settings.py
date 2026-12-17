@@ -39,7 +39,10 @@ class MeasurementSettings(W.QDialog):
         self.detection=self.copy(workspace.detection)
         self.detection.setEnabled(index==3 or workspace.method.currentIndex()!=6)
         self.signal=self.copy(workspace.signal)
-        inputs.addRow("Objects from",self.detection)
+        if index==2 and workspace.method.currentIndex()==6:
+            inputs.addRow("Objects from",W.QLabel("Saved labels"))
+        else:
+            inputs.addRow("Objects from",self.detection)
         if index==3:
             inputs.addRow("Second channel",self.signal)
         if index==2:

@@ -12,7 +12,7 @@ print(result.objects, result.aggregate)
 result.to_csv("bins.csv")
 ```
 
-For label 3, occupied bins have mean intensity 150. Empty bins have no measurement. The `profiles` table gives counts and means by object, channel, axis and bin. Radius runs from centroid to furthest sampled voxel. Angular positions run clockwise from positive X on a displayed image. Principal-axis curves use the same physical extent on either side of the centroid. When the reference channel has more intensity-weighted displacement on the negative side, all channels reverse together. The reference still sets direction with correlation switched off. Directions can be unstable in round objects.
+For label 3, occupied bins have mean intensity 150. Empty bins have no measurement. The `profiles` table gives counts and means by object, channel, axis and bin. Radius runs from centroid to furthest sampled voxel. Angular positions run clockwise from positive X on a displayed image. Principal-axis curves use the same physical extent on either side of the centroid. When the reference channel has more intensity-weighted displacement on the negative side, all channels reverse together. The reference still sets direction with correlation switched off. Single planes retain a third principal axis with all samples in the centre bin. Directions can be unstable in round objects or with a flat reference.
 
 Use `region="box", margin=2` to include surrounding pixels. Supply a dictionary of aligned signals for several channels. For compatibility, calls that omit `glcm` retain the original adjacent-voxel texture measurements. The aggregate weights each contributing object equally.
 
@@ -49,7 +49,7 @@ Percentage padding adds a fraction of the box extent on each side of each axis, 
 
 ### Classify profiles and measure texture
 
-In PyFLASH select **Object Intensity Profiling** and open **Settings**. Choose **Profile-shape classes**, the curve to compare and the number of classes. Keep the corresponding profile enabled. PyFLASH pools objects across fields separately for each channel. The **Profile_metrics** table gives one-based class numbers and distances. A missing bin excludes the object from that curve's classification. **Profile_classes** lists assignments and distances together. **Profile_class_means** gives the mean normalized curve per class.
+In PyFLASH select **Object Intensity Profiling** and open **Settings**. Choose **Profile-shape classes**, the curve to compare and the number of classes. Keep the corresponding profile enabled. PyFLASH pools objects across fields separately for each channel. Within each field, objects enter classification in the order their first voxel appears, scanning across each row and then through the stack. The **Profile_metrics** table gives one-based class numbers and distances. A missing bin excludes the object from that curve's classification. **Profile_classes** lists assignments and distances together. **Profile_class_means** gives the mean normalized curve per class.
 
 ```python
 fit = oip.profile(labels, raw, profile_classes=True, profile_class_type="shell",

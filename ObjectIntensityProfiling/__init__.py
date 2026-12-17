@@ -157,7 +157,13 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     ids=result.measurements.Label.to_numpy()
     dense=np.searchsorted(ids,lab)+1
     dense[lab==0]=0
-    for label,box in zip(ids,ndi.find_objects(dense,max_label=len(ids))):
+    # The seeded Java classifier sees labels in first-voxel order (Z, Y, X).
+    labels_seen,first=np.unique(dense,return_index=True)
+    boxes=ndi.find_objects(dense,max_label=len(ids))
+    for number in labels_seen[first.argsort()]:
+        if number==0:
+            continue
+        label,box=ids[number-1],boxes[number-1]
         tight=box
         pads=[margin or int(min(n,padding_percent/100*(b.stop-b.start))+.5)
               for b,n in zip(box,lab.shape)]
@@ -187,7 +193,8 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             shape["Flatness"]=np.sqrt(eigen[1]/eigen[2]) if eigen[2]>1e-12 else np.nan
             for i,direction in enumerate(vectors.T):
                 axis=f"PC{i+1}"
-                projection=coords@direction
+                # Preserve the XYZ sum order for zero-skew references at roundoff.
+                projection=sum(coords[:,j]*direction[j] for j in reversed(range(lab.ndim)))
                 normalized=projection/max(1e-9,np.abs(projection).max())
                 axes[axis]=(.5+.5*normalized,curve_bins)
                 if np.cumsum(ref*projection)[-1]<0:
