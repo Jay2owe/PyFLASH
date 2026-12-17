@@ -257,6 +257,29 @@ Select **Build Macro** or **Edit Macro...**. The first practice recipe smooths t
 
 7. Choose **Save Macro** to return to the home screen. **Save Macro...** there writes a new JSON recipe. The app remembers the last loaded recipe and recent files.
 
+### Compare filter settings before applying them
+
+1. Start with an empty recipe on the practice stack. Add **Gaussian Blur**, then choose **Create Variations**. Under **Sweep parameter**, choose **sigma**. Use **Log** with Min 1, Max 8 and Steps 4 to compare 1, 2, 4 and 8 pixels. **Linear** spaces the values evenly. **Values** accepts a comma-separated list.
+2. Choose **Generate**. The whole recipe runs once for each setting. Every tile starts with the same display range. Clear **Shared display range** to adjust contrast independently. Move **Z** to change every tile together or select **MIP** to show the brightest pixel across all slices at each position.
+
+![Four Gaussian blur settings on a maximum projection of the practice stack](imaging-assets/variation-sweep.png)
+
+3. Hold **Ctrl** and click two tiles, then choose **Compare**. Drag the slider to inspect the same slice in both images. **Flicker** alternates the images in place. With a single tile selected, Compare pairs it with the first tile, or the second if the first was selected.
+
+![Paired comparison of sigma 1 and 4 on the same slice](imaging-assets/variation-compare.png)
+
+4. To compare different filters, select **Swap filter**, tick **Median** and choose **Generate**. The first tile keeps your original filter. Each alternative uses its default settings. Only the selected step changes.
+
+![Original Gaussian blur and a median filter replacement](imaging-assets/variation-swap.png)
+
+5. **Save montage** writes a labelled PNG of the displayed previews. Use a new filename. **Save preset** keeps one recipe. **Apply selected** updates the editor and **Undo** restores your previous recipe. Use **Export processed TIFF** in the editor for full-resolution data.
+
+![The saved preview montage includes the parameter value below each tile](imaging-assets/variation-montage.png)
+
+### Run a macro on several images
+
+Choose **Run as batch...** on the MacroBuilder home screen. Select **Folder of loose images** and choose **Preview** to check the file list. Clear **Include subfolders** to limit the search to one folder. For a multi-series TIFF, select **Container file** and choose **List series**. Tick the rows to process and choose a new output folder. **Cancel batch** keeps files that finished before cancellation.
+
 ### Compare object counts
 
 Choose **Test Counts** on the home screen. Try **3D stack objects** and **Auto grid (recommended)** on the original practice image or after smoothing. Start before applying a binary threshold so that the sweep can compare intensity levels. Select **Run**. Inspect the counts across thresholds and open the mask preview for a row before using **Apply to macro**. Reopen **Edit Macro...** to see the threshold at the end of the chain.
