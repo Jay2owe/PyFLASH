@@ -42,7 +42,7 @@ class Builder(W.QDialog):
                           button("Open project...",self.choose_project),button("Open recent...",self.choose_recent),
                           button("Open sample sheet...",self.sheet),button("Remove selected",self.remove)))
         box.addWidget(row(button("Import roster...",self.import_roster),button("Export roster...",self.export_roster),
-                          button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis),button("Review next",self.review)))
+                          button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
         box.addWidget(note("Drop files or folders here. Right-click selected rows to edit them together. "
                            "Unticked rows keep their names and labels. Only ticked images are saved for analysis."))
         self.series_hint=note("Click a file arrow to show its series. Untick the file to clear all series. Shift-click to select a range within a file.")
@@ -61,7 +61,10 @@ class Builder(W.QDialog):
         self.summary=note("")
         self.status=note("")
         self.status.setTextFormat(Q.Qt.PlainText)
-        box.addWidget(self.summary)
+        review=W.QHBoxLayout()
+        review.addWidget(self.summary,1)
+        review.addWidget(button("Review next",self.review))
+        box.addLayout(review)
         box.addWidget(self.status)
         box.addWidget(row(button("Cancel",self.reject),button("Save && Open",self.save,True)))
         self.refresh()
@@ -511,15 +514,17 @@ class Builder(W.QDialog):
 
     def insert_axis(self,name):
         validate_axis(name,self.axes)
-        self.axes.append(name)
-        j=self.table.columnCount()-1
-        self.table.insertColumn(j)
-        self.table.setHorizontalHeaderLabels(self.headers)
-        for i in range(self.table.rowCount()):
-            cell=W.QTableWidgetItem("")
-            if self.table.group(i):
-                cell.setFlags(cell.flags() & ~Q.Qt.ItemIsEditable)
-            self.table.setItem(i,j,cell)
+        # Qt 5 emits itemChanged for each cell before the next row exists.
+        with Q.QSignalBlocker(self.table):
+            self.axes.append(name)
+            j=self.table.columnCount()-1
+            self.table.insertColumn(j)
+            self.table.setHorizontalHeaderLabels(self.headers)
+            for i in range(self.table.rowCount()):
+                cell=W.QTableWidgetItem("")
+                if self.table.group(i):
+                    cell.setFlags(cell.flags() & ~Q.Qt.ItemIsEditable)
+                self.table.setItem(i,j,cell)
 
     def add_axis(self):
         name,ok=W.QInputDialog.getText(self,"Add condition axis","Axis name")
