@@ -73,6 +73,20 @@ Use **Settings...** beside an analysis to change its controls. The profile and s
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
 
+## Classify objects by intensity profile and texture
+
+1. Open **Settings** for object intensity profiles. With existing label images, check that **Objects from** shows **Saved labels**. Choose the fluorescence image as **Raw 1** and a second channel as **Raw 2**.
+2. For the example below, choose **Bounding box**, set **Box padding** to 15% and **Curve bins** to 11. Enable **Principal axis** and **Profile-shape classes**. Choose **Principal major** and three classes to compare how intensity varies along the longest axis.
+3. For texture, select **GLCM texture** to measure how often grey levels occur together. This example uses 32 levels and a distance of two pixels. Leave the channel limits blank to use a common range across fields for each channel. Select **Texture classes** and **Save texture class maps** to export an image of the assignments.
+
+![Settings for two channels with saved labels, profile classification and texture enabled](imaging-assets/profile-class-settings.png)
+
+4. Choose **OK**, then **Measure all fields**. Open **Profile_classes** in Results. Read the **Label** and **Channel** together. In this example, label 1 in Signal belongs to profile class 1 and texture class 3. **ProfileDistance** and **TextureDistance** describe how far each measurement lies from its assigned class centre. Class numbers identify groups within a channel and do not rank them.
+
+![Class numbers and distances shown separately for Signal and Marker](imaging-assets/profile-assignments.png)
+
+A missing value (`nan`) means no assignment. Check **Profiles** for empty bins and check **Minimum texture voxels** for small objects. On a single plane the third principal axis has no depth variation, so only its central bin contains samples. Use **Profile_class_means** to compare the normalized curves of assigned objects.
+
 ## Measure overlap between objects
 
 In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the primary channel and select **Signal** as a partner. Use **10** for the Signal detection threshold. Choose **Loose (10%)**, **Standard (30%)** or **Strict (60%)** to set **Coloc %** for all channels together. Editing one row lets you use different thresholds per channel. Start with **Standard** for this example. Select the three bounding-box options and set **BB Coloc %** to **65** for Signal. Choose **Apply**, then **Run**.
