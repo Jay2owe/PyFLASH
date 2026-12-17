@@ -153,7 +153,7 @@ The selected slices intersect any region you drew. Image preparation still uses 
 
 In **Pipeline**, choose **Draw ROIs**. A region of interest (ROI) limits which pixels contribute to measurements.
 
-1. Choose **Create new**, name the set **Left** and select the detection channel. **Image Adjustment** controls the display only. If you restricted slices, choose **Selected z-slices** to draw on those planes. **Max projection** shows the brightest value at each pixel over that range. Clear it to inspect one plane. **Grey LUT** switches a coloured channel to grey. **Adjust Brightness/Contrast** changes only the preview.
+1. Choose **Create new**, name the set **Left** and select the detection channel. Under **Image Adjustment**, choose **Automatic** to use ImageJ’s 1% contrast stretch, **None** to keep the default range, or **Manual** to enter display limits. These settings leave measured intensities unchanged. If you restricted slices, choose **Selected z-slices** to draw on those planes. **Max projection** shows the brightest value at each pixel over that range. Clear it to inspect one plane. **Grey LUT** switches a coloured channel to grey. **Adjust Brightness/Contrast** changes only the preview.
 2. To measure distances as well, select **Draw Line Set** and name your reference line. Choose **Next**. With multiple images, choose **Select all** and **Draw** for this example.
 3. Click around the top left object in each practice image. **Undo point** removes the last vertex. **Add region** lets you outline a second area. The yellow areas count as a single combined region for that image. If you enabled a line set, switch to **Reference line** and click at least two points.
 
