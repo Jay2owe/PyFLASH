@@ -1,6 +1,7 @@
 """Image operations shared by recorded workflows, Python and interactive clients."""
 from dataclasses import dataclass
 import inspect
+from .local_threshold import METHODS, local_threshold
 
 import numpy as np
 from scipy import ndimage as ndi
@@ -26,6 +27,14 @@ class Command:
         if self.name=="dog" and complete["outer"]<=complete["sigma"]:
             raise ValueError("Use a larger outer sigma")
         for key, value in values.items():
+            if key=="method" and self.name=="auto_local_threshold":
+                if value not in METHODS:
+                    raise ValueError("Choose a supported local threshold method")
+                continue
+            if key=="white" and type(value) is bool:
+                continue
+            if key=="white":
+                raise ValueError("white must be True or False")
             if key in ("iterations","size","dx","dy") and (type(value)!=int or abs(value)>100000):
                 raise ValueError(f"{key} needs a whole number")
             if key in ("iterations","size","conductance","outer","gamma","clip") and value<=0:
@@ -162,7 +171,8 @@ _add("subtract_background","Subtract Background","Background",_background,"Subtr
 for _op in ("dilate","erode","open","close","fill_holes","skeletonize"):
     _add(_op,_op.replace("_"," ").title(),"Morphology",_binary(_op),"Binary foreground per slice.")
 _add("unsharp_mask","Unsharp Mask","Morphology",_unsharp,"Gaussian radius in pixels and sharpening weight.")
-_add("auto_local_threshold","Auto Local Threshold","Thresholding",_bernsen,"Bernsen local threshold. Set contrast and midpoint in image units.")
+_add("auto_local_threshold","Auto Local Threshold","Thresholding",local_threshold,"Use an 8-bit image. Zero selects the method defaults.")
+_add("bernsen_legacy","Bernsen (custom midpoint)","Thresholding",_bernsen,"Bernsen local threshold. Set contrast and midpoint in image units.")
 _add("threshold","Threshold","Thresholding",lambda image, *, value=100: (image!=0)&(image>=value),"Nonzero pixels at or above the cutoff.")
 _add("invert","Invert","Math",lambda image: image.max()+image.min()-image,"Reflect values around the observed midrange.")
 for _name,_function in (("add",np.add),("subtract",np.subtract),("multiply",np.multiply),("divide",np.divide)):

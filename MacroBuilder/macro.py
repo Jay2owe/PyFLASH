@@ -58,6 +58,8 @@ class Macro:
     def then(self, operation, **parameters):
         if not isinstance(operation, str) or operation not in COMMANDS:
             raise ValueError(f"Unknown command {operation!r}")
+        if operation=="auto_local_threshold" and {"contrast","midpoint"}.intersection(parameters):
+            operation="bernsen_legacy"
         COMMANDS[operation].validate(parameters)
         return self._append(Step(operation, MappingProxyType(parameters.copy())))
 

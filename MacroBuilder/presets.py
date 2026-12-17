@@ -19,7 +19,7 @@ def _local(m):
 
 def _puncta():
     density=_local(Macro().subtract_background(radius=50).gaussian_3d())
-    edge=_local(Macro()).multiply(value=255).gaussian_3d().variance(radius=5)
+    edge=_local(Macro()).gaussian_3d().variance(radius=5)
     return (_byte(edge,1).combine("@input",operation="add",
             branch=_byte(density.gaussian_3d(x=8,y=8,z=2),1))
             .to_8bit().gaussian(sigma=3).minimum_3d(x=4,y=4,z=1))
@@ -85,7 +85,12 @@ def from_imagej(text):
                 raise ValueError("Convert the threshold to a mask before the next step")
             name=titles[title]
             params={}
+            if name=="auto_local_threshold":
+                params["white"]=False
             for token in (match[2] or "").split():
+                if name=="auto_local_threshold" and token=="white" and not params["white"]:
+                    params["white"]=True
+                    continue
                 if token=="stack":
                     continue
                 key,eq,value=token.partition("=")
@@ -96,6 +101,9 @@ def from_imagej(text):
                      ("translate","x"):"dx",("translate","y"):"dy"}.get((name,key),key)
                 if not eq or key in params:
                     raise ValueError(f"Unsupported or repeated option {token!r}")
+                if name=="auto_local_threshold" and key=="method":
+                    params[key]=value
+                    continue
                 params[key]=int(value) if re.fullmatch(r"[+-]?\d+",value) else float(value)
             result=result.then(name,**params)
         except (TypeError,KeyError,ValueError) as exc:

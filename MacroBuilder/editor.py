@@ -289,6 +289,12 @@ class MacroEditor(W.QWidget):
     def pixel_values(self):
         values={}
         for key,w in self.inputs.items():
+            if key=="method":
+                values[key]=w.currentText()
+                continue
+            if key=="white":
+                values[key]=w.isChecked()
+                continue
             value=w.value()
             factor=scale(key,self.spacing)
             if factor:
@@ -311,10 +317,23 @@ class MacroEditor(W.QWidget):
         calibrated=any(scale(k,self.spacing) for k in cmd.defaults())
         self.description.setText("Enter calibrated distances in µm. Recipes store pixels." if calibrated else cmd.help)
         for key,value in cmd.defaults().items():
+            if key=="method":
+                from .local_threshold import METHODS
+                w=W.QComboBox()
+                w.addItems(METHODS)
+                self.inputs[key]=w
+                self.form.addRow("Method",w)
+                continue
+            if key=="white":
+                w=W.QCheckBox("White objects on black")
+                w.setChecked(value)
+                self.inputs[key]=w
+                self.form.addRow(w)
+                continue
             integer=key in ("dx","dy","size","iterations") or (key=="radius" and cmd.name!="unsharp_mask")
             factor=scale(key,self.spacing)
             integer=integer and not factor
-            w=W.QSpinBox() if integer else DistanceSpin() if factor else W.QDoubleSpinBox()
+            w=W.QSpinBox() if integer else DistanceSpin() if factor or key.startswith('parameter_') else W.QDoubleSpinBox()
             if not integer:
                 w.setDecimals(9 if factor else 4)
                 w.setSingleStep(factor or .1)
@@ -327,7 +346,21 @@ class MacroEditor(W.QWidget):
                 w.setToolTip(f"One pixel = {factor:g} µm. The recipe stores this distance in pixels.")
             elif spatial:
                 w.setToolTip("No single calibrated pixel size is available for this parameter.")
-            self.form.addRow(key+unit,w)
+            self.form.addRow(key.replace("_"," ")+unit,w)
+        if cmd.name=="auto_local_threshold":
+            self.inputs["method"].currentTextChanged.connect(self.local_parameters)
+            self.local_parameters(self.inputs["method"].currentText())
+
+    def local_parameters(self,method):
+        labels={"Bernsen":["Contrast"],"Mean":["Offset"],"Median":["Offset"],
+                "MidGrey":["Offset"],"Niblack":["k","Offset"],
+                "Sauvola":["k","R"],"Phansalkar":["k","R"]}.get(method,[])
+        for i,key in enumerate(("parameter_1","parameter_2")):
+            field=self.inputs[key]
+            field.setEnabled(i<len(labels))
+            self.form.labelForField(field).setText(labels[i] if i<len(labels) else "Unused")
+            field.setValue(0)
+        self.description.setText("8-bit input. Zero uses the method default.")
 
     def refresh(self):
         self.steps.clear()
@@ -384,7 +417,12 @@ class MacroEditor(W.QWidget):
         self.category.setCurrentText(cmd.category)
         self.command.setCurrentIndex(self.command.findData(cmd.name))
         for key,value in {**cmd.defaults(),**params}.items():
-            self.inputs[key].setValue(value*(scale(key,self.spacing) or 1))
+            if key=="method":
+                self.inputs[key].setCurrentText(value)
+            elif key=="white":
+                self.inputs[key].setChecked(value)
+            else:
+                self.inputs[key].setValue(value*(scale(key,self.spacing) or 1))
 
     def replace_step(self):
         if self.canvas is not None:

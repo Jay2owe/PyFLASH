@@ -429,3 +429,42 @@ def test_filter_units(session,tmp_path,monkeypatch):
     click(recorder,"Apply and record")
     assert recorder.editor.recipe.steps[-1].params["sigma"]==4
     click(recorder,"Cancel")
+
+
+def test_local_picker(session,tmp_path):
+    from MacroBuilder.local_threshold import METHODS
+    click(session,session.tiles[0])
+    w=session.child
+    e=w.editor
+    e.set_recipe(MacroBuilder.Macro().to_8bit(),reset=True)
+    e.search.setText("Auto Local Threshold")
+    picker=e.inputs["method"]
+    assert tuple(picker.itemText(i) for i in range(picker.count()))==METHODS
+    picker.setCurrentText("Phansalkar")
+    e.inputs["parameter_1"].setValue(.35)
+    e.inputs["parameter_2"].setValue(.6)
+    e.inputs["radius"].setValue(5)
+    e.inputs["white"].setChecked(False)
+    click(w,"Add step")
+    QTest.qWait(250)
+    assert e.recipe.steps[-1].params["white"] is False
+    assert e.recipe.steps[-1].params["method"]=="Phansalkar"
+    expected=e.recipe.run(w.input)
+    np.testing.assert_array_equal(w.output,expected)
+    assert set(np.unique(expected))=={0,255}
+    capture(w,"filter-method")
+    for ext in ("ijm","json"):
+        path=tmp_path/("method."+ext)
+        e.recipe.save(path)
+        loaded=MacroBuilder.Macro.load(path)
+        np.testing.assert_array_equal(loaded.run(w.input),expected)
+        assert loaded.steps[-1].params==e.recipe.steps[-1].params
+    e.canvas.edit(e.canvas.key)
+    assert e.inputs["parameter_1"].value()==.35
+    e.inputs["method"].setCurrentText("Contrast")
+    assert not e.inputs["parameter_1"].isEnabled()
+    e.inputs["white"].setChecked(True)
+    click(w,"Replace selected")
+    assert e.recipe.steps[-1].params["method"]=="Contrast"
+    assert " white stack" in e.recipe.to_imagej()
+    click(w,"Cancel")

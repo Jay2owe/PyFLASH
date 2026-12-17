@@ -203,7 +203,7 @@ class Variations(W.QDialog):
                 self.swaps.addItem(item)
             self.info.setText("Select replacement filters. Each uses its default settings. The first tile is the original.")
         else:
-            self.parameter.addItems(list(COMMANDS[step.name].defaults()))
+            self.parameter.addItems([key for key in COMMANDS[step.name].defaults() if key not in ("method","white")])
             if not self.parameter.count():
                 self.info.setText("This filter has no parameters. Choose Swap filter.")
 

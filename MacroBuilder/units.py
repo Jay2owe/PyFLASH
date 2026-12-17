@@ -55,8 +55,16 @@ def scale(key,spacing):
 
 
 def detail(params,spacing):
+    if "method" in params:
+        factor=scale("radius",spacing)
+        size=params.get("radius",15)*(factor or 1)
+        color="white" if params.get("white",True) else "black"
+        return f"{params['method']} · {size:g} {'µm' if factor else 'px'} · {color}"
     parts=[]
     for key,value in params.items():
+        if key in ("method","white"):
+            parts.append(value if key=="method" else ("white" if value else "black"))
+            continue
         factor=scale(key,spacing)
         if factor:
             parts.append(f"{key}={value*factor:g} µm")

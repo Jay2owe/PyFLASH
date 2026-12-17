@@ -7,7 +7,7 @@ from .commands import COMMANDS
 from .macro import Macro
 
 _TYPES = {name.upper(): name for name in (
-    "subtract_background", "median", "mean", "minimum", "maximum", "variance",
+    "auto_local_threshold", "subtract_background", "median", "mean", "minimum", "maximum", "variance",
     "unsharp_mask", "add", "subtract", "multiply", "divide", "median_3d", "minimum_3d")}
 _TYPES.update(GAUSSIAN_BLUR="gaussian", GAUSSIAN_BLUR_3D="gaussian_3d",
               CONVERT_8BIT="to_8bit", CONVERT_16BIT="to_16bit", CONVERT_32BIT="to_32bit")
@@ -39,8 +39,10 @@ def _literal(node):
         raise ValueError(f"Unsupported Fiji filter {kind}")
     title = COMMANDS[_TYPES[kind]].title
     args = node.get("args", "")
-    if not isinstance(args, str) or not re.fullmatch(r"[a-zA-Z0-9=. +\-]*", args):
+    if not isinstance(args, str) or not re.fullmatch(r"[a-zA-Z0-9_=. +\-]*", args):
         raise ValueError(f"Invalid arguments for {title}")
+    if kind=="AUTO_LOCAL_THRESHOLD":
+        return f'run("{title}", "{args}");'
     return f'run("{title}...", "{args}");' if args else f'run("{title}");'
 
 
@@ -127,6 +129,12 @@ def _node(step, node_id):
     values = COMMANDS[step.name].defaults() | step.params
     if step.name == "subtract_background":
         values = {"rolling":values["radius"]}
+    if step.name=="auto_local_threshold":
+        white=values.pop("white")
+        args=[f"{key}={value}" for key,value in values.items()]
+        if white:
+            args.append("white")
+        return dict(id=node_id,type="AUTO_LOCAL_THRESHOLD",args=" ".join(args+["stack"]))
     args = [f"{key}={value}" for key,value in values.items()]
     if args and not step.name.endswith("_3d"):
         args.append("stack")
