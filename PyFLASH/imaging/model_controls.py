@@ -83,7 +83,13 @@ class ModelOptions(W.QWidget):
             self.companion=W.QComboBox()
             self.companion_filter=combo(["Default","Raw",*[k for k in Macro.presets() if k!="Default"]])
             self.form.addRow("Companion channel",self.companion)
-            self.form.addRow("Companion filter",self.companion_filter)
+            self.companion_recipe=None
+            self.load_filter=W.QPushButton("Load filter...")
+            self.load_filter.clicked.connect(self.choose_filter)
+            filters=W.QHBoxLayout()
+            filters.addWidget(self.companion_filter,1)
+            filters.addWidget(self.load_filter)
+            self.form.addRow("Companion filter",filters)
             self.refresh_channels()
             channel=values.pop("companion_channel",None)
             if channel is not None:
@@ -92,6 +98,8 @@ class ModelOptions(W.QWidget):
                     raise ValueError("Choose a different companion channel with cyto2 or cyto3")
                 self.companion.setCurrentIndex(index)
                 preset=values.pop("companion_filter","Raw")
+                if preset=="Custom":
+                    self.set_filter_recipe(values.pop("companion_recipe",None))
                 if self.companion_filter.findText(preset)<0:
                     raise ValueError("Unknown companion filter")
                 self.companion_filter.setCurrentText(preset)
@@ -155,11 +163,35 @@ class ModelOptions(W.QWidget):
         self.companion.blockSignals(False)
         self.sync_companion()
 
+    def choose_filter(self):
+        from .macro import Macro
+        path,_=W.QFileDialog.getOpenFileName(self,"Companion filter","","Macro Builder (*.ijm *.json)")
+        if not path:
+            return
+        try:
+            self.set_filter_recipe(Macro.load(path).to_dict())
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError) as exc:
+            W.QMessageBox.warning(self,"Cannot load companion filter",str(exc))
+
+    def set_filter_recipe(self,recipe):
+        from .workflow import companion_macro
+        macro=companion_macro(recipe)
+        self.companion_recipe=macro.to_dict()
+        if self.companion_filter.findText("Custom")<0:
+            self.companion_filter.addItem("Custom")
+        self.load_filter.setToolTip("Loaded filter: "+", ".join(s.name for s in macro.steps))
+        if self.companion_filter.currentText()=="Custom":
+            self.changed.emit()
+        else:
+            self.companion_filter.setCurrentText("Custom")
+
     def sync_companion(self,*_):
         supported=self.selector.currentText() in ("cyto3","cyto2") and self.companion.count()>1
         self.companion.setEnabled(supported)
         self.companion.setToolTip("Choose a second aligned image with cyto2 or cyto3.")
-        self.companion_filter.setEnabled(supported and self.companion.currentData() is not None)
+        enabled=supported and self.companion.currentData() is not None
+        self.companion_filter.setEnabled(enabled)
+        self.load_filter.setEnabled(enabled)
         self.changed.emit()
 
     def sync_height(self):
@@ -199,6 +231,8 @@ class ModelOptions(W.QWidget):
         if (self.method=="cellpose" and self.selector.currentText() in ("cyto3","cyto2")
                 and self.companion.currentData() is not None):
             kwargs.update(companion_channel=self.companion.currentData(),companion_filter=self.companion_filter.currentText())
+            if kwargs["companion_filter"]=="Custom":
+                kwargs["companion_recipe"]=self.companion_recipe
         if self.method=="stardist_3d" and self.folder.text():
             kwargs["model_folder"]=self.folder.text()
         return dict(model=self.selector.currentText(),gpu=self.gpu.isChecked(),**kwargs,

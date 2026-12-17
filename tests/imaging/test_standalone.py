@@ -101,6 +101,13 @@ def test_companion_alignment(monkeypatch):
     im.Project([f],dict(method="cellpose",model_options=dict(companion_channel="Signal",
                companion_filter="Default"))).run()
     np.testing.assert_allclose(seen[-1][0][...,1],Macro.preset("Default").run(b),rtol=1e-6)
+    options=dict(companion_channel="Signal",companion_filter="Custom")
+    with pytest.raises(ValueError,match="saved companion recipe"):
+        im.Project([f],dict(method="cellpose",model_options=options)).run()
+    options["companion_recipe"]=Macro().then("multiply",value=2).to_dict()
+    im.Project([f],dict(method="cellpose",model_options=options)).run()
+    np.testing.assert_allclose(seen[-1][0][...,1],b.astype(float)*2)
+    np.testing.assert_array_equal(seen[-1][0][...,0],a)
 
 
 def test_real_cyto3_pair(tmp_path,monkeypatch):

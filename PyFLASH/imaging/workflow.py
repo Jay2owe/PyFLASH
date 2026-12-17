@@ -12,11 +12,23 @@ from .fields import Field
 from .macro import Macro
 
 
+def companion_macro(recipe):
+    """Require a valid filter that keeps the second image registered."""
+    macro=Macro.from_dict(recipe)
+    macro.validate_graph()
+    if macro.changes_geometry:
+        raise ValueError("Companion filters must preserve alignment. Remove geometry steps.")
+    return macro
+
+
 def model_inputs(field,detection,options):
     """Resolve names against this field, including after project cropping."""
     settings=dict(options or {})
     channel=settings.pop("companion_channel",None)
     preset=settings.pop("companion_filter",None)
+    recipe=settings.pop("companion_recipe",None)
+    if (preset=="Custom") != (recipe is not None):
+        raise ValueError("Choose Custom with a saved companion recipe")
     if "companion" in settings:
         raise ValueError("Select a named companion_channel in a project")
     if channel is None:
@@ -26,7 +38,11 @@ def model_inputs(field,detection,options):
     if not isinstance(channel,str) or channel==detection or channel not in field.channels:
         raise ValueError(f"Choose a different aligned companion channel for {field.image}")
     second=field.channels[channel]
-    if preset not in (None,"Raw"):
+    if preset=="Custom":
+        second=companion_macro(recipe).run(second,channels=field.channels)
+        if second.shape!=field.channels[channel].shape:
+            raise ValueError("The companion filter changed the image dimensions")
+    elif preset not in (None,"Raw"):
         if preset not in Macro.presets():
             raise ValueError("Choose an available companion filter")
         second=Macro.preset(preset).run(second,channels=field.channels)

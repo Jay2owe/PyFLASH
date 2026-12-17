@@ -143,6 +143,28 @@ def test_companion(tmp_path,monkeypatch):
         assert cfg.companion.currentText()=="Signal" and cfg.companion_filter.currentText()=="Raw"
         data,options=w.sweep_input()
         np.testing.assert_array_equal(options["companion"],w.current().channels["Signal"])
+        from PyFLASH.imaging.macro import Macro
+        path=tmp_path/"second.ijm"
+        Macro().then("multiply",value=2).save(path)
+        monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *_:(str(path),""))
+        cfg.load_filter.click()
+        assert cfg.options()["companion_filter"]=="Custom"
+        saved=w.project().save(tmp_path/"custom.zip")
+        path.unlink()
+        w.load(im.Project.load(saved),"Replay")
+        w.goto(2)
+        assert cfg.companion_filter.currentText()=="Custom"
+        _,options=w.sweep_input()
+        np.testing.assert_allclose(options["companion"],w.current().channels["Signal"].astype(float)*2)
+        assert "companion_recipe" not in options
+        warnings=[]
+        monkeypatch.setattr(W.QMessageBox,"warning",lambda *args:warnings.append(args))
+        path.write_text('run("Unrecognised command");')
+        cfg.load_filter.click()
+        assert warnings and cfg.options()["companion_filter"]=="Custom"
+        with pytest.raises(ValueError,match="alignment"):
+            cfg.set_filter_recipe(Macro().then("flip_horizontal").to_dict())
+        assert cfg.options()["companion_recipe"]==Macro().then("multiply",value=2).to_dict()
         def predict(a,params):
             assert params["paired"] and a.shape[-1]==2
             return (a[...,0]>100).astype("int32"),"test"
