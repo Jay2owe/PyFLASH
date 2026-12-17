@@ -240,6 +240,17 @@ Select the drawing channel. **Full image** projects the maximum intensity across
 
 Choose **Apply** and then **Run**. In **Results → Line_distance**, each object has one row per selected landmark. With the full practice images and two line sets you should see 34 rows for 17 objects. **Distance** is the shortest distance in the image plane from the object centre to the line. **AlongLine** measures from the first point to the nearest point on the line. **Unit** indicates micrometres or pixels. **NearestX** and **NearestY** give pixel coordinates.
 
+### Reuse lines saved in Fiji
+
+In **Line Distance Analysis**, choose **Match by** before selecting **Import FLASH lines...**. Open a ZIP of straight, segmented or freehand ImageJ lines. The ZIP filename becomes the landmark name.
+
+- **Region number** reads the final digits of the region name. For example, both `Region 02` and `SCN2` use the second line in the archive, even if the images have been reordered. The slice number does not affect the assignment.
+- **Image order** uses one line per image, in archive order. Use this for names without numbers, such as the practice region `Tissue`, only if the lines were saved in the same order as the images.
+
+Choose **Next** and check each assignment. To correct a match, choose **Back**, change **Match by** and import the same ZIP again before applying. Choose **Apply**, then **Run**. **Save project** keeps the lines with the images.
+
+![Checking six image and region assignments for an imported Cortex line set](imaging-assets/line-import.png)
+
 ## Measure fluorescence inside a channel mask
 
 Start with the practice images and [draw a region on each image](#draw-a-region-on-each-image). Save sets called **Left** and **Right** to compare two areas. To measure whole images instead, turn off **ROI Analysis** and skip the shared mask.
