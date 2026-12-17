@@ -61,6 +61,100 @@ def test_container(session,tmp_path,monkeypatch):
     np.testing.assert_array_equal(session.channels["C2"],data[1,1])
 
 
+def test_live_fiji_recorder(session,tmp_path):
+    """Use Fiji's real invisible Recorder, including a pending final command."""
+    import subprocess
+    if not os.getenv("FIJI_HOME") or (sys.platform!="win32" and not os.getenv("DISPLAY")):
+        pytest.skip("Needs Fiji and a desktop for the invisible Java Recorder")
+    jars=Path(os.environ["FIJI_HOME"])/"jars"
+    cp=os.pathsep.join(str(next(jars.glob(p))) for p in ("ij-1*.jar","groovy-[0-9]*.jar"))
+    session.accept_recipe(MacroBuilder.Macro().then("multiply",value=2),"starting filter")
+    click(session,session.tiles[1])
+    w=session.child
+    click(w,"Connect Fiji")
+    folder=w.live.folder
+    script=tmp_path/"exercise.groovy"
+    script.write_text(r"""
+import ij.plugin.frame.Recorder
+def r=new Recorder(false)
+assert !r.isVisible()
+Recorder.recordString('run("Add...", "value=100");\n')
+def bridge=new File(args[0])
+new GroovyShell().evaluate(bridge)
+Recorder.recordString('run("Add...", "value=3 stack");\n')
+def dir=bridge.parentFile
+for(int i=0;i<250 && dir.exists();i++) Thread.sleep(100)
+assert !dir.exists()
+assert Recorder.record
+System.exit(0)
+""",encoding="utf8")
+    proc=subprocess.Popen(["java","-XX:ActiveProcessorCount=2","-Xmx256m","-cp",cp,
+                           "groovy.ui.GroovyMain",str(script),str(w.live.script)],
+                          creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    try:
+        for _ in range(200):
+            QTest.qWait(100)
+            if len(w.editor.recipe.steps)>1 or proc.poll() is not None or w.live is None:
+                break
+        assert len(w.editor.recipe.steps)==2,w.notice.text()
+        assert not w.use.isEnabled()
+        np.testing.assert_allclose(w.output,session.image.astype(float)*2+3,rtol=1e-6)
+        capture(w,"macro-fiji")
+        w.resize(760,540)
+        capture(w,"macro-fiji-small")
+        click(w,"Stop Fiji")
+        for _ in range(50):
+            QTest.qWait(100)
+            if w.live is None:
+                break
+        assert not folder.exists() and w.use.isEnabled(),w.notice.text()
+        assert proc.wait(timeout=5)==0
+        click(w,"Use this filter")
+        assert [s.name for s in session.recipe.steps]==["multiply","add"]
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+def test_recorder_sample(session,tmp_path,monkeypatch):
+    image=session.image.copy()
+    path=tmp_path/"sample.tif"
+    data=np.arange(1200,dtype=np.uint16).reshape(30,40)
+    tifffile.imwrite(path,data)
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *_:(str(path),""))
+    click(session,session.tiles[1])
+    r=session.child
+    click(r,"Open sample")
+    np.testing.assert_array_equal(r.input,data)
+    r.editor.search.setText("Gaussian Blur")
+    click(r,"Apply and record")
+    np.testing.assert_allclose(r.output,r.editor.recipe.run(data))
+    click(r,"Use this filter")
+    np.testing.assert_array_equal(session.image,image)
+    assert session.recipe.steps[0].name=="gaussian"
+
+
+def test_live_unsupported(session):
+    click(session,session.tiles[1])
+    r=session.child
+    click(r,"Connect Fiji")
+    folder=r.live.folder
+    (folder/"commands").write_text('run("Add...", "value=2");')
+    r.poll_fiji()
+    original=r.output.copy()
+    (folder/"commands").write_text('run("Unrecognised plugin");')
+    r.poll_fiji()
+    assert r.problem and not r.use.isEnabled()
+    np.testing.assert_array_equal(original,r.output)
+    (folder/"commands").write_text('run("Add...", "value=2");')
+    r.poll_fiji()
+    assert not r.problem
+    np.testing.assert_array_equal(original,r.output)
+    click(r,"Cancel")
+    assert not folder.exists() and not session.recipe.steps
+
+
 def test_build_record_and_restore(session,tmp_path,monkeypatch):
     h=session
     assert not h.actions[0].isEnabled()
@@ -73,7 +167,12 @@ def test_build_record_and_restore(session,tmp_path,monkeypatch):
     click(h,h.tiles[1])
     r=h.child
     assert r.editor.recipe.to_dict()==seed
+    assert not r.use.isEnabled() and not r.script.toPlainText()
+    r.editor.search.setText("Gaussian Blur")
+    click(r,"Apply and record")
     click(r,"Start over")
+    assert r.editor.recipe.to_dict()==seed
+    click(r,"Clear all")
     assert not r.use.isEnabled()
     np.testing.assert_array_equal(r.output,h.image)
     r.editor.search.setText("Gaussian Blur")
@@ -87,7 +186,7 @@ def test_build_record_and_restore(session,tmp_path,monkeypatch):
     click(r,"Cancel")
     assert h.recipe.to_dict()==seed
     click(h,h.tiles[1])
-    click(h.child,"Start over")
+    click(h.child,"Clear all")
     h.child.editor.search.setText("Gaussian Blur")
     click(h.child,"Apply and record")
     click(h.child,"Use this filter")

@@ -22,7 +22,9 @@ Choose **Save Macro** to bring the chain back to the home screen. **Save Macro..
 4. **Cancel batch** stops after the current operation. Completed images and their log entries stay available. A failed image is logged and the remaining rows continue. Choose a fresh output folder for another run.
 
 
-For a live recording, select **Macro Recorder**, choose **Start over**, search for Gaussian Blur and click **Apply and record**. **Use this filter** commits the recording. **Cancel** leaves the previous macro intact. The recorder captures native commands performed inside its window. Use **Load saved macro...** to translate supported Fiji filter statements from a saved ImageJ macro.
+Select **Macro Recorder**, search for Gaussian Blur and click **Apply and record**. **Open sample** changes only the preview image. **Start over** restores the starting filter. **Clear all** gives you an empty draft. **Use this filter** accepts the recording. **Cancel** leaves the previous macro intact.
+
+For live Fiji commands, open the Fiji Recorder in Macro mode and choose **Connect Fiji** in Python. Copy the temporary script path, open it in Fiji and click **Run**. Apply filters in Fiji, then choose **Stop Fiji** in Python. Only new, supported commands are translated. The connection uses local temporary files and ends when you disconnect or close the recorder. To import an existing recording, use **Load saved macro...**.
 
 **Open Image/Container** reads grayscale TIFFs and channel stacks. For other microscopy formats install `python -m pip install "MacroBuilder-imaging[desktop,bioformats]"` and set `FIJI_HOME` to the Fiji.app directory or `BIOFORMATS_JAR` to bioformats_package.jar. Select a series and time point when prompted. Choose **Primary channel** in the builder to change the channel used for filtering.
 
