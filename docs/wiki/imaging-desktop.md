@@ -620,7 +620,9 @@ After [installing the optional models](install-imaging.md#trained-models), open 
 
 Choose **Cellpose · 2D or 3D** and **cyto3** or **cyto2**. Use the cell-body image for detection and an aligned nuclear image as **Companion channel**. Leave **None** selected for single-channel detection. The companion controls are disabled for **nuclei** and **cpsam**.
 
-**Default** processes the companion with the default Macro Builder filter. Choose **Raw** to pass it through unchanged. The measurement channel stays independent. **Save project** keeps the companion and filter choices for replay.
+**Default** processes the companion with the default Macro Builder filter. Choose **Raw** to pass it through unchanged. To use your own filter, click **Load filter...** and choose a supported Fiji macro (.ijm) or Macro Builder recipe (.json). **Custom** appears when the file loads. Filters that move or flip the companion image would break alignment and are rejected. If loading fails, the previous selection stays active.
+
+**Save project** stores the custom steps with the selected companion. You can reopen the project without the filter file. The measurement channel stays independent.
 
 ![Companion channel and filter controls on the practice stack before measurement](imaging-assets/cellpose-companion.png)
 
