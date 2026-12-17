@@ -7,6 +7,12 @@ from .editor import button,combo,note,row,heading
 from .method_catalog import choose_methods,PRESETS,CURVES,METHODS
 
 
+def calibration_text(pitch):
+    if pitch is None:
+        return "Channel 1 · No calibration · Distances in pixels"
+    return "Channel 1 · " + "  ".join(f"{axis} {value:g}" for axis,value in zip("XYZ",reversed(pitch))) + " µm"
+
+
 def preferences():
     return Q.QSettings('PyFLASH','Object Colocalization Suite')
 
@@ -70,7 +76,9 @@ class Colocalization(W.QDialog):
         self.show_tables=W.QCheckBox("Show result tables")
         self.show_tables.setChecked(True)
         self.engine=combo(["Python","Fiji plugin"])
-        body.addWidget(row(W.QLabel("Engine"),self.engine,self.show_tables))
+        self.calibration=note("")
+        self.calibration.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Preferred)
+        body.addWidget(row(W.QLabel("Engine"),self.engine,self.show_tables,self.calibration))
         body.addWidget(heading("Methods and thresholds"))
         self.methods=list(PRESETS["Quick look"])
         self.checks=None
@@ -93,7 +101,8 @@ class Colocalization(W.QDialog):
             limits.addWidget(spin,i//2,(i%2)*2+1)
         self.radii=W.QLineEdit("1, 2, 4")
         self.radii.setToolTip("Use channel 1 calibration in micrometres, or pixels for uncalibrated images.")
-        body.addWidget(row(W.QLabel("XY radii (Python)"),self.radii))
+        self.radii_label=W.QLabel()
+        body.addWidget(row(self.radii_label,self.radii))
         self.engine.currentIndexChanged.connect(self.refresh)
         self.refresh()
         body.addStretch()
@@ -117,7 +126,30 @@ class Colocalization(W.QDialog):
         for path in [*self.labels,*self.signals,self.region,self.output]:
             path.textChanged.connect(self.status.clear)
 
+        self.labels[0].textChanged.connect(self.show_calibration)
+        self.show_calibration()
         self.restore()
+
+    def show_calibration(self):
+        from .fields import map_spacing
+        path=self.labels[0].text().strip()
+        self.preview_pitch=()
+        unit=""
+        message="Choose channel 1 to check distance units."
+        if path.startswith("From Fiji: "):
+            message="Reconnect to Fiji to check distance units."
+        elif path.lower().endswith((".tif",".tiff")):
+            try:
+                pitch=map_spacing(path)
+            except Exception:
+                message="Check the channel 1 file and calibration."
+            else:
+                self.preview_pitch=pitch
+                message=calibration_text(pitch)
+                unit=" µm" if pitch else " px"
+        self.calibration.setText(message)
+        self.limits["distance-tolerance"].setSuffix(unit)
+        self.radii_label.setText(f"XY radii (Python{','+unit if unit else ''})")
 
     def remember(self):
         store=preferences()
@@ -217,6 +249,7 @@ class Colocalization(W.QDialog):
         self.refresh()
 
     def previous(self):
+        self.show_calibration()
         self.pages.setCurrentIndex(0)
         self.back.hide()
         self.export_button.hide()
@@ -246,6 +279,11 @@ class Colocalization(W.QDialog):
             if destination and Path(destination).exists():
                 raise ValueError("Choose a new output folder. Existing files are protected.")
             names,maps,raw,spacing=read_channels(labels,signals)
+            if self.preview_pitch!=spacing:
+                self.show_calibration()
+                if self.preview_pitch!=spacing:
+                    raise ValueError("Cannot confirm channel 1 calibration. Check the label image.")
+                raise ValueError("Channel 1 calibration changed. Check the distance settings and run again.")
             region=self.region.text().strip()
             thresholds={k:v.value() for k,v in self.limits.items() if v.isEnabled()}
             checks=self.checks or dict(chance=False,agreement=False,sweep=False,discovery=False,
@@ -295,8 +333,7 @@ class Colocalization(W.QDialog):
         data=self.data[self.selection.currentText()]
         self.table.show_frame(data)
         pitch=self.settings["spacing_um"]
-        unit=" × ".join(map(str,pitch))+" µm" if pitch else "pixels"
-        self.status.setText(f"{len(data)} rows. Select cells and press Ctrl+C to copy. Channel 1 units: {unit}.")
+        self.status.setText(f"{len(data)} rows. Select cells and press Ctrl+C to copy. {calibration_text(pitch)}")
 
     def save(self):
         folder=W.QFileDialog.getExistingDirectory(self,"Choose parent for new result tables")

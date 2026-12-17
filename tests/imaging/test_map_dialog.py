@@ -53,6 +53,47 @@ def suite(monkeypatch,tmp_path):
     app.processEvents()
 
 
+def test_calibration_before_run(suite,monkeypatch):
+    import tifffile
+    d=suite
+    d.labels[2].clear()
+    assert "pixels" in d.calibration.text()
+    assert d.limits["distance-tolerance"].suffix()==" px"
+    volume=np.zeros((3,32,32),dtype=np.uint16)
+    volume[:,4:12,4:12]=1
+    for key in ("A","B"):
+        tifffile.imwrite(key+".ome.tif",volume,photometric="minisblack",
+                         metadata={"axes":"ZYX","PhysicalSizeX":250,"PhysicalSizeXUnit":"nm",
+                                   "PhysicalSizeY":0.5,"PhysicalSizeZ":2})
+    with monkeypatch.context() as patch:
+        patch.setattr(tifffile.TiffPageSeries,"asarray",lambda *a,**k:pytest.fail("Decoded pixels for the preview"))
+        d.labels[0].setText("A.ome.tif")
+        d.labels[1].setText("B.ome.tif")
+        assert "X 0.25  Y 0.5  Z 2 µm" in d.calibration.text()
+        assert d.limits["distance-tolerance"].suffix()==" µm"
+        capture(d,"suite-spacing")
+    click(d,"Run")
+    assert d.pages.currentIndex()==1,d.status.text()
+    assert d.settings["spacing_um"]==(2,.5,.25)
+    assert d.calibration.text() in d.status.text()
+    click(d,"Back")
+    assert "µm" in d.radii_label.text()
+    for key in ("A","B"):
+        tifffile.imwrite(key+".ome.tif",volume,photometric="minisblack",metadata={"axes":"ZYX"})
+    click(d,"Run")
+    assert d.pages.currentIndex()==0 and "calibration changed" in d.status.text()
+    assert "px" in d.radii_label.text()
+    click(d,"Run")
+    assert d.pages.currentIndex()==1 and d.settings["spacing_um"] is None
+    click(d,"Back")
+    d.labels[0].setText("missing.tif")
+    assert "Check" in d.calibration.text() and not d.limits["distance-tolerance"].suffix()
+    d.labels[0].setText("Cells-1.tif")
+    assert "pixels" in d.calibration.text()
+    d.labels[0].clear()
+    assert "Choose" in d.calibration.text()
+
+
 def test_browse_late_objects(suite):
     import tifffile
     d=suite

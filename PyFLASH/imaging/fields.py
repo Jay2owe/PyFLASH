@@ -74,6 +74,55 @@ class Field:
         return self.condition, self.subject, self.image, self.region
 
 
+def _tiff_spacing(tif, index, dims):
+    series = tif.series[index]
+    spacing_um = None
+    meta = tif.imagej_metadata or {}
+    if tif.ome_metadata:
+        from xml.etree import ElementTree
+        records=ElementTree.fromstring(tif.ome_metadata).findall(".//{*}Pixels")
+        pixels=records[index] if index<len(records) else None
+        if pixels is not None:
+            factors={"µm":1,"um":1,"nm":.001,"mm":1000,"m":1e6}
+            pitch=[]
+            for axis in "ZYX":
+                if axis not in dims:
+                    continue
+                key="PhysicalSize"+axis
+                unit=pixels.get(key+"Unit","µm")
+                if pixels.get(key) is None or unit not in factors:
+                    break
+                pitch.append(float(pixels.get(key))*factors[unit])
+            else:
+                spacing_um=pitch
+    if spacing_um is None and meta.get("unit") in ("um","micron","microns","µm"):
+        tags=series.pages[0].tags
+        if all(k in tags for k in ("YResolution","XResolution")) and ("Z" not in dims or "spacing" in meta):
+            spacing_um = ([meta["spacing"]] if "Z" in dims else []) + [
+                tags[k].value[1]/tags[k].value[0] for k in ("YResolution","XResolution")]
+    return spacing_um
+
+
+def map_spacing(path):
+    """Read the calibration of a single label map without decoding image pixels."""
+    _observe_read(path)
+    with tifffile.TiffFile(path) as tif:
+        if len(tif.series)!=1:
+            raise ValueError("Choose a single label map.")
+        series = tif.series[0]
+        axes = series.axes
+        if ("Y" not in axes or "X" not in axes or len(set(axes))!=len(axes) or
+                not set(axes)<=set("CZYX") or ("C" in axes and series.shape[axes.index("C")]!=1)):
+            raise ValueError("Choose a single YX or ZYX map.")
+        pitch = _tiff_spacing(tif, 0, axes)
+        if pitch is None:
+            return None
+        values = np.asarray(pitch, dtype=float)
+        if not np.isfinite(values).all() or (values<=0).any():
+            raise ValueError("Invalid pixel size")
+        return tuple(values.tolist())
+
+
 def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
               spacing_um=None, image=None, region="Whole image", roi=None, labels=None, series_index=None):
     """Split a TIFF into named channels. Frames start at one and series_index at zero."""
@@ -95,29 +144,8 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
                                    for start,length in zip(page.dataoffsets,page.databytecounts)):
                 raise ValueError(f"Incomplete TIFF data in {path.name}. Check the original file.")
         data = series.asarray()
-        meta = tif.imagej_metadata or {}
-        if spacing_um is None and tif.ome_metadata:
-            from xml.etree import ElementTree
-            records=ElementTree.fromstring(tif.ome_metadata).findall(".//{*}Pixels")
-            pixels=records[index] if index<len(records) else None
-            if pixels is not None:
-                factors={"µm":1,"um":1,"nm":.001,"mm":1000,"m":1e6}
-                pitch=[]
-                for axis in "ZYX":
-                    if axis not in dims:
-                        continue
-                    key="PhysicalSize"+axis
-                    unit=pixels.get(key+"Unit","µm")
-                    if pixels.get(key) is None or unit not in factors:
-                        break
-                    pitch.append(float(pixels.get(key))*factors[unit])
-                else:
-                    spacing_um=pitch
-        if spacing_um is None and meta.get("unit") in ("um","micron","microns","µm"):
-            tags=series.pages[0].tags
-            if all(k in tags for k in ("YResolution","XResolution")) and ("Z" not in dims or "spacing" in meta):
-                spacing_um = ([meta["spacing"]] if "Z" in dims else []) + [
-                    tags[k].value[1]/tags[k].value[0] for k in ("YResolution","XResolution")]
+        if spacing_um is None:
+            spacing_um = _tiff_spacing(tif, index, dims)
     if "T" in dims:
         t = dims.index("T")
         if type(frame) is not int or not 1<=frame<=data.shape[t]:
