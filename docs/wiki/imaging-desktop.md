@@ -117,6 +117,14 @@ Choose **Pipeline** and select a recipe. Each tick includes a stage in **Run**. 
 
 ![Data checks for Standard 3D and intensity before regions are drawn](imaging-assets/preflight.png)
 
+### Run the full pipeline with a reference line
+
+Choose **Full pipeline** and click **Run**. Finish **Set Up Configuration** first. Draw a region on each field, then save the presentation images. When the line editor opens, choose **Draw New Line Set**, add at least two points on each image and choose **Apply**. Each detected object gets a distance to its field's line.
+
+Choose **Combine**, run the statistical comparison, close its results and export the workbook. In **Results**, select **Combined** for one row per subject. In this practice run the six fields belong to four subjects. The identifiers `01` and `1` represent different subjects.
+
+![Four rows in the combined results after the full practice workflow](imaging-assets/full-recipe.png)
+
 ## Run a selection
 
 ![Choose individual measurement stages](imaging-assets/pipeline.png)
