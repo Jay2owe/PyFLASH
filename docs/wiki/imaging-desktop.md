@@ -240,12 +240,18 @@ Recording captures filters applied in this window. To reuse a recording from Fij
 
 Select **Build Macro** or **Edit Macro...**. The first practice recipe smooths the image and selects pixels above a threshold. Drag the depth slider to inspect matching planes. The source and preview use independent display ranges.
 
-![Original synthetic plane and processed mask](imaging-assets/studio.png)
+![Two Gaussian blur branches on the practice stack, with the second branch selected](imaging-assets/studio.png)
 
 1. Search by name or category, or browse **All filters**. The plus button adds a filter directly. Adjust the parameters and choose **Add step**.
 2. Double-click a recorded step to load its values, edit and choose **Replace selected**. Reorder, remove, undo or redo as needed.
-3. Select **Preview to selected point** to inspect the intermediate image. **Preview full filter** returns to the end. Drag a step to reorder it. **Large view** shares the slice position. **Brightness/Contrast** changes only the output display. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
-4. **Edit graph...** shows the primary channel and parallel branches. Add a branch under the current node, edit its channel, steps and merge operation, then choose **Apply branches**. Undo restores the previous recipe as a single change.
+3. Select **Preview to selected point** to inspect the intermediate image. **Preview full filter** returns to the end. Drag a step to reorder it. **Large view** shows the same slice in the source and preview. **Brightness/Contrast** adjusts each display independently. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
+   ![The same slice before and after smoothing in Large view](imaging-assets/paired-preview.png)
+
+   Use **Auto** or **Reset** under the histogram for the image you want to adjust. These sliders affect the display only. **Grey LUT** shows intensities in grey. **User LUT** restores the colour lookup table saved in the TIFF.
+
+   ![Separate source and preview histograms with contrast controls](imaging-assets/brightness-pair.png)
+
+4. To compare two levels of smoothing, start with **Gaussian Blur** at sigma 1. Choose **+ Add parallel branch**. Set sigma to 3 and choose **+ Add step** under the new branch. Double-click its title to rename it. Select the new blur to preview that branch. Double-click the merge to change how the results combine. **Edit graph...** lets you reuse an earlier step as the input to another branch.
 5. **Create Variations** compares a numeric setting from one step. Enter values, select **Generate** and inspect the output tiles. **Apply selected** updates the recipe and **Undo** restores the previous one.
 6. **Save** writes the recipe. **Load** reads JSON or supported ImageJ filter statements. **Python** generates equivalent calls. **Export processed TIFF** runs the full recipe. **Batch TIFF files** applies a single-input recipe to multiple files.
 
