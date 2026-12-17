@@ -89,7 +89,7 @@ The selected slices intersect any region you drew. Image preparation still uses 
 In **Pipeline**, choose **Draw ROIs**. A region of interest (ROI) limits which pixels contribute to measurements.
 
 1. Choose **Create new**, name the set **Left** and select the detection channel. **Image Adjustment** controls the display only. If you restricted slices, choose **Selected z-slices** to draw on those planes.
-2. To measure distances as well, select **Draw Line Set** and name your reference line. Choose **Next**.
+2. To measure distances as well, select **Draw Line Set** and name your reference line. Choose **Next**. With multiple images, choose **Select all** and **Draw** for this example.
 3. Click around the top left object in each practice image. **Undo point** removes the last vertex. **Add region** lets you outline a second area. The yellow areas count as a single combined region for that image. If you enabled a line set, switch to **Reference line** and click at least two points.
 
 ![A yellow polygon encloses one object and the blue line marks the reference](imaging-assets/regions-drawn.png)
@@ -102,11 +102,17 @@ On the setup screen enter **Left** with **Nuclei**. Click **Add region** and ent
 
 ![Two regions with separate drawing channels](imaging-assets/region-channels.png)
 
-Draw Left on each field, then Right on each field. **Back** lets you revisit a drawing. **Cancel** discards this drawing session. **Apply** keeps both sets and activates the first for object counting. In **Fluorescence Intensity Analysis**, check the region list separately. Both sets are selected by default on a new analysis. A drawing channel controls what you see while outlining the region. Your detection and intensity settings still choose what gets measured.
+Leave **Choose images for each region** checked and choose **Next**. Edit **Region** to record each image’s anatomical label. **Reset to matches** ticks names that match those labels, ignoring capitalisation. Tick other boxes to include an image in more than one region. Choose **Draw**.
+
+![Three images with Left and Right selected for the first, Right for the second and neither for the third](imaging-assets/region-images.png)
+
+In this example, draw Left on the first image, then Right on the first and second images. **Back** revisits a drawing. **Cancel** discards the session. **Apply** keeps both sets. Object counting uses the first checked region on each image. An image with no checks retains its previous mask or whole-image setting. To exclude an image from object counting, omit it from the project.
+
+Intensity measurements for a named set include only images with a drawing in that set. In **Fluorescence Intensity Analysis**, check the region list separately. Both sets are selected by default on a new analysis. A drawing channel controls what you see while outlining the region. Your detection and intensity settings still choose what gets measured.
 
 ![The second region drawn on the Signal channel](imaging-assets/region-right.png)
 
-Choose **Append to existing** to add areas or to reactivate a saved set. One set is active at a time. **Import ROI zip** accepts one unpositioned ImageJ polygon, freehand region or rectangle per image in field order. Keep **Preview ROIs before saving** selected to check the alignment.
+Choose **Append to existing** to add areas or to reactivate a saved set. The picker starts with the images already in that set. Tick a new image to add it. Existing drawings on unticked images stay intact. **Import ROI zip** accepts one unpositioned ImageJ polygon, freehand region or rectangle per image in field order. Keep **Preview ROIs before saving** selected to check the alignment.
 
 ### Count objects that touch the boundary
 
