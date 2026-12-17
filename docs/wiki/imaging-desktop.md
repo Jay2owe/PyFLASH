@@ -436,6 +436,16 @@ To bring in a second aligned image, choose **Add channel**, choose the channel f
 
 ![Partner selected as the primary channel with a Gaussian blur preview](imaging-assets/macro-partner.png)
 
+### Enter a filter width in micrometres
+
+Open a calibrated image and choose **Gaussian Blur**. Check the unit beside **sigma**. For pixels 0.5 µm wide and high, enter **2** in the µm field and click **Add step**. The selected step shows 2 µm. The saved recipe applies a four-pixel blur.
+
+![Calibrated Gaussian Blur with the input above the two-step preview](imaging-assets/filter-width.png)
+
+Double-click the step to edit its width and choose **Replace selected**. A whole-pixel radius must be a multiple of the pixel size. When X and Y spacing differ or calibration is missing, a single width uses pixels. **Gaussian Blur 3D** uses each axis's own calibration.
+
+Batch runs repeat the saved pixel widths. Check the calibration before reusing a recipe on images with different pixel sizes.
+
 ### Record a filter
 
 1. Select **Macro Recorder**. If a previous macro is loaded, choose **Start over** for a fresh recording.

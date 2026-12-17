@@ -129,7 +129,7 @@ def exercise(module):
                 other=Path(tmp)/"Channels.ome.tif"
                 partner=np.fliplr(raw).copy()
                 tifffile.imwrite(other,np.stack([raw,partner]),ome=True,
-                                 metadata={"axes":"CYX"},photometric="minisblack")
+                                 metadata={"axes":"CYX","PhysicalSizeX":.5,"PhysicalSizeY":.5},photometric="minisblack")
                 original_file=W.QFileDialog.getOpenFileName
                 original_item=W.QInputDialog.getItem
                 original_text=W.QInputDialog.getText
@@ -147,6 +147,17 @@ def exercise(module):
                     np.testing.assert_array_equal(editor.input,partner)
                     assert before!=editor.raw.grab().toImage()
                     capture(editor,"installed-partner")
+                    click(next(b for b in editor.findChildren(W.QPushButton) if b.text()=="Open image"))
+                    editor.editor.search.setText("Gaussian Blur")
+                    editor.editor.inputs["sigma"].setValue(2)
+                    click(next(b for b in editor.findChildren(W.QPushButton) if b.text()=="Add step"))
+                    assert editor.editor.recipe.steps[-1].params["sigma"]==4
+                    deadline=time.monotonic()+5
+                    while editor.timer.isActive():
+                        QTest.qWait(15)
+                        assert time.monotonic()<deadline
+                    np.testing.assert_array_equal(editor.output,editor.editor.recipe.run(editor.input))
+                    capture(editor,"installed-width")
                 finally:
                     W.QFileDialog.getOpenFileName=original_file
                     W.QInputDialog.getItem=original_item
