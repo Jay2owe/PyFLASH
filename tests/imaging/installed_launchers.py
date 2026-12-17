@@ -267,6 +267,16 @@ def exercise(module):
                 workspace.load_demo()
                 workspace.show_pipeline(True)
                 capture(workspace,"installed-pipeline")
+                panel=workspace.pipeline
+                panel.recipe.setCurrentIndex(1)
+                panel.recipe.activated.emit(1)
+                assert len(panel.stages())==6
+                capture(workspace,"installed-recipe")
+                click(next(b for b in panel.findChildren(W.QPushButton) if b.text()=="Check my data"))
+                capture(panel.dialog,"installed-preflight")
+                click(next(b for b in panel.dialog.findChildren(W.QPushButton) if b.text()=="Close"))
+                workspace.load_demo()
+                workspace.show_pipeline(True)
                 click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
                            if b.text()=="Set Up Configuration"))
                 setup=workspace.pipeline.dialog

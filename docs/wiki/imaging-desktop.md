@@ -53,11 +53,34 @@ In **Pipeline → 3D Object Analysis → Settings...**, scroll to **Use Centroid
 
 Turn the option off to cut the image at the boundary before detecting objects. Older saved projects keep this behaviour. With either setting, slices outside the selected range are excluded. Whole-region intensity and foreground fraction use only pixels inside the drawn region.
 
+## Run a recipe
+
+Choose **Pipeline** and select a recipe. Each tick includes a stage in **Run**. Click a stage name to open it immediately. Results buttons become available once you have measurements.
+
+| Recipe | Included steps |
+|---|---|
+| Quick cell count | Draw regions, count objects and combine by subject. |
+| Standard 3D + Intensity | Draw regions, make presentation images, measure objects and fluorescence, combine and export to Excel. |
+| Full pipeline | Configure, draw regions, make presentation images, measure objects, fluorescence, spatial relationships and line distances, combine, compare groups and export to Excel. |
+| Presentation | Make presentation images and open FigurePanelBuilder. |
+| Fast Presentable Results | Make presentation images, measure fluorescence, combine, compare groups, export to Excel and open FigurePanelBuilder. |
+
+![Standard 3D and intensity stages ticked in the Pipeline](imaging-assets/pipeline-recipe.png)
+
+1. On the practice data choose **Quick cell count**. Click **Check my data**. A **Review** row flags something to check, such as whole images before drawing. A **Fix** row blocks the run.
+2. Close the check, choose **Run** and name the region. Draw a polygon on each field. Choose **Next** between fields and **Apply** on the last.
+3. Check the subject assignments and choose **Combine**. Read **Count** in the **Combined** table. Cancelling a step stops subsequent stages. It keeps changes and files already saved.
+4. Choose **Last run** to restore the completed selection for these images. **Save selection...** writes the ticked stages to a new JSON file. Use **Open recipe...** to reuse it on another project. Each project keeps its own thresholds and channel settings.
+
+![Data checks for Standard 3D and intensity before regions are drawn](imaging-assets/preflight.png)
+
 ## Run a selection
+
+![Choose individual measurement stages](imaging-assets/pipeline.png)
 
 The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. With default settings, adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.
 
-Use **Settings...** beside an analysis to change its controls. The profile and spatial dialogs apply edits on **OK**. **Cancel** leaves their controls unchanged. Spatial settings include translation edge correction and either automatic Costes or manual reference and partner thresholds for the intensity comparison. **View image** returns to the field preview. The task dropdown selects a single workflow and resets the pipeline selection. Save the project to keep the current settings and selection together.
+Use **Settings...** beside an analysis to change its controls. The profile and spatial dialogs apply edits on **OK**. **Cancel** leaves their controls unchanged. Spatial settings include translation edge correction and either automatic Costes or manual reference and partner thresholds for the intensity comparison. **View image** returns to the field preview. The task dropdown selects a single workflow and resets the pipeline selection. Save the project to keep its measurement settings. Save the recipe separately to keep all the selected stages.
 
 ## Choose what to measure
 
