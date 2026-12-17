@@ -836,4 +836,13 @@ In **Choose images**, select the **B** tab to see the fields from the second gro
 
 ![Group B and the two current picks ranked by Count](imaging-assets/figure-group-b.png)
 
-Choose **Save project...** and save a Python figure project. It stores the guiding measurement, picks and display settings. To resume, open the same images through PyFLASH, then use **Open project...** in FigurePanelBuilder. Keep the PyFLASH project because the figure settings file contains no image pixels.
+In **Export**, choose an existing parent folder. Leave **PNG**, **Individual panels** and **Quantification, manifest and methods** selected. Choose **Build figure**. For this example, open `Figure Panels/Cell_counts` and look for these files.
+
+- `figure.png` shows both groups with their nuclei, signal and merged images.
+- `Individual Images/A` and `Individual Images/B` contain the separate channels and merges.
+- `Supporting files/group_quantification.csv` records the count for each field. Filter **Chosen** to see the fields in the figure.
+- `figure.fpb.json` stores the measurement, picks, layout and contrast limits.
+
+![Rebuilt practice figure with one field each for groups A and B](imaging-assets/figure-rebuilt.png)
+
+To resume, send the same fields from PyFLASH, choose **Open project...** in FigurePanelBuilder and select `figure.fpb.json`. The saved figure opens in a second window. Keep the PyFLASH project because the figure settings contain no image pixels. Use **Save project...** to keep an unfinished draft before export.
