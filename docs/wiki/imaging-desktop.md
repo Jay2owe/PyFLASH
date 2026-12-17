@@ -395,6 +395,14 @@ For intensity comparisons, use the first three label images again and supply `Si
 
 The picker copies single-channel images and depth stacks. Split multi-channel images and select one time point first. Selections come from the moment you run the script. Reconnect to pick up edits or new windows. The copies expire when you close the input dialog. Keep the original data for repeat runs.
 
+### Reconnect after closing Fiji
+
+Run **From Fiji...** again. If all the previous label images are open, the picker matches their titles. If a label is missing and no local label files are selected, it suggests the first two open images. Check their order before continuing. A missing intensity image or region appears as **None**. If the number of outlines has changed, **ROI Manager** shows the current count.
+
+![Keep the first label file, reconnect the second and use the two current outlines](imaging-assets/suite-reconnect.png)
+
+Choose **Keep current** to retain an existing file or **None** to clear that input. Choose **Use selected** to apply the changes. **Cancel** leaves the previous inputs in place.
+
 ### Measure a selected region
 
 1. Use the first two **Cells** images and their matching **Signal** images. Clear any other channels. Choose **Left.zip** under **Region**. Leave this inner archive zipped.
