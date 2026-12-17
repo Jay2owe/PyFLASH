@@ -5,6 +5,10 @@
 The two-channel synthetic TIFF comes from [FLASH 5.4.0 demo data](https://github.com/Jay2owe/FLASH/tree/main/demo/data) under the [original licence](LICENSE). The Java capture calls the released FLASH interface at cutoff 100, measuring the unmodified second channel. Run capture.py with the TIFF, a system-separated Java classpath containing the three JARs in the hash manifest and a new empty destination path. Compare labels exactly and all table columns by integer object label to absolute tolerance 1e-9. This reference covers the native counter on one fixture only.
 
 
+## Fiji Script Editor
+
+On Windows with pywin32, set `FIJI_EDITOR_TEST=1` and `FIJI_HOME` to the Fiji.app directory. Run [the editor checks](../test_fiji_editor.py) through the imaging test runner with a capture directory. The runner opens the installed Script Editor on an isolated desktop, loads each generated script and presses Run. Its [Groovy fixture](EditorReference.groovy) is for this private test process only. Never run the fixture inside a working Fiji session because it terminates its own Java process.
+
 ## Zeiss importer comparison
 
 Use the [public aicspylibczi test resources](https://github.com/bioio-devs/aicspylibczi/tree/418b4ff0a83c615e11acb80179906fd6b73493e3/c_tests/resources). Put `s_3_t_1_c_3_z_5.czi` and `CD_s_1_t_3_c_2_z_5.czi` outside the repository and set `CZI_TEST_ROOT` to that directory. Set `FIJI_HOME` to Fiji.app. Run [the vendor test](../test_vendor.py) in a separate pytest process so its Java classpath includes the Bio-Formats importer. It checks the file hashes, series, frames, pixel spacing, channel arrays and calibrated filter preview.

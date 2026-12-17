@@ -712,7 +712,7 @@ Zero selects the method default for each optional parameter. Save as **.ijm** to
 
 ![The new Fiji Add command and Python preview with a starting filter](imaging-assets/macro-fiji.png)
 
-Only commands recorded after connecting are read. Fiji records across its windows, so avoid unrelated actions while connected. The example keeps an existing multiplication step and adds 3. The lower code box shows only the new steps. The preview includes both.
+Only commands recorded after connecting are read. If Fiji records the connector’s own launch, Macro Builder skips that line automatically. Fiji records across its windows, so avoid unrelated actions while connected. The example keeps an existing multiplication step and adds 3. The lower code box shows only the new steps. The preview includes both.
 
 The connection uses local temporary files on the same computer. Closing the Python recorder ends the connection. Python translates supported filter statements without running the incoming text. If a command cannot be translated, the preview stays at the last supported recording. Disconnect and review it before saving. To import an existing recording, use **Load saved macro...** on the home screen.
 
