@@ -8,6 +8,7 @@ from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 from .editor import button, combo, heading, note, row
 from .macro import Macro
 from .project import Project
+from .setup_draft import SetupDraft
 
 COLORS={"Cyan":"#00ffff","Magenta":"#ff00ff","Yellow":"#ffff00","Gray":"#ffffff",
         "Red":"#ff0000","Green":"#00ff00","Blue":"#0000ff","Orange":"#ff8800"}
@@ -56,7 +57,7 @@ def rename_recipe(recipe,names):
     return Macro.from_dict(tree)
 
 
-class Setup(W.QDialog):
+class Setup(SetupDraft,W.QDialog):
     titles=("Channel Identity","Analysis Scope","Settings Mode","Z-slice QC",
             "Quality Check","Review Configuration")
 
@@ -158,6 +159,7 @@ class Setup(W.QDialog):
         self.summary.setReadOnly(True)
         final.addWidget(self.summary)
         self.show_step(0)
+        self.init_draft()
 
     def page(self,hint):
         body=W.QWidget()
@@ -411,6 +413,8 @@ class Setup(W.QDialog):
                     if intensity:
                         for spec in intensity["channels"]:
                             spec["recipe"]=rename_recipe(Macro.from_dict(spec["recipe"]),names).to_dict(resolved=True)
+                    if self.saved_text:
+                        self.persist(None)
                     w.busy=True
                     try:
                         w.fields=self.pending.fields
@@ -442,22 +446,26 @@ class Setup(W.QDialog):
                     self.contrast.isChecked() or self.detect.isChecked())):
                 j+=direction
             self.show_step(j)
-        except (KeyError,ValueError,TypeError) as exc:
+        except (OSError,KeyError,ValueError,TypeError) as exc:
             self.error.setText(str(exc))
 
-    def show_step(self,i):
+    def show_step(self,i,*,picks=None):
         if i==3:
             self.choose_stack(self.stack.currentIndex())
         if i==4:
             for k,name in enumerate(self.mapping().values()):
                 self.channel.setItemText(k,name)
             self.levels.setVisible(self.contrast.isChecked())
+            if picks is None and self.pages.currentIndex()==5:
+                picks=self.review_picks
+            self.review_picks=None
             self.image.clear()
-            for j in self.selected():
+            for j in (self.selected() if picks is None else picks):
                 self.image.addItem(self.labels[j],j)
             self.choose_image()
         if i==5:
             self.pending=self.draft()
+            self.review_picks=picks if picks is not None else [self.image.itemData(j) for j in range(self.image.count())]
             opts=self.pending.settings
             lines=["Channels"]
             for k,style in self.pending.configuration["channels"].items():

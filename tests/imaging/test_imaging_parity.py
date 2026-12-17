@@ -480,8 +480,20 @@ def test_intensity_preparation(app,tmp_path,monkeypatch):
     d=w.pipeline.dialog
     click(d,"Apply")
     monkeypatch.setattr(W.QInputDialog,"getItem",lambda *a:("Restore detection channel",True))
-    monkeypatch.setattr(W.QInputDialog,"getText",lambda *a:("1,.35,.35",True))
-    monkeypatch.setattr(W.QInputDialog,"getInt",lambda *a:(2,True))
+    from PyFLASH.imaging.restoration_dialog import RestoreDialog
+    def restore(dialog):
+        import time
+        dialog.iterations.setValue(2)
+        for action in (dialog.preview,dialog.run_button):
+            assert action.isEnabled(),dialog.status.text()
+            action.click()
+            deadline=time.monotonic()+15
+            while dialog.worker is not None:
+                app.processEvents()
+                time.sleep(.01)
+                assert time.monotonic()<deadline,dialog.status.text()
+        return dialog.result()
+    monkeypatch.setattr(RestoreDialog,"exec_",restore)
     w.prepare()
     assert len(w.fields[0].channels)==len(w.configuration["channels"])==3,w.status.text()
     assert len(w.intensity_settings["channels"])==3
@@ -734,6 +746,118 @@ def test_setup_score():
     assert brightness(a,2,10)==50
 
 
+def test_resume_setup(app,tmp_path,monkeypatch):
+    from PyFLASH.imaging import setup_draft as drafts
+    from PyFLASH.imaging.project import Project
+    source=tmp_path/"practice.pyflash"
+    original=Workspace()
+    original.load_demo()
+    original.project().save(source)
+    original.close()
+    before=source.read_bytes()
+    locate=drafts.draft_file
+    monkeypatch.setattr(drafts,"draft_file",lambda w:tmp_path/locate(w).name)
+    def open_setup():
+        w=Workspace()
+        w.load(Project.load(source),source.name,root=tmp_path)
+        w.show()
+        w.show_pipeline(True)
+        app.processEvents()
+        click(w,"Set Up Configuration")
+        QTest.qWait(40)
+        return w,w.pipeline.dialog
+    def shot(dialog,key):
+        if os.getenv("BACKGROUND_CHECKS_OUTPUT"):
+            QTest.qWait(35)
+            dialog.grab().save(str(Path(os.environ["BACKGROUND_CHECKS_OUTPUT"])/(key+".png")))
+    w,d=open_setup()
+    d.names[0].setText("Nuclei")
+    d.colors[0].setCurrentText("Green")
+    click(d,"Next")
+    d.limit.setChecked(True)
+    click(d,"Next")
+    d.mode.setCurrentIndex(1)
+    d.count.setValue(2)
+    click(d,"Next")
+    d.windows[0][0].setValue(2)
+    d.windows[0][1].setValue(4)
+    click(d,"Apply to all")
+    click(d,"Next")
+    d.image.setCurrentIndex(1)
+    d.channel.setCurrentIndex(1)
+    d.z.setValue(4)
+    d.cut.setValue(122)
+    d.ranges[1][0].setValue(3)
+    picks=[d.image.itemData(i) for i in range(d.image.count())]
+    d.close()
+    app.processEvents()
+    assert d.isVisible()
+    shot(d.prompt,"setup-leave")
+    click(d.prompt,"Keep Working")
+    assert d.isVisible() and d.pages.currentIndex()==4
+    QTest.keyClick(d,Q.Qt.Key_Escape)
+    app.processEvents()
+    with monkeypatch.context() as patch:
+        def fail(*_):
+            raise OSError("Disk full")
+        patch.setattr(drafts,"write_draft",fail)
+        click(d.prompt,"Save && Exit")
+        assert "Disk full" in d.error.text() and d.isVisible()
+    click(d,"Cancel")
+    click(d.prompt,"Save && Exit")
+    assert not d.isVisible() and w.configuration is None,d.error.text()
+    path=d.draft_path
+    assert path.exists() and source.read_bytes()==before
+    w.close()
+    w,d=open_setup()
+    shot(d.prompt,"setup-resume")
+    click(d.prompt,"Start Over")
+    click(d.prompt,"Keep Draft")
+    click(d.prompt,"Cancel")
+    assert not d.isVisible() and path.exists()
+    w.close()
+    w,d=open_setup()
+    click(d.prompt,"Resume")
+    assert d.pages.currentIndex()==4,d.error.text()
+    assert d.z.value()==4 and d.channel.currentIndex()==1 and d.image.currentIndex()==1
+    assert picks==[d.image.itemData(i) for i in range(d.image.count())]
+    assert d.ranges[1][0].value()==3 and d.cut.value()==122
+    assert d.names[0].text()=="Nuclei" and d.colors[0].currentText()=="Green"
+    assert d.bounds(0)==(2,4)
+    shot(d,"setup-restored")
+    click(d,"Next")
+    click(d,"Cancel")
+    click(d.prompt,"Save && Exit")
+    w.close()
+    w,d=open_setup()
+    click(d.prompt,"Resume")
+    assert d.pages.currentIndex()==5,d.error.text()
+    click(d,"Back")
+    assert picks==[d.image.itemData(i) for i in range(d.image.count())]
+    click(d,"Next")
+    click(d,"Apply")
+    assert not path.exists() and w.configuration["windows"][0]==[2,4],d.error.text()
+    assert source.read_bytes()==before
+    w.close()
+    w,d=open_setup()
+    d.names[0].setText(d.keys[1])
+    click(d,"Cancel")
+    click(d.prompt,"Save && Exit")
+    assert d.isVisible() and "distinct" in d.error.text()
+    d.names[0].setText("Abandoned")
+    click(d,"Cancel")
+    click(d.prompt,"Save && Exit")
+    click(w,"Edit setup...")
+    QTest.qWait(40)
+    d=w.pipeline.dialog
+    click(d.prompt,"Start Over")
+    click(d.prompt,"Start Over")
+    assert not path.exists() and d.names[0].text()!="Abandoned"
+    click(d,"Cancel")
+    click(d.prompt,"Discard Draft && Exit")
+    w.close()
+
+
 def test_flash_setup(app,tmp_path):
     from PyFLASH.imaging.project import Project
     w=Workspace()
@@ -746,6 +870,16 @@ def test_flash_setup(app,tmp_path):
     d=w.pipeline.dialog
     d.names[0].setText("Discard")
     click(d,"Cancel")
+    click(d.prompt,"Save && Exit")
+    assert w.setup_draft and not d.isVisible()
+    click(w,"Edit setup...")
+    QTest.qWait(40)
+    d=w.pipeline.dialog
+    click(d.prompt,"Resume")
+    assert d.names[0].text()=="Discard"
+    click(d,"Cancel")
+    click(d.prompt,"Discard Draft && Exit")
+    assert not w.setup_draft
     assert w.fields is original and w.configuration is None
     click(w,"Edit setup...")
     d=w.pipeline.dialog

@@ -507,6 +507,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.restore_task(cfg)
         self.provenance=project.provenance
         self.project_root=root
+        self.setup_draft=None
+        self.setup_source=Path(root)/origin if root and Path(origin).name==origin else None
         self.origin.setText(origin)
         self.excluded={}
         self.run_result=None
@@ -900,6 +902,7 @@ class Workspace(Tasks,W.QMainWindow):
                 project=self.reviewed()
                 project.save(path)
                 self.project_root=Path(path).resolve().parent
+                self.setup_source=Path(path).resolve()
                 from .home import remember
                 remember(path,project)
                 if with_script:
