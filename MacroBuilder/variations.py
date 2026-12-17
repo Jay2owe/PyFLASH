@@ -167,7 +167,7 @@ class TileGrid(W.QListWidget):
         cols=min(cols,max(1,usable//(218+gap)))
         rows=min(4,(self.count()+cols-1)//cols)
         width=max(218,usable//cols-gap-1)
-        height=max(132,available.height()//rows-gap-1)
+        height=max(124,available.height()//rows-gap-1)
         size=C.QSize(width,height)
         for i in range(self.count()):
             item=self.item(i)
