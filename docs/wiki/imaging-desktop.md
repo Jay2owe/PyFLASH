@@ -809,21 +809,25 @@ Select **Build Macro** or **Edit Macro...**. The first practice recipe smooths t
 ### Compare filter settings before applying them
 
 1. Start with an empty recipe on the practice stack. Add **Gaussian Blur**, then choose **Create Variations**. Under **Sweep parameter**, choose **sigma**. Use **Log** with Min 1, Max 8 and Steps 4 to compare 1, 2, 4 and 8 pixels. **Linear** spaces the values evenly. **Values** accepts a comma-separated list.
-2. Choose **Generate**. The whole recipe runs once for each setting. Every tile starts with the same display range. Clear **Shared display range** to adjust contrast independently. Move **Z** to change every tile together or select **MIP** to show the brightest pixel across all slices at each position.
+2. Choose **Generate**. The **RAW** tile shows the input. Each other tile runs the whole recipe with one setting changed. Tiles share the original image’s display range and colour lookup table. Clear **Shared display range** to adjust contrast independently. Move **Z** to change every tile together or select **MIP** to show the brightest pixel across all slices at each position.
 
 ![Four Gaussian blur settings on a maximum projection of the practice stack](imaging-assets/variation-sweep.png)
 
-3. Hold **Ctrl** and click two tiles, then choose **Compare**. Drag the slider to inspect the same slice in both images. **Flicker** alternates the images in place. With a single tile selected, Compare pairs it with the first tile, or the second if the first was selected.
+3. Click one tile, hold **Ctrl** and click a second, then choose **Compare**. Drag the slider to inspect the same slice in both images. Press **Space** or choose **Flicker** to alternate the two images in place. Set the rate from 0.5 to 5 Hz. At the default 2 Hz, the image changes every quarter second. Press **Space** again to return to the pair. **Promote** applies that tile’s recipe to the editor while keeping Compare open. **Save** writes that recipe to a new file. With one processed tile selected, **Compare** pairs it with **RAW**.
 
 ![Paired comparison of sigma 1 and 4 on the same slice](imaging-assets/variation-compare.png)
 
-4. To compare different filters, select **Swap filter**, tick **Median** and choose **Generate**. The first tile keeps your original filter. Each alternative uses its default settings. Only the selected step changes.
+4. To compare different filters, select **Swap filter**, tick **Median** and choose **Generate**. The first processed tile keeps your original filter. Each alternative uses its default settings. Only the selected step changes.
 
 ![Original Gaussian blur and a median filter replacement](imaging-assets/variation-swap.png)
 
-5. **Save montage** writes a labelled PNG of the displayed previews. Use a new filename. **Save preset** keeps one recipe. **Apply selected** updates the editor and **Undo** restores your previous recipe. Use **Export processed TIFF** in the editor for full-resolution data.
+5. Click **×** on a candidate to remove it from the grid. When one remains, Compare opens it alongside **RAW**. **Generate** restores the complete set. **Copy IJM** copies only the remaining recipes.
 
-![The saved preview montage includes the parameter value below each tile](imaging-assets/variation-montage.png)
+![The last remaining blur setting beside the original image](imaging-assets/variation-survivor.png)
+
+6. **Save montage** writes a labelled PNG of the displayed previews, including **RAW**. Use a new filename. **Save preset** keeps one recipe. **Apply selected** updates the editor and **Undo** restores your previous recipe. Use **Export processed TIFF** in the editor for full-resolution data.
+
+![Montage of the original and four processed images before removing any candidates](imaging-assets/variation-montage.png)
 
 ### Run a macro on several images
 
