@@ -46,86 +46,165 @@ PRESETS = (
             'CDMSA', 'both', 'p_gradient', 'figure_ready', True),
 )
 
-# FLASH ExcelNameMap column templates in priority order.
+# FLASH ExcelNameMap column templates.
+_OBJECTS = ("Using 3D Object Counter, confocal image stacks were segmented "
+            "into individual 3D objects based on a threshold.\n")
+_COLOC = ("Using 3D MultiColoc, the co-occurence colocalization between "
+          "segmented <ab> and <ab2> objects was then quantified.\n")
 _NAMES = (
-    ('<ab>_Pearson_t_<ab2>Mean', '<ab>-<ab2> Costes Pearson'),
-    ('<ab>_Pearson_<ab2>Mean', '<ab>-<ab2> Pearson r'),
-    ('<ab>_Manders_M1_<ab2>Mean', '<ab> Manders M1 vs <ab2>'),
-    ('<ab>_Manders_M2_<ab2>Mean', '<ab2> Manders M2 vs <ab>'),
-    ('<ab>_Costes_Ta_<ab2>Mean', '<ab>-<ab2> Costes Ta'),
-    ('<ab>_Costes_Tb_<ab2>Mean', '<ab>-<ab2> Costes Tb'),
-    ('<ab>_Costes_p_<ab2>Mean', '<ab>-<ab2> Costes p'),
-    ('<ab>_VolColocCount<ab2>%', '% <ab2>+<ab> per <ab>'),
-    ('<ab>_VolColocCount<ab2>', '<ab2>+<ab> Count'),
-    ('<ab>_VolColoc<ab2>Mean', '<ab2> Overlap per <ab>'),
-    ('<ab>_DistToClosest_<ab2>Mean', '<ab> Mean Nearest <ab2>'),
-    ('<ab>_VolContains_<ab2>Mean', '<ab> Mean # Internal <ab2>'),
-    ('<ab>_VolNonColocCount<ab2>', '<ab2>-<ab> Count'),
-    ('<ab>_Count', '<ab> Count'),
-    ('<ab>_IntDenTotal', '<ab> IntDen Total (A.U.)'),
-    ('<ab>_VolumeTotal', '<ab> Volume Total (\u00B5m³)'),
-    ('<ab>_SurfaceTotal', '<ab> SA Total (\u00B5m\u00B2)'),
-    ('<ab>_IntDenMean', '<ab> Mean IntDen (A.U.)'),
-    ('<ab>_VolumeMean', '<ab> Mean Volume (\u00B5m³)'),
-    ('<ab>_SurfaceMean', '<ab> Mean SA (\u00B5m\u00B2)'),
-    ('<ab>_SAtoVolumeRatioMean', '<ab> Mean SA-Vol'),
-    ('<ab>_MeanIntDenMean', '<ab> Mean Pixel IntDen'),
-    ('<ab>_RawYMMean', '<ab> Mean YM (\u00B5ms)'),
-    ('<ab>_RawXMMean', '<ab> Mean XM'),
-    ('<ab>_ROI_IntDenMean', '<ab> ROI IntDen (A.U.)'),
-    ('<ab>_ROI_IntDen_binarizedMean', '<ab> ROI Binarized IntDen (A.U.)'),
-    ('<ab>_ROI_IntDen_UnfilteredMean', '<ab> ROI Unfiltered IntDen (A.U.)'),
-    ('<ab>_ROI_%AreaMean', '<ab> %Area'),
-    ('<ab>_ROI_%Area_binarizedMean', '<ab> Binarized %Area'),
-    ('<ab>_DistToVentricle', '<ab> Mean Ventricle Distance'),
-    ('<ab>_Morph_CompactnessMean', '<ab> Mean Compactness'),
-    ('<ab>_Morph_ElongationMean', '<ab> Mean Elongation'),
-    ('<ab>_Morph_FlatnessMean', '<ab> Mean Flatness'),
-    ('<ab>_Morph_SparenessMean', '<ab> Mean Spareness'),
-    ('<ab>_Morph_Feret3D_umMean', '<ab> Mean 3D Feret (\u00B5m)'),
-    ('<ab>_Morph_MajorRadius_umMean', '<ab> Mean Major Radius (\u00B5m)'),
-    ('<ab>_Morph_DistCenter_Mean_umMean', '<ab> Mean Radial Dist (\u00B5m)'),
-    ('<ab>_Morph_DistCenter_SD_umMean', '<ab> Mean Radial SD (\u00B5m)'),
-    ('<ab>_Morph_RIMean', '<ab> Mean Ramification Idx'),
-    ('<ab>_Morph_SRIMean', '<ab> Mean Surface Roughness'),
-    ('<ab>_Morph_PBMean', '<ab> Mean Process Burden'),
-    ('<ab>_Morph_MPMean', '<ab> Mean Morph. Polarity'),
-    ('<ab>_Morph_VSDMean', '<ab> Mean Vol-Span Discr.'),
-    ('<ab>_Morph_ShollCriticalRadius_umMean', '<ab> Mean Sholl Crit. Radius'),
-    ('<ab>_Morph_ShollCriticalIntersectionsMean', '<ab> Mean Sholl Crit. Value'),
-    ('<ab>_Morph_ShollSchoenenIndexMean', '<ab> Mean Schoenen Index'),
-    ('<ab>_Morph_ShollPrimaryBranchesMean', '<ab> Mean Sholl Primary Proxy'),
-    ('<ab>_Morph_SkeletonBranchesMean', '<ab> Mean Skeleton Branches'),
-    ('<ab>_Morph_SkeletonJunctionsMean', '<ab> Mean Skeleton Junctions'),
-    ('<ab>_Morph_SkeletonEndpointsMean', '<ab> Mean Skeleton Endpoints'),
-    ('<ab>_Morph_CMSMean', '<ab> Mean Composite Score'),
-    ('<ab>_Morph_IMDIMean', '<ab> Mean Dissociation Idx'),
-    ('<ab>_Morph_SMSDMean', '<ab> Mean Shape Distance'),
-    ('<ab>_Morph_TDRMean', '<ab> Mean Territorial Dom.'),
-    ('<ab>_Morph_FEV_MagMean', '<ab> Mean Feret Eccentric.'),
-    ('<ab>_MorphTexture_GLCMContrastMean', '<ab> GLCM contrast'),
-    ('<ab>_MorphTexture_GLCMASMMean', '<ab> GLCM energy'),
-    ('<ab>_MorphTexture_GLCMCorrelationMean', '<ab> GLCM correlation'),
-    ('<ab>_MorphTexture_GLCMEntropyMean', '<ab> GLCM entropy'),
-    ('<ab>_MorphTexture_GLCMHomogeneityMean', '<ab> GLCM homogeneity'),
-    ('<ab>_MorphTexture_GLCM3DContrastMean', '<ab> GLCM contrast (3D)'),
-    ('<ab>_MorphTexture_GLCM3DASMMean', '<ab> GLCM ASM (3D)'),
-    ('<ab>_MorphTexture_GLCM3DCorrelationMean', '<ab> GLCM correlation (3D)'),
-    ('<ab>_MorphTexture_GLCM3DEntropyMean', '<ab> GLCM entropy (3D)'),
-    ('<ab>_MorphTexture_GLCM3DHomogeneityMean', '<ab> GLCM homogeneity (3D)'),
-    ('<ab>_MorphTexture_FractalDimMean', '<ab> Fractal dimension'),
-    ('<ab>_MorphTexture_FractalDim_R2Mean', '<ab> Fractal fit R2'),
-    ('<ab>_MorphTexture_LacunarityMeanMean', '<ab> Lacunarity mean'),
-    ('<ab>_MorphTexture_LacunaritySpreadMean', '<ab> Lacunarity spread'),
-    ('<ab>_MorphTexture_ClassLabelMode', '<ab> Texture class mode'),
-    ('<ab>_MorphTexture_ClassDistanceMean', '<ab> Texture class distance'),
-    ('<ab>_MorphTexture_Class3DLabelMode', '<ab> Texture class (3D)'),
-    ('<ab>_MorphTexture_Class3DDistanceMean', '<ab> Texture-class centroid distance (3D)'),
+    ('<ab>_Pearson_t_<ab2>Mean', '<ab>-<ab2> Costes Pearson',
+     'For each <ab>/<ab2> channel pair, Pearson correlation was recomputed only on voxels above the Costes auto-thresholds.'),
+    ('<ab>_Pearson_<ab2>Mean', '<ab>-<ab2> Pearson r',
+     'For each <ab>/<ab2> channel pair, raw Pearson correlation was computed across the analysis volume.'),
+    ('<ab>_Manders_M1_<ab2>Mean', '<ab> Manders M1 vs <ab2>',
+     'For each <ab>/<ab2> channel pair, Manders M1 measured the fraction of <ab> signal colocated with Costes-thresholded <ab2> signal.'),
+    ('<ab>_Manders_M2_<ab2>Mean', '<ab2> Manders M2 vs <ab>',
+     'For each <ab>/<ab2> channel pair, Manders M2 measured the fraction of <ab2> signal colocated with Costes-thresholded <ab> signal.'),
+    ('<ab>_Costes_Ta_<ab2>Mean', '<ab>-<ab2> Costes Ta',
+     'The Costes auto-threshold for the <ab> channel in each <ab>/<ab2> channel pair.'),
+    ('<ab>_Costes_Tb_<ab2>Mean', '<ab>-<ab2> Costes Tb',
+     'The Costes auto-threshold for the <ab2> channel in each <ab>/<ab2> channel pair.'),
+    ('<ab>_Costes_p_<ab2>Mean', '<ab>-<ab2> Costes p',
+     'The Costes randomization p-value for the <ab>/<ab2> channel pair. FLASH shuffles 3-pixel blocks with an explicit per-image, per-channel, per-mode child seed derived from the configured base seed, then applies the matching 3-pixel Gaussian smoothing. The effective seed is recorded with each spatial result.'),
+    ('<ab>_VolColocCount<ab2>%', '% <ab2>+<ab> per <ab>',
+     _OBJECTS + _COLOC + 'The % of segmented <ab> objects with a greater than 30% overlap by <ab2> objects was then quantified.'),
+    ('<ab>_VolColocCount<ab2>', '<ab2>+<ab> Count',
+     _OBJECTS + _COLOC + 'The number of segmented <ab> objects with a greater than 30% overlap by <ab2> objects was then quantified.'),
+    ('<ab>_VolColoc<ab2>Mean', '<ab2> Overlap per <ab>',
+     _OBJECTS + _COLOC + 'The mean % voxel overlap of each segmented <ab> object by <ab2> was then quantified.'),
+    ('<ab>_DistToClosest_<ab2>Mean', '<ab> Mean Nearest <ab2>',
+     _OBJECTS + "Using euclidean distance calculations and the objects' centre of masses, the closest <ab2> object was identified and the distance calculated.\n" + 'The mean distance for each <ab> object was then quantified.'),
+    ('<ab>_VolContains_<ab2>Mean', '<ab> Mean # Internal <ab2>',
+     _OBJECTS + _COLOC + 'The mean number of colocalising <ab2> objects contained per <ab> object was then quantified.'),
+    ('<ab>_VolNonColocCount<ab2>', '<ab2>-<ab> Count',
+     _OBJECTS + _COLOC + 'The number of segmented <ab> objects with less than 30% overlap by <ab2> objects was then quantified.'),
+    ('<ab>_Count', '<ab> Count',
+     _OBJECTS + 'The number of segmented <ab> objects was summed.'),
+    ('<ab>_IntDenTotal', '<ab> IntDen Total (A.U.)',
+     _OBJECTS + 'The integrated density across all segmented <ab> objects was summed.'),
+    ('<ab>_VolumeTotal', '<ab> Volume Total (µm³)',
+     _OBJECTS + 'The volume of all segmented <ab> objects was summed.'),
+    ('<ab>_SurfaceTotal', '<ab> SA Total (µm²)',
+     _OBJECTS + 'The surface area of all segmented <ab> objects was summed.'),
+    ('<ab>_IntDenMean', '<ab> Mean IntDen (A.U.)',
+     _OBJECTS + 'The mean integrated density per segmented <ab> object was then quantified.'),
+    ('<ab>_VolumeMean', '<ab> Mean Volume (µm³)',
+     _OBJECTS + 'The mean volume per segmented <ab> object was then quantified.'),
+    ('<ab>_SurfaceMean', '<ab> Mean SA (µm²)',
+     _OBJECTS + 'The mean surface area per segmented <ab> object was then quantified.'),
+    ('<ab>_SAtoVolumeRatioMean', '<ab> Mean SA-Vol',
+     _OBJECTS + 'The mean surface-area-to-volume ratio per segmented <ab> object was then quantified.'),
+    ('<ab>_MeanIntDenMean', '<ab> Mean Pixel IntDen',
+     _OBJECTS + 'The mean integrated density of each segmented <ab> object was then normalized by the number of <ab> objects.'),
+    ('<ab>_RawYMMean', '<ab> Mean YM (µms)',
+     _OBJECTS + 'The mean Y-coordinate of <ab> objects was then quantified in physical units.'),
+    ('<ab>_RawXMMean', '<ab> Mean XM',
+     _OBJECTS + 'The mean X-coordinate of <ab> objects was then quantified in physical units.'),
+    ('<ab>_ROI_IntDenMean', '<ab> ROI IntDen (A.U.)',
+     'The total integrated density of <ab> signal within the ROI was quantified and then adjusted by the volume of the ROI.'),
+    ('<ab>_ROI_IntDen_binarizedMean', '<ab> ROI Binarized IntDen (A.U.)',
+     'The total integrated density of thresholded <ab>-positive signal within the ROI was quantified and then averaged per section.'),
+    ('<ab>_ROI_IntDen_UnfilteredMean', '<ab> ROI Unfiltered IntDen (A.U.)',
+     'The total integrated density of unfiltered <ab> signal within the ROI was quantified and then averaged per section.'),
+    ('<ab>_ROI_%AreaMean', '<ab> %Area',
+     'The percentage of ROI area occupied by thresholded <ab>-positive signal.'),
+    ('<ab>_ROI_%Area_binarizedMean', '<ab> Binarized %Area',
+     'The percentage of ROI area occupied by thresholded <ab>-positive signal was quantified from the binarized mask.'),
+    ('<ab>_DistToVentricle', '<ab> Mean Ventricle Distance',
+     _OBJECTS + 'Using euclidean distance calculations and the centre of mass of <ab> objects, the distance to the ventricular boundary was calculated.\nThe mean distance of each <ab> object to the ventricle was then quantified.'),
+    ('<ab>_Morph_CompactnessMean', '<ab> Mean Compactness',
+     _OBJECTS + 'The mean 3D compactness (corrected) per <ab> object. Range 0-1. Compactness = Sphericity³.'),
+    ('<ab>_Morph_ElongationMean', '<ab> Mean Elongation',
+     _OBJECTS + 'The mean elongation (R1/R2 ellipsoid radii) per <ab> object. ≥1, 1 = equiaxial.'),
+    ('<ab>_Morph_FlatnessMean', '<ab> Mean Flatness',
+     _OBJECTS + 'The mean flatness (R2/R3 ellipsoid radii) per <ab> object. ≥1, 1 = equiaxial.'),
+    ('<ab>_Morph_SparenessMean', '<ab> Mean Spareness',
+     _OBJECTS + 'Mean fraction of fitted ellipsoid envelope filled by <ab> object. Range 0-1.'),
+    ('<ab>_Morph_Feret3D_umMean', '<ab> Mean 3D Feret (µm)',
+     _OBJECTS + 'The mean 3D maximum caliper distance per <ab> object.'),
+    ('<ab>_Morph_MajorRadius_umMean', '<ab> Mean Major Radius (µm)',
+     _OBJECTS + 'The mean major ellipsoid semi-axis radius per <ab> object.'),
+    ('<ab>_Morph_DistCenter_Mean_umMean', '<ab> Mean Radial Dist (µm)',
+     _OBJECTS + 'The mean of centroid-to-surface distance means per <ab> object.'),
+    ('<ab>_Morph_DistCenter_SD_umMean', '<ab> Mean Radial SD (µm)',
+     _OBJECTS + 'The mean of centroid-to-surface distance SDs per <ab> object.'),
+    ('<ab>_Morph_RIMean', '<ab> Mean Ramification Idx',
+     _OBJECTS + 'Mean Ramification Index per <ab> object. RI = 1/Sphericity. ≥1, 1 = sphere. Higher values indicate more complex surface morphology.'),
+    ('<ab>_Morph_SRIMean', '<ab> Mean Surface Roughness',
+     _OBJECTS + 'Mean Surface Roughness Index (CV of centroid-to-surface distances) per <ab> object. Dimensionless, scale-independent.'),
+    ('<ab>_Morph_PBMean', '<ab> Mean Process Burden',
+     _OBJECTS + 'Mean Process Burden per <ab> object. PB = 1 - Spareness. Range 0-1. 0 = compact, 1 = mostly empty envelope.'),
+    ('<ab>_Morph_MPMean', '<ab> Mean Morph. Polarity',
+     _OBJECTS + 'Mean Morphological Polarity per <ab> object. Range 0-1: 0 = disc/oblate, 0.5 = isotropic, 1 = rod/prolate.'),
+    ('<ab>_Morph_VSDMean', '<ab> Mean Vol-Span Discr.',
+     _OBJECTS + 'Mean Volume-Span Discrepancy per <ab> object. VSD = log10(Feret³ / Volume). Higher = more extended.'),
+    ('<ab>_Morph_ShollCriticalRadius_umMean', '<ab> Mean Sholl Crit. Radius',
+     _OBJECTS + 'Mean radius at which centroid-based 3D Sholl intersections peak per <ab> object.'),
+    ('<ab>_Morph_ShollCriticalIntersectionsMean', '<ab> Mean Sholl Crit. Value',
+     _OBJECTS + 'Mean maximum centroid-based 3D Sholl intersection count per <ab> object.'),
+    ('<ab>_Morph_ShollSchoenenIndexMean', '<ab> Mean Schoenen Index',
+     _OBJECTS + 'Mean Schoenen ramification index per <ab> object, computed as critical intersections divided by the first non-zero Sholl intersection count.'),
+    ('<ab>_Morph_ShollPrimaryBranchesMean', '<ab> Mean Sholl Primary Proxy',
+     _OBJECTS + 'Mean first non-zero centroid-based Sholl intersection count per <ab> object.'),
+    ('<ab>_Morph_SkeletonBranchesMean', '<ab> Mean Skeleton Branches',
+     _OBJECTS + 'Mean AnalyzeSkeleton-style branch count per <ab> object.'),
+    ('<ab>_Morph_SkeletonJunctionsMean', '<ab> Mean Skeleton Junctions',
+     _OBJECTS + 'Mean AnalyzeSkeleton-style junction count per <ab> object.'),
+    ('<ab>_Morph_SkeletonEndpointsMean', '<ab> Mean Skeleton Endpoints',
+     _OBJECTS + 'Mean AnalyzeSkeleton-style endpoint count per <ab> object.'),
+    ('<ab>_Morph_CMSMean', '<ab> Mean Composite Score',
+     _OBJECTS + 'Mean Composite Morphological Score per <ab> object. Population-normalised weighted sum of shape, roughness, burden, volume. Range 0-1.'),
+    ('<ab>_Morph_IMDIMean', '<ab> Mean Dissociation Idx',
+     _OBJECTS + 'Mean Intensity-Morphology Dissociation Index per <ab> object. Higher values = intensity and morphological complexity disagree.'),
+    ('<ab>_Morph_SMSDMean', '<ab> Mean Shape Distance',
+     _OBJECTS + 'Mean Shape Moment Signature Distance per <ab> object. Morphological deviation from population mean shape in 3D moment space.'),
+    ('<ab>_Morph_TDRMean', '<ab> Mean Territorial Dom.',
+     _OBJECTS + 'Mean Territorial Dominance Ratio per <ab> object. 1 = fair share, >1 = sparse region, <1 = crowded cluster.'),
+    ('<ab>_Morph_FEV_MagMean', '<ab> Mean Feret Eccentric.',
+     _OBJECTS + 'Mean Feret Eccentricity Vector magnitude per <ab> object. Feret/(2×MajorRadius). ~1 = smooth elongation, >>1 = dominant extension.'),
+    ('<ab>_MorphTexture_GLCMContrastMean', '<ab> GLCM contrast',
+     _OBJECTS + 'Mean per-object GLCM contrast for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCMASMMean', '<ab> GLCM energy',
+     _OBJECTS + 'Mean per-object GLCM angular second moment (energy) for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCMCorrelationMean', '<ab> GLCM correlation',
+     _OBJECTS + 'Mean per-object GLCM correlation for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCMEntropyMean', '<ab> GLCM entropy',
+     _OBJECTS + 'Mean per-object GLCM entropy for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCMHomogeneityMean', '<ab> GLCM homogeneity',
+     _OBJECTS + 'Mean per-object GLCM homogeneity for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCM3DContrastMean', '<ab> GLCM contrast (3D)',
+     _OBJECTS + 'Mean native-3D per-object GLCM contrast for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCM3DASMMean', '<ab> GLCM ASM (3D)',
+     _OBJECTS + 'Mean native-3D per-object GLCM angular second moment for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCM3DCorrelationMean', '<ab> GLCM correlation (3D)',
+     _OBJECTS + 'Mean native-3D per-object GLCM correlation for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCM3DEntropyMean', '<ab> GLCM entropy (3D)',
+     _OBJECTS + 'Mean native-3D per-object GLCM entropy for <ab> objects.'),
+    ('<ab>_MorphTexture_GLCM3DHomogeneityMean', '<ab> GLCM homogeneity (3D)',
+     _OBJECTS + 'Mean native-3D per-object GLCM homogeneity for <ab> objects.'),
+    ('<ab>_MorphTexture_FractalDimMean', '<ab> Fractal dimension',
+     _OBJECTS + 'Mean per-object box-counting fractal dimension for <ab> objects.'),
+    ('<ab>_MorphTexture_FractalDim_R2Mean', '<ab> Fractal fit R2',
+     _OBJECTS + 'Mean R2 goodness-of-fit for per-object fractal dimension estimates.'),
+    ('<ab>_MorphTexture_LacunarityMeanMean', '<ab> Lacunarity mean',
+     _OBJECTS + 'Mean per-object lacunarity averaged across box scales.'),
+    ('<ab>_MorphTexture_LacunaritySpreadMean', '<ab> Lacunarity spread',
+     _OBJECTS + 'Mean per-object spread of lacunarity across box scales.'),
+    ('<ab>_MorphTexture_ClassLabelMode', '<ab> Texture class mode',
+     _OBJECTS + 'Most common per-object texture class for <ab> objects in the aggregation group.'),
+    ('<ab>_MorphTexture_ClassDistanceMean', '<ab> Texture class distance',
+     _OBJECTS + 'Mean distance from each <ab> object to its assigned texture-class centroid.'),
+    ('<ab>_MorphTexture_Class3DLabelMode', '<ab> Texture class (3D)',
+     _OBJECTS + 'Most common native-3D per-object texture class for <ab> objects in the aggregation group.'),
+    ('<ab>_MorphTexture_Class3DDistanceMean', '<ab> Texture-class centroid distance (3D)',
+     _OBJECTS + 'Mean distance from each <ab> object to its assigned native-3D texture-class centroid.'),
 )
 
 _RULES = [(re.compile(re.escape(key).replace("<ab>", r"(?P<ab>[A-Za-z0-9_-]+)")
-                      .replace("<ab2>", r"(?P<ab2>[A-Za-z0-9_-]+)")), label)
-          for key, label in _NAMES]
+                      .replace("<ab2>", r"(?P<ab2>[A-Za-z0-9_-]+)")), label, description)
+          for key, label, description in _NAMES]
+# Match more specific ROI and pair names before a marker consumes their prefix.
+_RULES.sort(key=lambda entry: len(entry[0].pattern), reverse=True)
 _TEXTURE = re.compile(r"(?:(.+)_)?(MorphTexture_F(?:3D)?\d+)(?:Mean)?(?:_permm3)?")
 _STRATA = ("Hemisphere", "Region", "Image")
 _SKIP = {"Condition", "AnimalName", "run_id", "source_run_id", "numSections", "numZSlices",
@@ -158,35 +237,65 @@ def _sheet_name(text, used):
     return name
 
 
+def _spatial_description(metric, marker):
+    if metric.startswith("Intensity_HotspotSeed"):
+        return ("The exact integer child seed used for hotspot permutations was recorded "
+                f"with each {marker} spatial result. It is derived from the configured "
+                "base seed plus image, channel, ROI, slice, output mode, and raw/binarized identity.")
+    if metric.startswith("Intensity_HotspotP"):
+        return ("The hotspot permutation p-value was computed with an explicit per-image, "
+                "per-channel, per-mode child seed. The effective seed is recorded in the "
+                "matching Hotspot Seed result.")
+    if metric.startswith("Intensity_"):
+        return f"Pixel-level spatial-intensity metric {metric} was averaged for {marker} within each ROI."
+    if "_CostesSeed" in metric:
+        return ("The exact integer child seed used for Costes block shuffling was recorded "
+                "with each cross-channel spatial result. It is derived from the configured "
+                "base seed plus image, source/partner channels, ROI, slice, output mode, "
+                "dimensionality, and raw/binarized identity.")
+    if "_CostesP_" in metric or "_CostesP3D_" in metric:
+        return ("The Costes randomization p-value used deterministic 3-pixel block shuffling "
+                "and matching 3-pixel Gaussian smoothing with an explicit per-context child "
+                "seed. The effective seed is recorded in the matching Costes Seed result.")
+    return f"Cross-channel pixel-level spatial-intensity metric {metric} was averaged within each ROI."
+
+
 def _label(column, channel, detection):
     texture = _TEXTURE.fullmatch(column)
     if texture:
-        return texture[1] or detection, "Object", texture[2]
+        return texture[1] or detection, "Object", texture[2], f"Raw MorphTexture feature-vector aggregate column: {column}."
     density = column.endswith("_permm3")
     base = column[:-7] if density else column
     suffix = " per mm\u00b3" if density else ""
-    for rule, label in _RULES:
+    normalization = " Values are normalized per mm\u00b3 of tissue volume." if density else ""
+    for rule, label, description in _RULES:
         match = rule.fullmatch(base)
         if match:
             for key, value in match.groupdict().items():
                 label = label.replace(f"<{key}>", value)
-            return match["ab"], "ROI" if "_ROI_" in base else "Object", label + suffix
+                description = description.replace(f"<{key}>", value)
+            return match["ab"], "ROI" if "_ROI_" in base else "Object", label + suffix, description + normalization
     fraction = re.fullmatch(r"(.+)_MorphTexture_(Class3DLabel|ClassLabel)_Fraction_(\d+)", base)
     if fraction:
         marker, token, index = fraction.groups()
         mode = "3D " if token == "Class3DLabel" else ""
-        return marker, "Object", f"{marker} Texture class {mode}{index} fraction" + suffix
+        kind = "native-3D texture class" if mode else "texture class"
+        description = _OBJECTS + (f"Fraction of segmented {marker} objects assigned to "
+                                  f"{kind} {index} in the aggregation group.")
+        return marker, "Object", f"{marker} Texture class {mode}{index} fraction" + suffix, description + normalization
     if "_ROI_" in base:
         marker, name = base.split("_ROI_", 1)
         kind = "ROI" if name.startswith("Intensity_") else "ROI Pair"
+        description = _spatial_description(name.removesuffix("Mean"), marker)
         name = name.removeprefix("Intensity_").removesuffix("Mean").replace("_binarized", " Binarized")
         name = re.sub(r"([a-z])([A-Z])", r"\1 \2", name.replace("_", " "))
         name = re.sub(r"([A-Za-z])([0-9])", r"\1 \2", name)
         name = re.sub(r"([0-9])([A-Za-z])", r"\1 \2", name)
-        return marker, "ROI", f"{marker} {kind} {name}" + suffix
+        return marker, "ROI", f"{marker} {kind} {name}" + suffix, description + normalization
+    description = _DEFINITIONS.get(column, "Each value represents one animal per group.")
     if channel is not None:
-        return channel, "ROI", channel + " " + base + suffix
-    return detection, "ROI" if base in ("Volume_mm3", "MeanIntensity") else "Object", base + suffix
+        return channel, "ROI", channel + " " + base + suffix, description
+    return detection, "ROI" if base in ("Volume_mm3", "MeanIntensity") else "Object", base + suffix, description
 
 
 def _finite(value):
@@ -214,7 +323,7 @@ class Metric:
     sheet: str
     marker: str
     analysis: str
-    column: str
+    description: str
     values: dict
 
 
@@ -257,11 +366,11 @@ def metrics(result, texture=False):
             series = data[column]
             if not pd.api.types.is_numeric_dtype(series) and not pd.to_numeric(series, errors="coerce").notna().any():
                 continue
-            marker, analysis, title = _label(column, channel, detection)
+            marker, analysis, title, description = _label(column, channel, detection)
             numbers = [_finite(v) for v in series]
             values = {group: [numbers[i] for i in idx if numbers[i] is not None]
                       for group, idx in groups.items()}
-            items.append(Metric(_sheet_name(title, used), marker, analysis, column, values))
+            items.append(Metric(_sheet_name(title, used), marker, analysis, description, values))
     return items
 
 
@@ -293,6 +402,14 @@ _DEFINITIONS = {
     "MeanIntensity": "Mean of the field intensities with equal weight per field.",
     "FieldsWithObjects": "Number of fields with a measured object intensity.",
     "FieldsMeasured": "Number of fields with a measured signal.",
+    "MeanForeground": "Mean of the field intensities inside the threshold mask.",
+    "ForegroundMean": "Mean of the field intensities inside the threshold mask.",
+    "MeanIntDen": "Mean integrated density across measured fields.",
+    "IntDen": "Mean integrated density across measured fields.",
+    "MeanIntDen_Unfiltered": "Mean integrated density of the unfiltered signal across measured fields.",
+    "IntDen_Unfiltered": "Mean integrated density of the unfiltered signal across measured fields.",
+    "MeanIntDen_binarized": "Mean integrated density inside the threshold mask across measured fields.",
+    "IntDen_binarized": "Mean integrated density inside the threshold mask across measured fields.",
 }
 
 
@@ -417,8 +534,7 @@ class _Workbook:
                 self.cell(sheet, 0, offset+width, "Summary", self.label)
             for row, title in enumerate(("n", "mean", "SEM", "median", "IQR"), 1):
                 self.cell(sheet, row, offset+width, title, self.label)
-        desc = f"{item.marker} / {item.analysis} - {item.column}. "
-        desc += _DEFINITIONS.get(item.column, "Each value represents one animal per group.")
+        desc = item.description
         if width > 1:
             sheet.merge_range(bottom+2, 0, bottom+2, width-1, "", self.desc)
         self.cell(sheet, bottom+2, 0, desc, self.desc)

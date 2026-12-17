@@ -1,6 +1,9 @@
 """FLASH Excel Summary Export preset picker, condition review and live sheet preview."""
+import hashlib
 import json
 from pathlib import Path
+import re
+import unicodedata
 
 from qtpy import QtCore as Q, QtWidgets as W
 
@@ -22,6 +25,83 @@ DETAILS = ["Prism-ready values from A1", "Summary statistics only",
            "Prism-ready values from A1 with summary statistics to the right"]
 FILLS = ["Off", "Yellow", "P-gradient"]
 HEADERS = ["Standard", "Figure-ready"]
+
+
+def _read_preset(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not isinstance(data.get("name"), str) or not data["name"].strip():
+        raise ValueError("Choose a FLASH Excel export preset.")
+    data["name"] = unicodedata.normalize("NFC", data["name"].strip())
+    data["description"] = data.get("description") or ""
+    return preset_settings(data)
+
+
+def _preset_stem(name):
+    # PresetIO distinguishes its current SHA-256 filenames from legacy aliases.
+    stem = []
+    letters = 0
+    for char in name.lower():
+        if char.isalpha() or char.isdecimal():
+            stem.append(char)
+            letters += 1
+            if letters == 40:
+                break
+        elif stem and stem[-1] != "_":
+            stem.append("_")
+    readable = "".join(stem).rstrip("_") or "preset"
+    digest = hashlib.sha256(name.encode("utf8")).hexdigest()
+    return f"user-{readable}--{digest}"
+
+
+def _current_filename(path, name):
+    base = _preset_stem(name)
+    return re.fullmatch(re.escape(base) + r"(?:-(?:[2-9]\d*|1\d+))?", path.stem.lower()) is not None
+
+
+def _project_presets(directory):
+    """Read the Java folder without modifying its managed stock files or manifest."""
+    records = {}
+    current = set()
+    hidden = set()
+    skipped = []
+    try:
+        files = sorted(directory.iterdir(), key=lambda p: p.name.lower())
+    except FileNotFoundError:
+        return list(PRESETS), []
+    except OSError as exc:
+        return list(PRESETS), [str(exc)]
+    for path in files:
+        if path.suffix.lower() != ".json" and path.name != ".flash-managed-stock":
+            continue
+        try:
+            if not path.is_file() or path.resolve().parent != directory.resolve():
+                continue
+            if path.name == ".flash-managed-stock":
+                manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+                if not isinstance(manifest, dict) or not isinstance(manifest.get("tombstones", []), list):
+                    raise ValueError("Invalid preset manifest")
+                hidden.update(manifest.get("tombstones", []))
+                continue
+            cfg = _read_preset(path)
+            name = cfg["name"]
+            if name in current:
+                continue
+            if _current_filename(path, name):
+                current.add(name)
+            elif name in records:
+                continue
+            records[name] = cfg
+        except (ValueError, TypeError, OSError, RuntimeError):
+            skipped.append(path.name)
+    presets = []
+    for stock in PRESETS:
+        name = stock["name"]
+        if name in records:
+            presets.append(records.pop(name))
+        elif "excel-export:" + name.lower() + ".json" not in hidden:
+            presets.append(stock)
+    presets.extend(records.values())
+    return presets or list(PRESETS), skipped
 
 
 class _Conditions(W.QDialog):
@@ -91,10 +171,19 @@ class ExcelDialog(W.QDialog):
         preset_row = W.QHBoxLayout()
         preset_row.addWidget(heading("Preset"))
         preset_row.addStretch()
+        self.folder = button("Project folder...", self.choose_folder)
+        preset_row.addWidget(self.folder)
         preset_row.addWidget(button("Open preset...", self.open_preset))
+        self.project_save = button("Save in project...", self.save_in_project)
+        preset_row.addWidget(self.project_save)
         preset_row.addWidget(button("Save as preset...", self.save_preset))
         content.addLayout(preset_row)
-        self.presets = list(PRESETS)
+        root = getattr(workspace, "project_root", None)
+        self.root = Path(root or Path.cwd())
+        self.project_save.setEnabled(root is not None)
+        self.library_status = note("")
+        self.library_status.setTextFormat(Q.Qt.PlainText)
+        content.addWidget(self.library_status)
         self.cards = W.QListWidget()
         self.cards.setAccessibleName("Excel export presets")
         self.cards.setStyleSheet("""
@@ -104,8 +193,6 @@ class ExcelDialog(W.QDialog):
             QListWidget::item:hover {border-color:#629c98;}
             QListWidget::item:selected {background:#def3f0; color:#084e52; border-color:#559d99;}
         """)
-        for preset in self.presets:
-            self.add_card(preset)
         content.addWidget(self.cards)
         self.description = note("")
         self.description.setTextFormat(Q.Qt.PlainText)
@@ -175,11 +262,38 @@ class ExcelDialog(W.QDialog):
         self.detail.currentIndexChanged.connect(self.refresh)
         self.headers.currentIndexChanged.connect(self.refresh)
         self.cards.currentRowChanged.connect(self.select)
+        self.load_library()
+
+    @property
+    def directory(self):
+        return self.root/"FLASH"/".settings"/"Presets"/"Excel Export"
+
+    def choose_folder(self):
+        path = W.QFileDialog.getExistingDirectory(self, "Choose FLASH project folder", str(self.root))
+        if path:
+            self.root = Path(path)
+            self.project_save.setEnabled(True)
+            self.load_library()
+
+    def load_library(self):
+        self.presets, skipped = _project_presets(self.directory)
+        self.folder.setToolTip(str(self.directory))
+        self.library_status.setVisible(bool(skipped))
+        self.library_status.setText("Skipped unreadable presets: " + ", ".join(skipped))
+        with Q.QSignalBlocker(self.cards):
+            self.cards.clear()
+            for preset in self.presets:
+                self.add_card(preset)
         self.cards.setCurrentRow(0)
+        if self.isVisible():
+            self.size_cards()
+
+    def size_cards(self):
+        self.cards.setFixedHeight(self.cards.sizeHintForRow(0)*min(len(self.presets), 8)+4)
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.cards.setFixedHeight(self.cards.sizeHintForRow(0)*len(PRESETS)+4)
+        self.size_cards()
 
     def reload(self):
         self.data = self.workspace.current_result()
@@ -209,6 +323,8 @@ class ExcelDialog(W.QDialog):
         item = W.QListWidgetItem(cfg["name"])
         item.setToolTip(cfg["description"])
         self.cards.addItem(item)
+        if self.isVisible():
+            self.size_cards()
 
     def select(self, i):
         cfg = self.presets[i]
@@ -270,22 +386,46 @@ class ExcelDialog(W.QDialog):
         self.error.show()
 
     def open_preset(self):
-        path = W.QFileDialog.getOpenFileName(self, "Open Excel preset", "", "Excel preset (*.json)")[0]
+        start = self.directory if self.directory.is_dir() else self.root
+        path = W.QFileDialog.getOpenFileName(self, "Open Excel preset", str(start), "Excel preset (*.json)")[0]
         if not path:
             return
         try:
-            data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-            if not isinstance(data, dict) or "name" not in data or "includeDataSummarySheet" not in data:
-                raise ValueError("Choose a FLASH Excel export preset.")
-            cfg = preset_settings(data)
+            cfg = _read_preset(Path(path))
             self.presets.append(cfg)
             self.add_card(cfg)
             self.cards.setCurrentRow(len(self.presets)-1)
         except (OSError, ValueError) as exc:
             self.fail(exc)
 
+    def save_in_project(self):
+        name, ok = W.QInputDialog.getText(self, "Save Excel preset in project", "New preset name")
+        if not ok:
+            return
+        name = unicodedata.normalize("NFC", name.strip())
+        if not name or any(p["name"] == name for p in self.presets):
+            self.fail("Choose a new preset name.")
+            return
+        cfg = dict(self.options(), name=name, description="Saved Excel export settings.")
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            path = self.directory/(_preset_stem(name)+".json")
+            with path.open("x", encoding="utf8") as stream:
+                json.dump(cfg, stream, indent=2, ensure_ascii=False)
+        except OSError as exc:
+            self.fail(exc)
+            return
+        self.load_library()
+        for i, preset in enumerate(self.presets):
+            if preset["name"] == name:
+                self.cards.setCurrentRow(i)
+                return
+        self.fail("The new preset could not be loaded. Check the project folder.")
+
     def save_preset(self):
-        path = W.QFileDialog.getSaveFileName(self, "Save new Excel preset", "Excel.json", "Excel preset (*.json)")[0]
+        start = self.directory if self.directory.is_dir() else self.root
+        path = W.QFileDialog.getSaveFileName(self, "Save new Excel preset", str(start/"Excel.json"),
+                                             "Excel preset (*.json)")[0]
         if not path:
             return
         cfg = self.options()

@@ -278,3 +278,138 @@ def test_practice_workspace_export(tmp_path, monkeypatch):
     assert "Statistics" not in book.sheetnames
     assert book["Count"]["A2"].value == workspace.current_result().tables["combined"].Count.iloc[0]
     workspace.close()
+
+
+def test_project_presets_and_descriptions(result, tmp_path, monkeypatch):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    if os.environ["QT_QPA_PLATFORM"] != "offscreen":
+        pytest.skip("Offscreen rendering required")
+    pytest.importorskip("qtpy")
+    from qtpy import QtWidgets as W, QtCore as Q, QtGui as G
+    from qtpy.QtTest import QTest
+    from PyFLASH.imaging.desktop import STYLE
+    from PyFLASH.imaging.excel_dialog import ExcelDialog, _preset_stem
+
+    app = W.QApplication.instance() or W.QApplication([])
+    if os.name == "nt":
+        for face in ("segoeui.ttf", "segoeuib.ttf", "seguisb.ttf"):
+            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+    workspace = W.QWidget()
+    workspace.project_root = tmp_path
+    workspace.current_result = lambda: result
+    workspace.latest_stats = None
+    workspace.setStyleSheet(STYLE)
+    folder = tmp_path/"FLASH"/".settings"/"Presets"/"Excel Export"
+    folder.mkdir(parents=True)
+    name = "Study A - tissue density"
+    saved = dict(PRESETS[-1], name=name, description="Compare tissue densities across all animals.")
+    (folder/"01.json").write_text(json.dumps(dict(PRESETS[0], name=name)))
+    (folder/(_preset_stem(name)+".json")).write_text(json.dumps(saved))
+    (folder/"02.json").write_text("invalid")
+    (folder/"03.json").write_text(json.dumps(dict(PRESETS[0], includePerMetricSheets=False)))
+    (folder/".flash-managed-stock").write_text(json.dumps({
+        "tombstones": ["excel-export:" + PRESETS[3]["name"].lower() + ".json"]}))
+    (tmp_path/"invalid.json").write_text(json.dumps(dict(PRESETS[0], name="Outside")))
+    d = ExcelDialog(workspace)
+    d.show()
+    app.processEvents()
+    assert "02.json" in d.library_status.text()
+    assert not d.options()["includePerMetricSheets"]
+    assert len(d.presets) == 7
+    assert PRESETS[3] not in d.presets
+    d.cards.setCurrentRow(6)
+    assert d.options() == saved
+    new = "Study B / microscopy"
+    monkeypatch.setattr(W.QInputDialog, "getText", lambda *args: (new, True))
+    QTest.mouseClick(d.project_save, Q.Qt.LeftButton)
+    app.processEvents()
+    file = folder/(_preset_stem(new)+".json")
+    before = file.read_bytes()
+    assert d.options()["name"] == new
+    assert d.options()["metricSheetDetail"] == "both"
+    QTest.mouseClick(d.project_save, Q.Qt.LeftButton)
+    assert d.error.isVisible() and file.read_bytes() == before
+    d.reject()
+    d = ExcelDialog(workspace)
+    d.show()
+    app.processEvents()
+    d.cards.setCurrentRow(next(i for i, item in enumerate(d.presets) if item["name"] == name))
+    for width, height in ((810, 570), (1200, 790)):
+        d.resize(width, height)
+        app.processEvents()
+        assert d.scroll.horizontalScrollBar().maximum() == 0
+        dest = os.environ.get("BACKGROUND_CHECKS_OUTPUT")
+        if dest:
+            assert d.grab().save(str(Path(dest)/f"project-presets-{width}.png"))
+    monkeypatch.setattr(W.QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path/"other"))
+    QTest.mouseClick(d.folder, Q.Qt.LeftButton)
+    assert d.presets == list(PRESETS)
+    assert not (tmp_path/"other").exists()
+    d.reject()
+    workspace.close()
+
+    result.summary["Green_Count_permm3"] = 2
+    result.summary["Green_ROI_Intensity_HotspotSeedMean"] = 3
+    book = openpyxl.load_workbook(export_summary(tmp_path/"density.xlsx", result, settings=saved))
+    desc = book["Green Count per mm\u00b3"]["A8"].value
+    assert "number of segmented Green objects was summed." in desc
+    assert desc.endswith("normalized per mm\u00b3 of tissue volume.")
+    assert "child seed" in book["Green ROI Hotspot Seed"]["A8"].value
+    assert "Average" not in desc
+
+
+def test_specific_roi_description_precedes_object_metric(result, tmp_path):
+    result.summary["GFP_ROI_IntDenMean"] = 3
+    book = openpyxl.load_workbook(export_summary(tmp_path/"roi.xlsx", result, settings=PRESETS[5]))
+    assert "GFP ROI IntDen (A.U.)" in book.sheetnames
+    assert "adjusted by the volume of the ROI" in book["GFP ROI IntDen (A.U.)"]["A5"].value
+
+
+@pytest.mark.skipif(not os.environ.get("FLASH_JAR"), reason="Requires Java FLASH")
+def test_released_metric_descriptions_and_project_presets(tmp_path):
+    """Compare every Java metric mapping and read a Python preset with Java's project loader."""
+    import subprocess
+    import sys
+    pytest.importorskip("jpype")
+    pytest.importorskip("qtpy")
+    from PyFLASH.imaging.excel_summary import _NAMES, _label
+    from PyFLASH.imaging.excel_dialog import _preset_stem, _project_presets
+    columns = [k.replace("<ab>", "GFP").replace("<ab2>", "Red") for k, _, _ in _NAMES]
+    columns.extend(["GFP_MorphTexture_ClassLabel_Fraction_2", "GFP_MorphTexture_Class3DLabel_Fraction_2",
+                    "GFP_ROI_Intensity_HotspotPMean", "GFP_ROI_Intensity_HotspotSeedMean",
+                    "GFP_ROI_Intensity_Variance_binarizedMean", "GFP_ROI_GFP_CostesP3D_RedMean",
+                    "GFP_ROI_GFP_CostesSeed_RedMean", "GFP_ROI_GFP_Pearson_RedMean"])
+    columns += [c+"_permm3" for c in columns]
+    folder = tmp_path/"FLASH"/".settings"/"Presets"/"Excel Export"
+    folder.mkdir(parents=True)
+    name = "Microscopy / CSV 1"
+    saved = dict(PRESETS[5], name=name)
+    (folder/(_preset_stem(name)+".json")).write_text(json.dumps(saved))
+    (tmp_path/"input.json").write_text(json.dumps(columns))
+    code = r"""
+import json,os,sys,jpype
+from pathlib import Path
+root=Path(sys.argv[1])
+jars=Path(os.environ["FIJI_HOME"])/"jars"
+jpype.startJVM("-Djava.awt.headless=true","-Xmx256m","-XX:ActiveProcessorCount=1",
+               classpath=[os.environ["FLASH_JAR"],str(jars/"*")],convertStrings=True)
+J=jpype.JClass
+convert=J("flash.pipeline.export.ExcelNameMap").convert
+values={key:list(convert(key)) for key in json.loads((root/"input.json").read_text())}
+loader=J("flash.pipeline.export.ExcelExportPresetIO")(J("java.io.File")(str(root)))
+assert loader.load(sys.argv[2]).getName()==sys.argv[2]
+assert loader.sanitizeFileToken(sys.argv[2])==sys.argv[3]
+(root/"expected.json").write_text(json.dumps(values))
+"""
+    proc = subprocess.run([sys.executable, "-c", code, str(tmp_path), name, _preset_stem(name)],
+                          capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert proc.returncode == 0, proc.stderr.decode(errors="replace")
+    expected = json.loads((tmp_path/"expected.json").read_text())
+    mismatches = {}
+    for key, (title, description) in expected.items():
+        _, _, actual, desc = _label(key, None, "Objects")
+        if actual[:31] != title or desc != description:
+            mismatches[key] = (actual[:31], title, desc, description)
+    assert not mismatches, json.dumps(mismatches, indent=2)
+    discovered, skipped = _project_presets(folder)
+    assert not skipped and saved in discovered
