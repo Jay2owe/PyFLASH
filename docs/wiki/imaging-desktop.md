@@ -131,7 +131,21 @@ Choose **Pipeline → Set Up Configuration**. Both **Edit setup...** and **Set U
 
 ![Threshold preview on the practice detection channel](imaging-assets/setup-qc.png)
 
-6. In **Review Configuration**, check the ranges and choose **Apply**. **Cancel** discards edits. Choose **Save project** to keep your settings and the original stacks together.
+6. In **Review Configuration**, check the ranges and choose **Apply**. Choose **Save project** to keep the applied settings and the original stacks together.
+
+#### Pause setup and come back later
+
+Choose **Cancel** or close the setup window. **Keep Working** returns to this step. **Save & Exit** saves a draft without applying your edits. **Discard Draft & Exit** removes the draft and leaves the applied configuration alone.
+
+![Leave setup with the current quality check still pending](imaging-assets/setup-leave.png)
+
+Open the same unchanged project on this computer and choose **Set Up Configuration** again. Choose **Resume** to return to the saved step. For example, a draft saved during **Quality Check** restores the sampled images, channel, slice and display limits. **Start Over** asks for confirmation before removing the draft.
+
+![Resume the unfinished quality check or start over](imaging-assets/setup-resume.png)
+
+![Resumed practice field on slice 4 with the Signal channel selected](imaging-assets/setup-restored.png)
+
+Practice data and other inputs without a source file keep drafts in the current workspace only. Save the project before starting setup if you need to close the workspace and return later.
 
 The selected slices intersect any region you drew. Image preparation still uses the full stack. Reopen setup and clear the slice restriction to measure every slice again.
 
