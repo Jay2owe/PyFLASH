@@ -31,7 +31,7 @@ class Builder(W.QDialog):
                           button("Remove selected",self.remove),button("Review next",self.review),
                           button("Open sample sheet...",self.sheet)))
         box.addWidget(row(button("Import roster...",self.import_roster),button("Export roster...",self.export_roster),
-                          button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
+                          button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
         box.addWidget(note("Drop files or folders here. Check the suggested animal and condition for each image. "
                            "Untick rows to exclude them. Select rows and right-click to edit them together."))
         self.table=W.QTableWidget(0,len(self.headers))
@@ -88,6 +88,11 @@ class Builder(W.QDialog):
         item=next((c for c in self.pending if c.row()>self.table.currentRow()),self.pending[0])
         self.table.setCurrentItem(item)
         self.table.editItem(item)
+
+    def grammar(self):
+        from .grammar_editor import GrammarEditor
+        self.dialog=GrammarEditor(self)
+        self.dialog.open()
 
     def infer(self):
         from .project_inference import Inference
