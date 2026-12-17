@@ -630,7 +630,7 @@ Running a batch adds separate channels labelled **FLASH 5.4.0 input copy** or **
 4. Choose **Preview**. The first practice field contains two objects. Select **Surfaces** to see their outlines. **Objects** colours each object separately. **Centroids** and **Centers of mass** mark the geometric and intensity-weighted centres. Changing slices keeps the count for the entire field. Changing the threshold clears it. Choose **Preview** again to recalculate.
 5. Choose **Measure all fields** to review all 17 objects across the six practice fields.
 
-![Two objects outlined after previewing the first unfiltered practice field](imaging-assets/detection.png)
+![Objects 1 and 2 outlined on slice 3 of the first practice field](imaging-assets/detection.png)
 
 ## Measure the shape and branches of each object
 
@@ -667,7 +667,9 @@ To try an inclusive filter, return to **Objects → Extended measurements**. Set
 
 ## Correct a label
 
-Select **Review** and the first field. Click the left object once. Amber indicates an excluded object. Click it again to restore it. Leave it excluded for this example.
+Select **Review**, the first field and slice **3**. In **Overlay**, red numbers match the `Label` column in the **Objects** table for that field and region. Each number appears on the slice containing the object's centre. Clear **Label numbers** to hide the text without changing the measurements.
+
+Click inside object **1** on the left. Its outline turns amber and the count changes to **1 kept · 1 excluded**. Click again to restore it. For this example leave it excluded. In **Results**, object **2** keeps its number even though it is now the first row for that field. The saved label image also uses **2** for that object and **0** for background.
 
 ![Review one excluded and one retained object](imaging-assets/review.png)
 
