@@ -173,6 +173,27 @@ In **Pipeline → Make Presentation Images**, select a field at the bottom and c
 
 Under **Advanced**, enter channel numbers such as `1-2 1-3` for two extra merges of a three-channel image. Background subtraction operates on corresponding planes before projection. For an overview, tick **Create overview tile**, drag channels into order and group by animal or condition. Choose a scale bar shorter than the field width, or turn it off for uncalibrated images.
 
+## Compare deconvolution settings
+
+Deconvolution uses a model of how a point of light spreads across pixels to estimate a restored image. PyFLASH runs Richardson–Lucy restoration. The following example uses synthetic data to show how the settings affect the result. For real images use your acquisition metadata.
+
+1. Load the practice images. Choose **Orient, calibrate or prepare images** → **Set pixel spacing**. Enter `0.25 0.08 0.08` for this exercise only, in Z, Y, X order in micrometres.
+2. Open the same menu and select **Restore detection channel**. Choose **Signal**, two iterations, **Gibson & Lanni** and **Confocal**. Set the emission wavelength to 525 nm, numerical aperture to 1.2, immersion index to 1.515 and sample index to 1.33. Use an XY size of 13 and a Z size of 7. Odd dimensions centre the point spread function (PSF).
+
+![Optical model settings for the practice field](imaging-assets/restoration-settings.png)
+
+3. Choose **Create variations...**. Enter `2, 5` under **Iterations**. Tick **PSF model**, **Born & Wolf** and **Gibson & Lanni**. Choose **Generate grid**. The grid uses a central crop of up to 9 slices and 96 × 96 pixels. Move the slider to inspect the same slice across all tiles. In this example, bright rings appear with more iterations. They are absent from the raw input.
+
+![Shared second slice with two models and two iteration counts](imaging-assets/restoration-grid.png)
+
+4. Click a tile to copy its settings. Choose **Preview** to compare the full field with the raw image. **Large view** shares the Z slider. **Adjust Brightness/Contrast** affects only the display. Use **Back to settings** to revise the model.
+
+![Raw and deconvolved Signal channel for the third slice](imaging-assets/restoration-preview.png)
+
+5. Choose **Use settings & run batch** to add **Signal restored** to every field. The original channel stays available. **Cancel** during processing discards the partial batch after the current field finishes. Save the project to retain the restored channels and settings.
+
+**Born & Wolf** models matched optics. **Gibson & Lanni** includes refractive-index mismatch at a fixed 2 µm sample depth. **Dougherty's Theoretical** uses a Gaussian approximation. All three require square XY pixels. **Gaussian (manual sigma)** accepts separate blur widths per axis in micrometres.
+
 ## Prepare and count
 
 1. Select **Next · Macro Builder**. **Open Filter Builder...** opens the full editor. **Save Macro** returns its recipe to this field workflow. **Cancel** discards the draft. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. Double-click a step, edit its values and choose **Replace selected**. **Undo** restores the previous recipe. **Export processed TIFFs** applies the recipe to the complete selected channel in every field without object detection. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.

@@ -6,7 +6,7 @@ import numpy as np
 from qtpy import QtWidgets as W, QtGui as G
 from .editor import button, combo, note, row
 from .measurement import select_region, read_regions, save_region, orient
-from .preparation import build_panels, gaussian_psf, deconvolve, unmix
+from .preparation import build_panels, unmix
 from .project import Project
 
 
@@ -361,9 +361,9 @@ class Tasks:
             detection=self.detection.currentText()
             signal=self.signal.currentText()
             options={}
-            if choice.startswith(("Set","Restore","Unmix")):
+            prepared=None
+            if choice.startswith(("Set","Unmix")):
                 prompt=("Spacing in µm, Z Y X or Y X" if choice.startswith("Set") else
-                        "Gaussian blur sigma in µm, Z Y X or Y X" if choice.startswith("Restore") else
                         "Response matrix, detector rows, four numbers in row order")
                 text,ok=W.QInputDialog.getText(self,choice,prompt)
                 if not ok:
@@ -371,21 +371,24 @@ class Tasks:
                 values=[float(t) for t in text.replace(","," ").split()]
                 options["values"]=values
             if choice.startswith("Restore"):
-                n,ok=W.QInputDialog.getInt(self,choice,"Richardson-Lucy iterations",10,1,1000)
-                if not ok:
-                    return
-                options["iterations"]=n
+                from .restoration_dialog import RestoreDialog
+                dialog=RestoreDialog(self)
+                try:
+                    if not dialog.exec_():
+                        return
+                    prepared=dialog.prepared
+                    detection=dialog.name
+                    options=dialog.settings
+                finally:
+                    dialog.deleteLater()
             def apply(f):
                 if choice.startswith("Set"):
                     return replace(f,spacing_um=values)
-                if choice.startswith("Restore"):
-                    if not f.spacing_um:
-                        raise ValueError("Set pixel spacing first")
-                    return deconvolve(f,detection,gaussian_psf(values,f.spacing_um),iterations=n)
                 if choice.startswith("Unmix"):
                     return unmix(f,[detection,signal],np.array(values).reshape(2,2))
                 return orient(f,turns=int(choice=="Rotate left"),flip_x=choice.startswith("Mirror"))
-            prepared=[apply(f) for f in self.fields]
+            if prepared is None:
+                prepared=[apply(f) for f in self.fields]
             history=dict(previous=self.provenance,operation=choice,detection=detection,signal=signal,**options)
             cfg=self.project().settings
             sets=self.region_sets
@@ -415,7 +418,7 @@ class Tasks:
                     from .intensity_dialog import default_channel
                     intensity["channels"].append(default_channel())
             if intensity and choice.startswith("Restore"):
-                intensity["restored"][str(self.detection.currentIndex())]=len(prepared[0].channels)-1
+                intensity.setdefault("restored",{})[str(list(self.fields[0].channels).index(detection))]=len(prepared[0].channels)-1
             self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks,self.aggregation),"Prepared fields",root=self.project_root)
             self.lines=lines
             self.render()
