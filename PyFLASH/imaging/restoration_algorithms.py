@@ -11,9 +11,46 @@ LW = "Landweber"
 ALGORITHMS = (RL,TV,TM,WIENER,LW)
 REFLECT = "Native · reflected edges"
 FOURIER = "Native · Fourier"
-ENGINES = (REFLECT,FOURIER)
+REPLAY = "FLASH 5.4.0 replay"
+ENGINES = (REFLECT,FOURIER,REPLAY)
 ITERATIVE = (RL,TV,LW)
 REGULARIZED = (TV,TM,WIENER)
+
+
+REPLAY_LABELS = {TM:"Initial estimate",WIENER:"Input copy"}
+
+
+def algorithms_for(engine):
+    return {REFLECT:(RL,),FOURIER:ALGORITHMS,REPLAY:tuple(REPLAY_LABELS)}[engine]
+
+
+def output_name(channel,cfg):
+    if cfg.get("engine")==REPLAY:
+        return f"{channel} FLASH 5.4.0 {REPLAY_LABELS[cfg['algorithm']].lower()}"
+    return channel+" restored"
+
+
+def replay_flash_540(image,kernel,algorithm,cancel=None):
+    """Reproduce the WIF and TM command outcomes in FLASH 5.4.0 / DL2 2.1.2.
+
+    For the released regularization range (0 to 0.1), TM's first argument
+    becomes zero iterations. WIF leaves the source untouched. These are
+    comparison outputs only, separate from the native inverse filters.
+    """
+    if cancel and cancel():
+        raise InterruptedError("Cancelled")
+    source=np.asarray(image,dtype=np.float32)
+    if not np.isfinite(source).all():
+        raise ValueError("Use finite intensities for FLASH replay.")
+    if algorithm==WIENER:
+        return source.copy()
+    if algorithm!=TM:
+        raise ValueError("Choose Tikhonov-Miller or Wiener for FLASH 5.4.0 replay.")
+    kernel=np.asarray(kernel,dtype=np.float32)
+    if source.ndim!=kernel.ndim or not np.isfinite(kernel).all() or np.min(kernel)<0:
+        raise ValueError("Use a matching nonnegative point spread function.")
+    adjoint=_transfer(kernel,source.shape).conj()
+    return fft.ifftn(fft.fftn(source.astype(float))*adjoint).real.astype(np.float32)
 
 
 def sampling(spacing,cfg):

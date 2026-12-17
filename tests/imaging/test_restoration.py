@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 
-def reference(tmp_path):
+def reference(tmp_path,shape=(6,12,16),strength=.01,kshape=(3,7,7)):
     jar,home,engine = (os.getenv(k) for k in ("FLASH_JAR","FIJI_HOME","DL2_JAR"))
     if not all((jar,home,engine)):
         pytest.skip("Requires FLASH, Fiji and the DeconvolutionLab2 jar")
@@ -34,15 +34,16 @@ class Restored {
         try {
         DeconvolutionLab2Engine engine=new DeconvolutionLab2Engine();
         try(DataInputStream input=new DataInputStream(new FileInputStream("in.bin"))) {
-            ImagePlus raw=read(input,16,12,6);
-            ImagePlus kernel=read(input,7,7,3);
+            int w=Integer.parseInt(args[0]),h=Integer.parseInt(args[1]),d=Integer.parseInt(args[2]);
+            ImagePlus raw=read(input,w,h,d);
+            ImagePlus kernel=read(input,Integer.parseInt(args[4]),Integer.parseInt(args[5]),Integer.parseInt(args[6]));
             for(Algorithm algorithm: Algorithm.values()) {
                 for(int n=algorithm==Algorithm.RL_TV?1:3;n<=3;n++){
 
-                DeconvParams params=DeconvParams.builder().algorithm(algorithm).iterations(n).regularization(0.01).build();
+                DeconvParams params=DeconvParams.builder().algorithm(algorithm).iterations(n).regularization(Double.parseDouble(args[3])).build();
                 ImagePlus output=engine.deconvolve(raw.duplicate(),kernel.duplicate(),params);
                 try(DataOutputStream file=new DataOutputStream(new FileOutputStream(algorithm.name()+(n==3?"":""+n)+".bin"))) {
-                    for(int z=1;z<=6;z++) for(int i=0;i<16*12;i++)
+                    for(int z=1;z<=d;z++) for(int i=0;i<w*h;i++)
                         file.writeFloat(output.getStack().getProcessor(z).getf(i));
                 }
             }
@@ -53,36 +54,54 @@ class Restored {
     }
 }
 """,encoding="utf8")
-    z,y,x=np.indices((6,12,16))
+    z,y,x=np.indices(shape)
     raw=(15+(x+3*y+7*z)%17+125*((x-9)**2+(y-6)**2+(z-3)**2<7)).astype("float32")
-    z,y,x=np.indices((3,7,7))
-    kernel=np.exp(-((x-3)**2+(y-3)**2+(z-1)**2)/2)
+    z,y,x=np.indices(kshape)
+    a,b,c=np.array(kshape)//2
+    shift=0. if kshape==(3,7,7) else .65
+    kernel=np.exp(-((x-c-shift)**2+(y-b+shift)**2+(z-a-shift)**2)/2)
     kernel=(kernel/kernel.sum()).astype("float32")
     np.concatenate((raw.ravel(),kernel.ravel())).astype(">f4").tofile(tmp_path/"in.bin")
     child=subprocess.run(["java","-Djava.awt.headless=true","-XX:ActiveProcessorCount=2","-Xmx256m",
-                          "-cp",os.pathsep.join([jar,engine,str(ij),str(fft)]),str(probe)],
+                          "-cp",os.pathsep.join([jar,engine,str(ij),str(fft)]),str(probe),*map(str,shape[::-1]),str(strength),*map(str,kshape[::-1])],
                          cwd=tmp_path,capture_output=True,timeout=45,
                          creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     assert child.returncode==0,child.stderr.decode(errors="replace")
     return raw,kernel,{p.stem:np.fromfile(p,dtype=">f4").reshape(raw.shape) for p in tmp_path.glob("*.bin") if p.stem!="in"}
 
 
-def test_engine(tmp_path):
-    raw,kernel,outputs=reference(tmp_path)
+@pytest.mark.parametrize("shape,strength",[((6,12,16),.01),((5,13,17),.1),((4,14,18),.001),((6,12,16),0.),((1,12,16),.01)])
+def test_engine(tmp_path,shape,strength):
+    raw,kernel,outputs=reference(tmp_path,shape,strength)
     from PyFLASH.imaging.restoration_algorithms import RL,TV,LW,TM,WIENER,fourier_restore
     for mode,key,n in ((RL,"RL",3),(LW,"LANDWEBER",3),(TV,"RL_TV",3),(TV,"RL_TV1",1),(TV,"RL_TV2",2)):
-        actual=fourier_restore(raw,kernel,mode,n,.01)
+        actual=fourier_restore(raw,kernel,mode,n,strength)
         np.testing.assert_allclose(actual,outputs[key],atol=2e-4,rtol=1e-6,err_msg=key)
-    # FLASH 5.4.0 sends WIF and TM 0.01 to DL2 2.1.2. The former returns the
+    # FLASH 5.4.0 sends WIF and TM with a fractional strength to DL2 2.1.2. The former returns the
     # original, the latter the initial adjoint estimate (zero solver steps).
     np.testing.assert_array_equal(outputs["WIENER"],raw)
-    from PyFLASH.imaging.restoration_algorithms import _transfer
+    from PyFLASH.imaging.restoration_algorithms import _transfer,replay_flash_540
+    for mode,key in ((TM,"TIKHONOV"),(WIENER,"WIENER")):
+        result=replay_flash_540(raw,kernel,mode)
+        np.testing.assert_allclose(result,outputs[key],atol=2e-4,rtol=1e-6)
+        if shape[0]==1:
+            np.testing.assert_allclose(replay_flash_540(raw[0],kernel[1],mode),outputs[key][0],
+                                       atol=2e-4,rtol=1e-6)
     expected=np.fft.ifftn(np.fft.fftn(raw)*_transfer(kernel,raw.shape).conj()).real
     np.testing.assert_allclose(outputs["TIKHONOV"],expected,atol=2e-4,rtol=1e-6)
     for mode in (WIENER,TM):
         result=fourier_restore(raw,kernel,mode,3,.01)
         assert not np.allclose(result,raw)
         assert not np.allclose(result,fourier_restore(raw,kernel,mode,3,.04))
+
+
+@pytest.mark.parametrize("kshape",[(9,19,23),(3,5,9)])
+def test_asymmetric_replay(tmp_path,kshape):
+    from PyFLASH.imaging.restoration_algorithms import replay_flash_540,TM,WIENER
+    raw,kernel,outputs=reference(tmp_path,(6,12,16),.007,kshape)
+    for mode,key in ((TM,"TIKHONOV"),(WIENER,"WIENER")):
+        actual=replay_flash_540(raw,kernel,mode)
+        np.testing.assert_allclose(actual,outputs[key],atol=2e-4,rtol=1e-6,err_msg=key)
 
 
 def test_algorithms():
@@ -103,6 +122,88 @@ def test_algorithms():
         np.testing.assert_allclose(fourier_restore(image,psf,name,3,0),image,atol=1e-7)
     with pytest.raises(InterruptedError):
         fourier_restore(image,psf,ALGORITHMS[0],3,0,lambda:True)
+
+
+def test_replay_dialog(tmp_path):
+    from test_imaging_parity import Workspace,W,G,QTest,capture
+    from test_profile_ui import click
+    from PyFLASH.imaging.restoration_dialog import RestoreDialog
+    from PyFLASH.imaging.restoration_algorithms import WIENER,TM,REPLAY,FOURIER,output_name
+    from PyFLASH.imaging.restoration_variations import Variations
+    from PyFLASH.imaging.intensity_dialog import restoration_map
+    app=W.QApplication.instance() or W.QApplication([])
+    if os.name=="nt":
+        for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    app.processEvents()
+    d=RestoreDialog(w)
+    def wait():
+        if d.worker is not None:
+            assert d.worker.wait(15000)
+        QTest.qWait(70)
+        assert d.worker is None,d.status.text()
+    try:
+        d.show()
+        d.resize(920,710)
+        QTest.qWait(60)
+        d.engine.setCurrentText(FOURIER)
+        d.algorithm.setCurrentText(WIENER)
+        assert d.reg_row.isEnabled()
+        d.engine.setCurrentText(REPLAY)
+        assert d.algorithm.currentText()==WIENER
+        assert not d.reg_row.isEnabled() and not d.iterations.isEnabled()
+        assert "unchanged" in d.explanation.text()
+        click(d,d.quick)
+        wait()
+        np.testing.assert_array_equal(d.inline_image,d.field.channels[d.active])
+        capture(d,"replay-input")
+        v=Variations(d)
+        v.show()
+        QTest.qWait(40)
+        assert not any(control.isEnabled() for control in (v.models,v.iterations,v.regularization))
+        assert len(v.plans)==1
+        click(v,v.engines)
+        click(v,v.engine_choices[1])
+        assert v.regularization.isEnabled() and v.models.isEnabled()
+        click(v,v.regularization)
+        assert len(v.plans)==4
+        click(v,v.generate)
+        if v.worker is not None:
+            assert v.worker.wait(15000)
+        QTest.qWait(80)
+        assert v.grid.count()==5,v.info.text()
+        capture(v,"replay-grid")
+        v.choose(v.grid.item(1))
+        assert v.selected["engine"]==FOURIER and v.selected["regularization"]==.001
+        first=d.active
+        click(d,"Select all")
+        d.channel.setCurrentIndex(1-d.channel.currentIndex())
+        second=d.active
+        d.engine.setCurrentText(REPLAY)
+        d.algorithm.setCurrentText(TM)
+        click(d,d.preview)
+        wait()
+        assert d.pages.currentIndex()==1,d.status.text()
+        assert "Initial estimate" in d.status.text()
+        assert len(d.pairs)==2
+        capture(d,"replay-pair")
+        click(d,d.run_button)
+        wait()
+        assert len(d.prepared)==len(w.fields)
+        for a,b in zip(w.fields,d.prepared):
+            identity=output_name(first,d.plans[first])
+            estimate=output_name(second,d.plans[second])
+            assert "input copy" in identity and "initial estimate" in estimate
+            np.testing.assert_array_equal(a.channels[first],b.channels[identity])
+            assert not np.shares_memory(b.channels[identity],a.channels[first])
+            assert not np.array_equal(a.channels[second],b.channels[estimate])
+            assert not restoration_map(list(b.channels),dict(operation="Restore",**d.settings))
+    finally:
+        d.close()
+        w.close()
 
 
 def test_multi_restore(monkeypatch,tmp_path):

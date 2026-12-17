@@ -6,7 +6,8 @@ from qtpy import QtCore as C, QtWidgets as W, QtGui as G
 from MacroBuilder.display import DisplayDialog, LargeView, paint_image
 from .editor import button, combo, heading, note, row
 from .optics import MODELS, SCOPES, optical_psf
-from .restoration_algorithms import (ALGORITHMS,ENGINES,FOURIER,REFLECT,ITERATIVE,
+from .restoration_algorithms import (ENGINES,FOURIER,REFLECT,ITERATIVE,REPLAY,
+                                     algorithms_for,output_name,replay_flash_540,REPLAY_LABELS,
                                      REGULARIZED,RL,TM,WIENER,fourier_restore,sampling)
 from .preparation import gaussian_psf, deconvolve
 
@@ -17,8 +18,9 @@ GAUSSIAN = "Gaussian (manual sigma)"
 def restore(field, channel, settings, cancel=None):
     if not field.spacing_um:
         raise ValueError("Set pixel spacing for every field first.")
-    if channel+" restored" in field.channels:
-        raise ValueError(f"{channel} restored already exists. Choose another channel.")
+    output=output_name(channel,settings)
+    if output in field.channels:
+        raise ValueError(f"{output} already exists. Choose another channel.")
     values = settings.copy()
     values.pop("restoration_channels",None)
     values.pop("reuse_cache",None)
@@ -38,6 +40,11 @@ def restore(field, channel, settings, cancel=None):
         kernel = optical_psf(field.spacing_um,**values)
     if engine==REFLECT and algorithm==RL:
         return deconvolve(field,channel,kernel,iterations=n)
+    if engine==REPLAY:
+        if not 0<=strength<=.1:
+            raise ValueError("FLASH replay requires regularization from 0 to 0.1.")
+        result=replay_flash_540(field.channels[channel],kernel,algorithm,cancel)
+        return replace(field,channels={**field.channels,output:result})
     if engine!=FOURIER:
         raise ValueError("Choose the Fourier engine for this algorithm.")
     result = fourier_restore(field.channels[channel],kernel,algorithm,n,strength,cancel)
@@ -66,12 +73,13 @@ class RestoreWorker(C.QThread):
                         if warning:
                             self.warnings.append(f"{channel}: {warning}")
                     key = (id(field),channel,json.dumps(settings,sort_keys=True))
+                    output=output_name(channel,settings)
                     if self.cache is not None and key in self.cache:
-                        prepared = replace(prepared,channels={**prepared.channels,channel+" restored":self.cache[key]})
+                        prepared = replace(prepared,channels={**prepared.channels,output:self.cache[key]})
                     else:
                         prepared = restore(prepared,channel,settings,self.isInterruptionRequested)
                         if self.cache is not None and len(self.fields)==1:
-                            self.cache[key] = prepared.channels[channel+" restored"]
+                            self.cache[key] = prepared.channels[output]
                     self.progress.emit(i*len(self.plans)+j)
                 self.prepared.append(prepared)
         except Exception as exc:
@@ -92,6 +100,7 @@ class RestoreDialog(W.QDialog):
         super().__init__(workspace)
         self.setWindowTitle("Deconvolution")
         self.resize(860,620)
+        self.setStyleSheet("QSpinBox:disabled, QDoubleSpinBox:disabled {color:#73777a; background:#eeeeee;}")
         self.workspace=workspace
         self.worker=self.enlarged=self.limits=None
         self.source_range=self.display_range=None
@@ -216,7 +225,8 @@ class RestoreDialog(W.QDialog):
         self.plane=W.QSlider(C.Qt.Horizontal)
         self.plane.valueChanged.connect(self.draw_inline)
         self.number=W.QLabel()
-        psf.addRow(row(heading("Raw"),heading("Deconvolved")))
+        self.output_heading=heading("Deconvolved")
+        psf.addRow(row(heading("Raw"),self.output_heading))
         psf.addRow(row(self.raw_thumb,self.after_thumb))
         psf.addRow(row(self.plane,self.number,self.quick))
         self.inline_image=None
@@ -255,13 +265,25 @@ class RestoreDialog(W.QDialog):
         self.pitch.setText(" x ".join(f"{v:g}" for v in self.field.spacing_um) if self.field.spacing_um else "Not set")
 
     def engine_changed(self,text):
-        self.algorithm.clear()
-        self.algorithm.addItems(ALGORITHMS if text==FOURIER else [RL])
+        current=self.algorithm.currentText()
+        with C.QSignalBlocker(self.algorithm):
+            self.algorithm.clear()
+            self.algorithm.addItems(algorithms_for(text))
+            if self.algorithm.findText(current)>=0:
+                self.algorithm.setCurrentText(current)
+        self.algorithm_changed(self.algorithm.currentText())
 
     def algorithm_changed(self,text):
         self.iterations.setEnabled(text in ITERATIVE)
-        self.reg_row.setEnabled(text in REGULARIZED)
-        if text in (TM,WIENER):
+        replay=self.engine.currentText()==REPLAY
+        self.reg_row.setEnabled(not replay and text in REGULARIZED)
+        self.reg_row.setToolTip("Replay does not use regularization." if replay else "")
+        self.output_heading.setText(REPLAY_LABELS[text] if replay else "Deconvolved")
+        if replay:
+            self.explanation.setText("FLASH 5.4.0 with DeconvolutionLab2 2.1.2 returned "+
+                ("the input unchanged." if text==WIENER else "only the initial estimate.")+
+                " For comparison only. Use Native Fourier for restoration.")
+        elif text in (TM,WIENER):
             self.explanation.setText("Native regularized inverse filter. May produce negative values near edges.")
         elif text==RL and self.engine.currentText()==REFLECT:
             self.explanation.setText("Original channels are retained. Choose a channel to edit its settings.")
@@ -394,7 +416,9 @@ class RestoreDialog(W.QDialog):
             grid.setRowStretch(1,1)
             layout.addLayout(grid,1)
             pair=(W.QLabel(),W.QLabel())
-            for i,(title,view) in enumerate(zip(("Raw","Deconvolved"),pair)):
+            plan=self.plans[name]
+            title=REPLAY_LABELS[plan["algorithm"]] if plan["engine"]==REPLAY else "Deconvolved"
+            for i,(title,view) in enumerate(zip(("Raw",title),pair)):
                 grid.addWidget(heading(title),0,i)
                 view.setAlignment(C.Qt.AlignCenter)
                 view.setStyleSheet("background:black;")
@@ -446,8 +470,9 @@ class RestoreDialog(W.QDialog):
             if len(self.plans)>1:
                 self.settings["restoration_channels"]=self.plans
             for name in self.plans:
-                if any(name+" restored" in field.channels for field in self.workspace.fields):
-                    self.status.setText(f"{name} restored already exists. Choose another source channel.")
+                output=output_name(name,self.plans[name])
+                if any(output in field.channels for field in self.workspace.fields):
+                    self.status.setText(f"{output} already exists. Choose another source channel.")
                     return
             self.cache={k:v for k,v in self.cache.items() if k[0]==id(self.field) and k[1] in self.plans
                         and k[2]==json.dumps(self.plans[k[1]],sort_keys=True)}
@@ -480,7 +505,7 @@ class RestoreDialog(W.QDialog):
             self.accept()
             return
         if self.inline:
-            self.inline_image=job.prepared[0].channels[self.active+" restored"]
+            self.inline_image=job.prepared[0].channels[output_name(self.active,self.plans[self.active])]
             self.draw_inline()
             self.status.setText(" ".join(job.warnings) or f"Preview complete for {self.active}.")
             return
@@ -509,7 +534,7 @@ class RestoreDialog(W.QDialog):
         if self.preview_name:
             self.display[self.preview_name]=(self.source_range,self.display_range)
         self.input=self.field.channels[name]
-        self.output=self.preview_field.channels[name+" restored"]
+        self.output=self.preview_field.channels[output_name(name,self.plans[name])]
         self.previous.setEnabled(self.preview_channel.currentIndex()>0)
         self.following.setEnabled(self.preview_channel.currentIndex()<len(self.plans)-1)
         self.raw,self.rendered=self.pairs[name]
@@ -528,10 +553,12 @@ class RestoreDialog(W.QDialog):
         text=f"{cfg['model']} / {cfg['algorithm']}"
         if cfg["algorithm"] in ITERATIVE:
             text+=f" / {cfg['iterations']} iterations"
-        if cfg["algorithm"] in REGULARIZED:
+        if cfg["engine"]==REPLAY:
+            text=f"FLASH 5.4.0 replay / {cfg['algorithm']} / {REPLAY_LABELS[cfg['algorithm']]} only"
+        elif cfg["algorithm"] in REGULARIZED:
             text+=f" / regularization {cfg['regularization']:.3f}"
         count=len(self.plans)
-        text+=f". Add {count} restored "+("channel" if count==1 else "channels")+f" to {len(self.workspace.fields)} fields."
+        text+=f". Add {count} output "+("channel" if count==1 else "channels")+f" to {len(self.workspace.fields)} fields."
         self.status.setText(text+" "+" ".join(self.warnings))
         self.draw()
         C.QTimer.singleShot(0,self.draw)
@@ -563,7 +590,7 @@ class RestoreDialog(W.QDialog):
             limits=self.display.get(name,(self.base_ranges[name],)*2)
             palette=None if self.grey else self.palettes[name]
             paint_image(left,self.field.channels[name],index,limits[0],palette)
-            paint_image(right,self.preview_field.channels[name+" restored"],index,limits[1],palette)
+            paint_image(right,self.preview_field.channels[output_name(name,self.plans[name])],index,limits[1],palette)
         if self.enlarged is not None and self.enlarged.isVisible():
             self.enlarged.sync()
             palette=None if self.grey else self.palette
