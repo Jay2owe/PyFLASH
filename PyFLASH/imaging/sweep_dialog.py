@@ -13,6 +13,7 @@ class SweepDialog(W.QDialog):
         self.resize(800,520)
         self.result=None
         self.source,self.options=workspace.sweep_input()
+        self.filter_result=workspace.sweep_filter()
         layout=W.QVBoxLayout(self)
         form=W.QFormLayout()
         layout.addLayout(form)
@@ -149,6 +150,7 @@ class SweepDialog(W.QDialog):
             def image(result):
                 if cancelled.is_set():
                     raise InterruptedError("Sweep cancelled.")
+                self.filter_result(result)
                 labels=result.labels
                 plane=labels[z] if labels.ndim==3 else labels
                 # Retain display thumbnails only, never the complete volume grid.

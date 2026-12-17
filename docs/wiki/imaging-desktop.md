@@ -47,6 +47,12 @@ In **Pipeline**, choose **Draw ROIs**. A region of interest (ROI) limits which p
 
 Choose **Append to existing** to add areas or to reactivate a saved set. One set is active at a time. **Import ROI zip** accepts one unpositioned ImageJ polygon, freehand region or rectangle per image in field order. Keep **Preview ROIs before saving** selected to check the alignment.
 
+### Count objects that touch the boundary
+
+In **Pipeline → 3D Object Analysis → Settings...**, scroll to **Use Centroid ROI Filtering (Classical)**. New desktop analyses keep the whole object when its centre falls inside the region. The centre is the average horizontal and vertical position across the included slices, rounded to the nearest pixel. An object with its centre outside is excluded even when part of it crosses the boundary.
+
+Turn the option off to cut the image at the boundary before detecting objects. Older saved projects keep this behaviour. With either setting, slices outside the selected range are excluded. Whole-region intensity and foreground fraction use only pixels inside the drawn region.
+
 ## Run a selection
 
 The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. With default settings, adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.

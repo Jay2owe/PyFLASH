@@ -109,6 +109,11 @@ class Objects(W.QDialog):
         self.process=W.QCheckBox("Extract Process Length")
         self.process.setChecked(bool(cfg.get("process")))
         content.addWidget(self.process)
+        self.centroid=W.QCheckBox("Use Centroid ROI Filtering (Classical)")
+        self.centroid.setChecked(w.centroid_roi)
+        content.addWidget(self.centroid)
+        content.addWidget(note("Keep whole objects whose rounded centre lies in the region. "
+                               "Turn off to crop to the region before counting."))
         content.addWidget(heading("Additional analyses"))
         self.profiles=W.QCheckBox("Object Intensity Profiling")
         self.spatial=W.QCheckBox("Run Spatial Analysis")
@@ -157,6 +162,7 @@ class Objects(W.QDialog):
 
     def commit(self,partners,methods,marker,targets,process):
         w=self.w
+        w.centroid_roi=self.centroid.isChecked()
         if partners:
             thresholds={k:[v.value(),b.value()] for k,(_,_,v,b) in self.rows.items()}
             w.advanced["object_comparison"]=dict(primary=self.primary,partners=partners,

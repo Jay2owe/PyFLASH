@@ -100,7 +100,7 @@ def directional(a,b,source,partner,settings):
     return pd.DataFrame(rows) if rows else pd.DataFrame({"Label":pd.Series(dtype=int)})
 
 
-def compare_objects(field,seg,primary,cfg):
+def compare_objects(field,seg,primary,cfg,centroid_roi=False):
     from ObjectSegmentation import segment
     if primary!=cfg["primary"]:
         raise ValueError("Reopen 3D Object Analysis settings for the new detection channel.")
@@ -111,10 +111,13 @@ def compare_objects(field,seg,primary,cfg):
         if key==primary:
             raise ValueError("Select different object channels.")
         data=field.channels[key]
-        if field.roi is not None:
-            data=np.where(field.roi,data,0)
-        labels[key]=segment(data,method="3d_objects_counter_plus",threshold=threshold,
-                            spacing_um=field.spacing_um).labels
+        from .region_filter import split_region,retain_centers
+        crop,area=split_region(field.roi,centroid_roi)
+        if crop is not None:
+            data=np.where(crop,data,0)
+        result=segment(data,method="3d_objects_counter_plus",threshold=threshold,spacing_um=field.spacing_um)
+        retain_centers(result,area)
+        labels[key]=result.labels
     process=cfg.get("process") or {}
     if process:
         nuclear=process["nuclear"]

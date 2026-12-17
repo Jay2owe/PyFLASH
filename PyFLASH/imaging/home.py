@@ -188,7 +188,7 @@ class Home(W.QWidget):
             if ext==".pyflash":
                 project=Project.load(path)
             elif ext==".csv":
-                project=Project(read_manifest(path,channels=None),{"method":"otsu"})
+                project=Project(read_manifest(path,channels=None),{"method":"otsu","centroid_roi":True})
             elif ext in (".tif",".tiff"):
                 subject,ok=W.QInputDialog.getText(self,"Subject","Subject identifier",text=path.stem)
                 if not ok:
@@ -196,7 +196,7 @@ class Home(W.QWidget):
                 condition,ok=W.QInputDialog.getText(self,"Condition","Condition",text="Single field")
                 if not ok:
                     return
-                project=Project([read_tiff(path,subject=subject,condition=condition)],{"method":"otsu"})
+                project=Project([read_tiff(path,subject=subject,condition=condition)],{"method":"otsu","centroid_roi":True})
             else:
                 raise ValueError("Open a .pyflash project, CSV sample sheet or TIFF.")
             self.enter(project,path)

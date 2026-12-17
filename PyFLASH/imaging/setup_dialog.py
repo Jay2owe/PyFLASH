@@ -361,6 +361,21 @@ class Setup(W.QDialog):
         profile=measures.get("profiles") or {}
         if profile.get("channels"):
             measures["profiles"]=dict(profile,channels=[names[k] for k in profile["channels"]])
+        comparison=measures.get("object_comparison")
+        if comparison:
+            from copy import deepcopy
+            c=deepcopy(comparison)
+            c["primary"]=names[c["primary"]]
+            for group in ("partners","thresholds"):
+                c[group]={names[k]:v for k,v in c[group].items()}
+            if c.get("marker"):
+                c["marker"]=names[c["marker"]]
+                c["targets"]=[names[k] for k in c["targets"]]
+            if c.get("process"):
+                process=c["process"]
+                process["nuclear"]=names[process["nuclear"]]
+                process["channels"]=[names[k] for k in process["channels"]]
+            measures["object_comparison"]=c
         spatial=measures.get("spatial")
         if spatial:
             measures["spatial"]=dict(spatial,channel=names[spatial["channel"]],primary=names[spatial["primary"]])

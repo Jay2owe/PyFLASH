@@ -99,10 +99,13 @@ class ImagingResult:
 @segmentation.model_session()
 def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None, macro=None,
                  method="3d_objects_counter_plus", min_size=1, max_size=None,
-                 exclude_xy_edges=False, connectivity=None, output=None, measurements=None, model_options=None):
+                 exclude_xy_edges=False, connectivity=None, output=None, measurements=None, model_options=None,
+                 centroid_roi=False):
     """Measure raw signal inside objects. Each subject contributes once per condition.
 
-    A selected region clips foreground before labelling. Saved label inputs retain
+    By default, a region clips foreground before labelling. Set centroid_roi=True
+    for whole classical objects with a rounded XY centre inside the region.
+    Slice limits still apply before counting. Saved label inputs retain
     identifiers. A subject summary gives equal weight to each field, including
     zero counts. Mean object signal excludes empty fields and reports coverage.
     """
@@ -143,17 +146,20 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
     for f in fields:
         raw=f.channels[signal]
         mask=f.roi
+        from .region_filter import split_region,retain_centers
+        crop,area=split_region(mask,centroid_roi and method not in segmentation.MODELS)
         if labels_only:
-            lab = f.labels if mask is None else np.where(mask,f.labels,0)
+            lab = f.labels if crop is None else np.where(crop,f.labels,0)
             result = segmentation.measure_objects(lab,raw,spacing_um=f.spacing_um)
         else:
             im=macro.run(f.channels[detection],channels=f.channels)
-            if mask is not None:
-                im=np.where(mask,im,0)
+            if crop is not None:
+                im=np.where(crop,im,0)
             if method in segmentation.MODELS:
                 filters.update(model_options or {},roi=mask)
             result=segmentation.segment(im,method=method,spacing_um=f.spacing_um,
                                         intensity=raw,**filters)
+        retain_centers(result,area)
         values=raw if mask is None else raw[mask]
         identity=dict(zip(IDENTITY,f.key))
         results[f.key]=result
@@ -163,7 +169,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         tables.append(table)
         rows.append(dict(**identity,Frame=f.frame,Count=result.count,MeanIntensity=float(values.mean(dtype=float)),
                          IntDen=float(values.sum(dtype=float)),ObjectMean=table.Mean.mean(),
-                         ForegroundFraction=float(result.mask.sum()/values.size),
+                         ForegroundFraction=float((result.mask if mask is None else result.mask[mask]).sum()/values.size),
                          LabelFile=f"labels-{len(rows)+1:04}.tif"))
         records.append(dict(**identity,Frame=f.frame,shape=list(raw.shape),segmentation=result.settings))
     field_table=pd.DataFrame(rows)
@@ -172,7 +178,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         MeanCount=("Count","mean"),MeanIntensity=("MeanIntensity","mean"),
         MeanObjectIntensity=("ObjectMean","mean"),MeanForegroundFraction=("ForegroundFraction","mean"))
     settings=dict(version=__version__,segmentation_version=segmentation.__version__,
-                  detection=None if labels_only else detection,signal=signal,fields=records,
+                  detection=None if labels_only else detection,signal=signal,fields=records,centroid_roi=centroid_roi,
                   macro=macro.to_dict(resolved=True),aggregation="equal_field_means")
     run=ImagingResult(pd.concat(tables,ignore_index=True),field_table,summary,results,settings)
     if measurements:

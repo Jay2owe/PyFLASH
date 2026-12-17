@@ -109,6 +109,7 @@ class Project:
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
                         detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
+                        centroid_roi=self.settings.get("centroid_roi",False),
                         measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity,self.landmarks,self.aggregation)
 
     def save(self, path):
@@ -156,7 +157,7 @@ class Project:
                 raise ValueError("Unknown project format")
             settings=meta["settings"]
             if settings.keys()-{"detection","signal","threshold","method","min_size","max_size",
-                                "exclude_xy_edges","connectivity","measurements","z_range","model_options"}:
+                                "exclude_xy_edges","connectivity","measurements","z_range","model_options","centroid_roi"}:
                 raise ValueError("Unknown project settings")
             settings["macro"]=Macro.from_dict(meta["macro"])
             def read(ref):

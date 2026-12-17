@@ -1016,6 +1016,18 @@ b[2,2,2]=11
 b[1:3,8:11,8:18]=38
 cfg=dict(methods=["volume","centroid","box","inside","fill"],thresholds={"A":[40,50]})
 for first,second in ((a,b),(b,a),(a,b*0)):
+    from PyFLASH.imaging.region_filter import retain_centers
+    from ObjectSegmentation import measure_objects
+    roi=J("ij.gui.Roi")(0,0,5,10)
+    original=image(first)
+    J("flash.pipeline.roi.RegionMask").filterLabelsByCentroid(original,roi)
+    java=np.stack([np.asarray(original.getStack().getProcessor(z+1).getPixels()).reshape(first.shape[1:])
+                   for z in range(first.shape[0])])
+    area=np.zeros(first.shape[1:],bool)
+    area[:10,:5]=True
+    measured=measure_objects(first)
+    retain_centers(measured,area)
+    np.testing.assert_array_equal(measured.labels,java)
     src=C.extractObjects(image(first))
     target=image(second)
     partners=C.extractObjects(target)
@@ -1034,6 +1046,52 @@ for first,second in ((a,b),(b,a),(a,b*0)):
     proc=subprocess.run([sys.executable,"-c",code],capture_output=True,timeout=45,
                         creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     assert proc.returncode==0,proc.stderr.decode(errors="replace")
+
+
+def test_centroid_region(app,tmp_path):
+    from PyFLASH.imaging.fields import Field
+    from PyFLASH.imaging.project import Project
+    a=np.zeros((4,10,12),np.uint16)
+    a[1:3,1:3,1:7]=100  # Centre 3.5 rounds to 4, kept in full
+    a[1:3,6:8,3:9]=100  # Centre 5.5 rounds to 6, rejected
+    a[0,:,:]=100  # Excluded slice would join both objects
+    mask=np.zeros(a.shape[-2:],bool)
+    mask[:,:5]=True
+    field=Field("image","01","A",{"Nuclei":a,"Signal":a},roi=mask)
+    project=Project([field],dict(threshold=50,centroid_roi=True),configuration={"windows":[[2,3]]})
+    w=Workspace()
+    w.load(project,"Boundary")
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    result=w.project().run()
+    assert result.fields.Count.tolist()==[1]
+    labels=result.segmentation[field.key].labels
+    assert np.count_nonzero(labels)==24 and labels[2,1,6]>0
+    assert result.fields.ForegroundFraction.iloc[0]==pytest.approx(.16)
+    sweep=w.thresholds([50,80])
+    assert sweep.table.Count.tolist()==[1,1]
+    assert sweep.table.Foreground.tolist()==[24,24]
+    frozen=project.review(result)
+    path=tmp_path/"retained.pyflash"
+    frozen.save(path)
+    assert np.array_equal(Project.load(path).run().segmentation[field.key].labels,labels)
+    w.pipeline.focus(0)
+    d=w.pipeline.dialog
+    app.processEvents()
+    assert d.centroid.isChecked()
+    d.centroid.click()
+    click(d,"Cancel")
+    assert w.project().settings["centroid_roi"]
+    w.pipeline.focus(0)
+    d=w.pipeline.dialog
+    app.processEvents()
+    d.centroid.click()
+    click(d,"Apply")
+    cropped=w.project().run()
+    assert cropped.fields.Count.tolist()==[2]
+    assert not cropped.segmentation[field.key].labels[:,:,5:].any()
+    w.close()
 
 
 def test_box_geometry():

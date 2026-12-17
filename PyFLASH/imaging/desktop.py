@@ -373,18 +373,27 @@ class Workspace(Tasks,W.QMainWindow):
         data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
         cfg.pop("measurements",None)
         cfg.pop("signal")
-        if f.roi is not None:
-            data=np.where(f.roi,data,0)
+        from .region_filter import split_region
+        crop,_=split_region(f.roi,cfg.pop("centroid_roi",False) and cfg["method"] not in MODELS)
+        if crop is not None:
+            data=np.where(crop,data,0)
         if cfg["method"] in MODELS:
             cfg.update(cfg.pop("model_options"))
             cfg["roi"]=f.roi
         return data,dict(spacing_um=f.spacing_um,**cfg)
 
     def thresholds(self,values):
-        from ObjectSegmentation import sweep
+        from ObjectSegmentation.experiments import _series
         data,cfg=self.sweep_input()
         cfg.pop("threshold")
-        return sweep(data,values,**cfg)
+        return _series(data,values,"threshold",cfg.pop("method"),cfg,self.sweep_filter())
+
+    def sweep_filter(self):
+        from functools import partial
+        from .region_filter import retain_centers,split_region
+        field=self.project().scoped_fields()[self.field.currentIndex()]
+        _,area=split_region(field.roi,self.centroid_roi and self.methods[self.method.currentIndex()] not in MODELS)
+        return partial(retain_centers,area=area)
 
     def sweep_dialog(self):
         from .sweep_dialog import SweepDialog
@@ -426,7 +435,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.message(str(text),True)
 
     def load_demo(self):
-        self.load(Project(demo_data(),dict(threshold=100)),"Synthetic practice data")
+        self.load(Project(demo_data(),dict(threshold=100,centroid_roi=True)),"Synthetic practice data")
 
     def load(self,project,origin,*,root=None):
         if not project.fields:
@@ -456,6 +465,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.region_sets=project.region_sets or {}
         self.intensity_settings=project.intensity
         self.landmarks=dict(project.landmarks or {})
+        self.centroid_roi=cfg.get("centroid_roi",False)
         self.aggregation=project.aggregation
         self.restore_task(cfg)
         self.provenance=project.provenance
@@ -551,7 +561,7 @@ class Workspace(Tasks,W.QMainWindow):
                                             z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
         measurements=self.measurement_options()
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
+            return Project(self.fields,dict(method="labels",centroid_roi=self.centroid_roi,measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       **self.filters.options(),connectivity=self.connectivity)
@@ -559,7 +569,7 @@ class Workspace(Tasks,W.QMainWindow):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
             settings["model_options"]=self.model_settings.options()
-        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
+        return Project(self.fields,dict(settings,centroid_roi=self.centroid_roi,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
 
     def reviewed(self):
         project=self.project()
@@ -633,7 +643,7 @@ class Workspace(Tasks,W.QMainWindow):
                 elif self.stage==2 and self.method.currentIndex() in (0,7):
                     p=_plane(self.processed,z)
                     mask=(p>=self.threshold.value())&(p!=0)
-                    if f.roi is not None:
+                    if f.roi is not None and not self.centroid_roi:
                         mask&=_plane(f.roi,z)
                     windows=(self.configuration or {}).get("windows")
                     if windows:
@@ -782,7 +792,7 @@ class Workspace(Tasks,W.QMainWindow):
             condition,ok=W.QInputDialog.getText(self,"Condition","Condition",text="Single field")
             if ok:
                 self.load(Project([read_tiff(path,subject=subject,condition=condition)],
-                                  {"method":"otsu"}),Path(path).name,root=Path(path).resolve().parent)
+                                  {"method":"otsu","centroid_roi":True}),Path(path).name,root=Path(path).resolve().parent)
         except Exception as exc:
             self.fail(f"Image not loaded. Previous project retained. {exc}")
 
@@ -792,7 +802,7 @@ class Workspace(Tasks,W.QMainWindow):
             return
         try:
             fields=read_manifest(path,channels=None)
-            self.load(Project(fields,{"method":"otsu"}),Path(path).name,root=Path(path).resolve().parent)
+            self.load(Project(fields,{"method":"otsu","centroid_roi":True}),Path(path).name,root=Path(path).resolve().parent)
         except Exception as exc:
             self.fail(f"Sample table not loaded. Previous project retained. {exc}")
 

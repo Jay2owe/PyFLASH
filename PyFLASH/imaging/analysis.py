@@ -61,7 +61,8 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,o
         if object_comparison:
             from .object_comparison import compare_objects
             primary=result.settings.get("detection") or object_comparison["primary"]
-            for number,(source,table) in enumerate(compare_objects(f,seg,primary,object_comparison),1):
+            for number,(source,table) in enumerate(compare_objects(
+                    f,seg,primary,object_comparison,result.settings.get("centroid_roi",False)),1):
                 table.insert(0,"Channel",source)
                 add(f"colocalization_{number}",table)
         if profiles is not None:
