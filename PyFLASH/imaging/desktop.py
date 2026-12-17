@@ -446,11 +446,11 @@ class Workspace(Tasks,W.QMainWindow):
         self.table_name=combo(["Summary","Fields","Objects"])
         self.table_name.currentTextChanged.connect(self.show_table)
         layout.addWidget(self.table_name)
-        self.table=W.QTableWidget()
-        self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        from .result_table import ResultTable
+        self.table=ResultTable()
         self.table.setMinimumHeight(165)
         layout.addWidget(self.table,1)
-        layout.addWidget(note("The preview shows up to 500 rows. Export includes every row, label map and analysis setting."))
+        layout.addWidget(note("Select cells and press Ctrl+C to copy their full values. Export includes all rows, label maps and settings."))
         self.profile_plots=button("Aggregate figures",self.show_profile_figures)
         self.profile_plots.hide()
         layout.addWidget(row(button("Compare groups",self.statistics),self.profile_plots,
@@ -800,16 +800,8 @@ class Workspace(Tasks,W.QMainWindow):
     def show_table(self,*_):
         if self.run_result is None:
             return
-        data=self.current_result().to_dataframe(self.table_name.currentText().lower()).head(500)
-        self.table.clear()
-        self.table.setColumnCount(len(data.columns))
-        self.table.setRowCount(len(data))
-        self.table.setHorizontalHeaderLabels(data.columns.tolist())
-        for i,record in enumerate(data.itertuples(index=False,name=None)):
-            for j,v in enumerate(record):
-                value=f"{v:.5g}" if isinstance(v,float) else str(v)
-                self.table.setItem(i,j,W.QTableWidgetItem(value))
-        self.table.resizeColumnsToContents()
+        data=self.current_result().to_dataframe(self.table_name.currentText().lower())
+        self.table.show_frame(data)
 
     def goto(self,i):
         if not 0<=i<len(self.stages) or (i>=3 and self.run_result is None):

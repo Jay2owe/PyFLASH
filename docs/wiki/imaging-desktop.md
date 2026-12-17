@@ -326,6 +326,8 @@ Choose **Fiji plugin** for the plugin's own tables and optional checks. With the
 
 ![The Fiji plugin's per-object table](imaging-assets/suite-fiji.png)
 
+Scroll through all measured rows. Hover over a rounded number to see its full value. Select a block of cells and press **Ctrl+C** to copy the original values into a spreadsheet.
+
 Use **Save tables...** to save all rows and settings to a new folder. For an unattended export, enter a new **Output** folder and clear **Show result tables** before running. Existing folders are protected.
 
 ## Measure overlap between objects

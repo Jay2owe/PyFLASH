@@ -37,7 +37,9 @@ def test_wizard(tmp_path,monkeypatch):
         win.editor.edit_step(win.editor.steps.item(0))
         win.editor.inputs["sigma"].setValue(1.2)
         win.editor.replace_step()
-        assert win.editor.recipe.steps[0].params["sigma"]==1.2
+        # The demo uses 0.5 micrometres per pixel. Only the editor shows micrometres.
+        assert win.editor.spacing[-1]==.5
+        assert win.editor.recipe.steps[0].params["sigma"]==2.4
         win.editor.undo()
         win.editor.edit_step(win.editor.steps.item(0))
         assert win.editor.inputs["sigma"].value()==.6

@@ -53,6 +53,34 @@ def suite(monkeypatch,tmp_path):
     app.processEvents()
 
 
+def test_browse_late_objects(suite):
+    import tifffile
+    d=suite
+    d.labels[2].clear()
+    labels=np.arange(1,290,dtype=np.uint16).reshape(17,17)
+    cells=np.pad(np.repeat(np.repeat(labels,3,axis=0),3,axis=1),1)
+    for i in (1,2):
+        tifffile.imwrite(f"Cells-{i}.tif",np.roll(cells,i,axis=1))
+    click(d,"Run")
+    assert d.pages.currentIndex()==1,d.status.text()
+    d.selection.setCurrentText("spatial")
+    table=d.table
+    data=d.data["spatial"]
+    assert table.rowCount()==len(data)==578
+    column=data.columns.get_loc("VolumeOverlap")
+    table.setCurrentIndex(table.model().index(576,column))
+    table.setFocus()
+    QTest.keyClick(table,Q.Qt.Key_Down,Q.Qt.ShiftModifier)
+    QTest.keyClick(table,Q.Qt.Key_C,Q.Qt.ControlModifier)
+    values=W.QApplication.clipboard().text().splitlines()
+    assert values==[str(v) for v in data.VolumeOverlap.iloc[-2:]]
+    capture(d,"suite-last-objects")
+    assert table.visualRect(table.currentIndex()).intersects(table.viewport().rect())
+    d.selection.setCurrentText("summary")
+    assert table.rowCount()==len(d.data["summary"])
+    assert not table.selectionModel().hasSelection()
+
+
 def test_compare_maps(suite):
     d=suite
     d.signals[0].setText("Cells-1.tif")

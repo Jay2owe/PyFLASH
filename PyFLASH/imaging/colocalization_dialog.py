@@ -103,9 +103,8 @@ class Colocalization(W.QDialog):
         self.selection=combo([])
         self.selection.currentIndexChanged.connect(self.display)
         result_layout.addWidget(self.selection)
-        self.table=W.QTableWidget()
-        self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
-        self.table.setAlternatingRowColors(True)
+        from .result_table import ResultTable
+        self.table=ResultTable()
         result_layout.addWidget(self.table,1)
         self.status=note("")
         layout.addWidget(self.status)
@@ -294,17 +293,10 @@ class Colocalization(W.QDialog):
 
     def display(self):
         data=self.data[self.selection.currentText()]
-        self.table.clear()
-        self.table.setColumnCount(len(data.columns))
-        self.table.setRowCount(min(len(data),500))
-        self.table.setHorizontalHeaderLabels(data.columns.tolist())
-        for i,record in enumerate(data.head(500).itertuples(index=False,name=None)):
-            for j,v in enumerate(record):
-                self.table.setItem(i,j,W.QTableWidgetItem(f"{v:.6g}" if isinstance(v,float) else str(v)))
-        self.table.resizeColumnsToContents()
+        self.table.show_frame(data)
         pitch=self.settings["spacing_um"]
         unit=" × ".join(map(str,pitch))+" µm" if pitch else "pixels"
-        self.status.setText(f"{len(data)} rows. Preview up to 500. Channel 1 units: {unit}.")
+        self.status.setText(f"{len(data)} rows. Select cells and press Ctrl+C to copy. Channel 1 units: {unit}.")
 
     def save(self):
         folder=W.QFileDialog.getExistingDirectory(self,"Choose parent for new result tables")
