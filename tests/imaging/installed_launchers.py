@@ -66,6 +66,30 @@ def exercise(module):
                 app.processEvents()
                 assert w.preview.turns.isVisible()
                 capture(w,"installed-layout")
+                annotations=w.dialogs["Annotations"]
+                click(next(b for b in w.findChildren(W.QPushButton) if b.text().startswith("Annotations")))
+                ready(w)
+                capture(annotations,"installed-annotations")
+                canvas=annotations.canvas
+                note=dict(canvas.targets)["note"]
+                start=(canvas.origin+note.center()*canvas.scale).toPoint()
+                end=canvas.rect().center()
+                QTest.mousePress(canvas,C.Qt.LeftButton,pos=start)
+                QTest.mouseMove(canvas,end,delay=12)
+                QTest.mouseRelease(canvas,C.Qt.LeftButton,pos=end)
+                ready(w)
+                assert w.fields["snap"].isChecked()
+                moved=dict(canvas.targets)["note"]
+                assert abs(moved.center().x()-canvas.image.width()/2)<2
+                assert abs(moved.center().y()-canvas.image.height()/2)<2
+                capture(annotations,"installed-annotation-center")
+                QTest.keyClick(annotations,C.Qt.Key_Escape)
+                ready(w)
+                assert not w.free_positions
+                QTest.mouseMove(w.preview.viewport(),C.QPoint(4,4))
+                app.processEvents()
+                QTest.mouseMove(w.preview.viewport(),centre+C.QPoint(3,2))
+                app.processEvents()
                 click(next(b for b in w.preview.turns.findChildren(W.QPushButton)
                            if b.toolTip()=="Rotate right"))
                 ready(w)
