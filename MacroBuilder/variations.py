@@ -159,12 +159,15 @@ class TileGrid(W.QListWidget):
             return
         # Fiji's near-square grid, with scrolling for extra tiles or narrow screens.
         cols=min(4,int(np.ceil(np.sqrt(self.count()))))
-        available=self.viewport().size()
+        # A transient scrollbar during relayout must not push the last column
+        # onto a new row and keep the scrollbar there permanently.
+        available=self.maximumViewportSize()
+        usable=available.width()-self.verticalScrollBar().sizeHint().width()-4
         gap=2*self.spacing()
-        cols=min(cols,max(1,available.width()//(218+gap)))
+        cols=min(cols,max(1,usable//(218+gap)))
         rows=min(4,(self.count()+cols-1)//cols)
-        width=max(218,available.width()//cols-gap-1)
-        height=max(158,available.height()//rows-gap-1)
+        width=max(218,usable//cols-gap-1)
+        height=max(132,available.height()//rows-gap-1)
         size=C.QSize(width,height)
         for i in range(self.count()):
             item=self.item(i)

@@ -167,6 +167,12 @@ def test_variations(tmp_path,monkeypatch):
         v.generate_button.click()
         assert len(v.variants)==2,v.info.text()
         capture(v,"swap")
+        for width,height in ((810,570),(1200,790)):
+            v.resize(width,height)
+            app.processEvents()
+            boxes=[v.grid.visualItemRect(v.grid.item(i)) for i in range(3)]
+            assert boxes[0].top()==boxes[1].top()<boxes[2].top(),boxes
+            assert v.grid.viewport().rect().contains(boxes[-1]),boxes
         v.grid.setCurrentRow(2)
         v.use.click()
         assert studio.editor.recipe.steps[0].name=="median"
