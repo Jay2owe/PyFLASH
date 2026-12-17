@@ -194,6 +194,65 @@ def test_region_image_selection(app,tmp_path):
         w.close()
 
 
+def test_region_preview():
+    from PyFLASH.imaging.region_dialog import region_preview
+    for dtype in (np.uint8,np.uint16,np.float32):
+        plane=np.arange(200,dtype=dtype).reshape(10,20)
+        original=plane.copy()
+        preview=region_preview(plane)
+        assert preview.flat[1]==0 and preview.flat[-2]==1
+        assert np.array_equal(plane,original)
+    sparse=np.zeros((20,20),np.uint8)
+    sparse[0,0]=32
+    assert region_preview(sparse)[0,0]==32/255
+    assert not region_preview(np.full((20,20),15,np.uint16)).any()
+    assert not region_preview(np.full((20,20),np.nan,np.float32)).any()
+
+
+def test_preview_java(tmp_path):
+    import subprocess
+    from PyFLASH.imaging.region_dialog import region_preview
+    if not os.getenv("FPB_IMAGEJ_JAR"):
+        pytest.skip("Needs ImageJ")
+    source=tmp_path/"PreviewCheck.java"
+    source.write_text("""
+import ij.plugin.ContrastEnhancer;
+import ij.process.*;
+import java.awt.image.PixelGrabber;
+class PreviewCheck {
+    public static void main(String[] args) throws Exception {
+        for (int auto=0;auto<2;auto++) for (int type=0;type<3;type++) for (int mode=0;mode<4;mode++) {
+            ImageProcessor ip=type==0 ? new ByteProcessor(20,20) :
+                type==1 ? new ShortProcessor(20,20) : new FloatProcessor(20,20);
+            for(int i=0;i<400;i++) {
+                float v=mode==0 ? i%200 : mode==1 ? (i==0 ? 32 : 0) :
+                        mode==2 ? 12 : (i*31)%127;
+                ip.setf(i,type==0 ? v : type==1 ? v*219+100 : v/7-5);
+            }
+            ip.resetMinAndMax();
+            if (auto==1) new ContrastEnhancer().stretchHistogram(ip,1.0);
+            int[] rgb=new int[400];
+            if (!new PixelGrabber(ip.createImage(),0,0,20,20,rgb,0,20).grabPixels())
+                throw new AssertionError();
+            for (int p:rgb) System.out.print((p&255)+" ");
+            System.out.println();
+        }
+    }
+}
+""","utf8")
+    output=subprocess.check_output(["java","-XX:ActiveProcessorCount=2","-Djava.awt.headless=true",
+        "-cp",os.environ["FPB_IMAGEJ_JAR"],str(source)],text=True,timeout=25,
+        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    i=np.arange(400)
+    lines=output.splitlines()
+    assert len(lines)==24
+    for n,line in enumerate(lines):
+        v=(i%200,np.where(i==0,32,0),np.full_like(i,12),i*31%127)[n%4]
+        plane=(v.astype(np.uint8),(v*219+100).astype(np.uint16),v.astype(np.float32)/7-5)[(n//4)%3]
+        result=(region_preview(plane.reshape(20,20),automatic=n>=12)*255).astype(np.uint8)
+        np.testing.assert_array_equal(result.ravel(),np.fromstring(line,sep=" "),err_msg=f"case {n}")
+
+
 def test_orientation_java(tmp_path):
     import subprocess
     from itertools import product

@@ -13,6 +13,43 @@ from .region_orientation import OrientationControls
 from .setup_dialog import number
 
 
+def region_preview(plane,*,automatic=True):
+    """ImageJ Enhance Contrast saturated=1, without normalising source pixels."""
+    byte=plane.dtype.kind=="u" and plane.itemsize==1
+    short=plane.dtype.kind=="u" and plane.itemsize==2
+    data=plane if byte or short else plane.astype(np.float32,copy=False)
+    pixels=data.ravel() if byte or short else data[np.isfinite(data)]
+    if not pixels.size:
+        return np.zeros_like(plane,dtype=float)
+    # Trim whole pixel counts from each tail, without interpolating ranks.
+    if automatic:
+        trim=pixels.size//200
+        end=pixels.size-1-trim
+        ranks=np.partition(pixels,(trim,end))
+        low,high=float(ranks[trim]),float(ranks[end])
+    if automatic and not byte and not short:
+        # FloatStatistics records the lower edge of each of 256 histogram bins.
+        start,stop=float(pixels.min()),float(pixels.max())
+        if stop>start:
+            scale=256/(stop-start)
+            width=(stop-start)/256
+            low,high=(float(np.float32(start+min(255,int((v-start)*scale))*width))
+                      for v in (low,high))
+    if not automatic or high<=low:
+        # ContrastEnhancer leaves the original display range in place.
+        low,high=(0,255) if byte else (float(pixels.min()),float(pixels.max()))
+    delta=data.astype(float)-low
+    if short:
+        levels=np.floor(delta*(256/(high-low+1))+.5)
+    elif high<=low:
+        return np.zeros_like(plane,dtype=float)
+    elif byte:
+        levels=np.floor(256*delta/(high-low))
+    else:
+        levels=np.floor(delta*(255/(high-low))+.5)
+    return np.nan_to_num(levels.clip(0,255),nan=0)/255
+
+
 def dimensions(f):
     return next(iter(f.channels.values())).shape[-2:]
 
@@ -489,6 +526,7 @@ class Regions(OrientationControls,W.QDialog):
         self.position.setText(f"Z  {self.slice.minimum()}–{self.slice.maximum()}" if self.maximum.isChecked()
                               else f"Z  {self.slice.value()} / {self.slice.maximum()}")
         a=self.display_plane()
+        display=None
         if self.contrast.isChecked():
             lo,hi=self.low.value(),self.high.value()
             if lo>=hi:
@@ -496,13 +534,10 @@ class Regions(OrientationControls,W.QDialog):
                 lo,hi=self.manual.get(self.drawing_channel,(a.min(),a.max()))
             else:
                 self.manual[self.drawing_channel]=(lo,hi)
-        elif self.adjust.currentIndex()==1:
-            lo,hi=(0,np.iinfo(a.dtype).max) if a.dtype.kind in "ui" else (0,1)
         else:
-            lo,hi=np.percentile(a,[.5,99.5])
-            if hi<=lo:
-                lo,hi=a.min(),a.max()
-        display=np.clip((a.astype(float)-lo)/max(float(hi)-float(lo),1e-10),0,1)
+            display=region_preview(a,automatic=self.adjust.currentIndex()==0)
+        if display is None:
+            display=np.clip((a.astype(float)-lo)/max(float(hi)-float(lo),1e-10),0,1)
         from .setup_dialog import COLORS
         style=(self.w.configuration or {}).get("channels",{}).get(self.drawing_channel,{})
         color=style.get("color","Gray")
