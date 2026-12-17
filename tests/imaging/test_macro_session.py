@@ -326,3 +326,47 @@ def test_batch_bioformats_selected_series(tmp_path,monkeypatch):
     assert pixels.shape==(2,3,4,5)
     np.testing.assert_array_equal(pixels[0],8)
     np.testing.assert_array_equal(pixels[1],9)
+
+
+def test_editor_image_picker(session,tmp_path,monkeypatch):
+    from MacroBuilder.desktop import Studio
+    from PIL import Image
+    raw=np.arange(48*64,dtype=np.uint8).reshape(48,64)
+    bitmap=tmp_path/"input.png"
+    Image.fromarray(raw).save(bitmap)
+    session.select(bitmap)
+    np.testing.assert_array_equal(session.image,raw)
+    w=Studio()
+    w.show()
+    W.QApplication.processEvents()
+    try:
+        current=bitmap
+        monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(current),""))
+        click(w,"Open image")
+        np.testing.assert_array_equal(w.input,raw)
+        current=tmp_path/"sample.ome.tif"
+        data=np.stack([raw,255-raw])
+        with tifffile.TiffWriter(current,ome=True) as out:
+            out.write(raw[:10],metadata={"axes":"YX"})
+            out.write(data,metadata={"axes":"CYX"},photometric="minisblack")
+        monkeypatch.setattr(W.QInputDialog,"getItem",lambda *args:(args[3][-1],True))
+        monkeypatch.setattr(W.QInputDialog,"getText",lambda *args,**kwargs:("Partner",True))
+        click(w,"Add channel")
+        np.testing.assert_array_equal(w.channels["Partner"],data[1])
+        current=tmp_path/"bad.png"
+        Image.fromarray(raw[:12]).save(current)
+        click(w,"Add channel")
+        assert "same dimensions" in w.status.text()
+        np.testing.assert_array_equal(w.input,raw)
+        current=tmp_path/"sample.ome.tif"
+        monkeypatch.setattr(W.QInputDialog,"getItem",lambda *args:("",False))
+        click(w,"Open image")
+        assert list(w.channels)==["Partner"]
+        monkeypatch.setattr(W.QInputDialog,"getItem",lambda *args:(args[3][-1],True))
+        click(w,"Open image")
+        assert list(w.channels)==["C1","C2"]
+        w.primary.setCurrentText("C2")
+        np.testing.assert_array_equal(w.input,data[1])
+        capture(w,"editor-series")
+    finally:
+        w.close()

@@ -1,8 +1,7 @@
 """Standalone Macro Builder session and workflow launcher."""
 from pathlib import Path
 import json
-import numpy as np
-import tifffile
+from .image_selection import ImageSelection, EXTENSIONS, FILTER, CONTAINERS
 from qtpy import QtCore as C, QtGui as G, QtWidgets as W
 from . import Macro, demo_data, read_image
 from .desktop import Studio
@@ -71,10 +70,9 @@ def needs_channels(recipe):
                or needs_channels(step.branch) for step in recipe.steps if step.branch is not None and step.included)
 
 
-CONTAINERS=".lif .czi .nd2 .oib .oif .lsm .zvi .ome .ims .vsi .lei .mvd2 .mrxs .svs .scn".split()
 
 
-class Session(W.QWidget):
+class Session(W.QWidget,ImageSelection):
     def __init__(self,image=None):
         super().__init__()
         self.setWindowTitle("Macro Builder")
@@ -208,49 +206,23 @@ class Session(W.QWidget):
             action.setEnabled(bool(self.recipe.steps))
         self.tiles[-1].setEnabled(self.settings.contains("last"))
 
-    def read_series(self,path):
-        from .containers import read_container
-        shapes=read_container(path)
-        ix=0
-        if len(shapes)>1:
-            choices=[f"{i+1}   {x} × {y}   C {c}   Z {z}   T {t}" for i,(t,z,c,y,x) in enumerate(shapes)]
-            choice,ok=W.QInputDialog.getItem(self,"Select image","Series",choices,0,False)
-            if not ok:
-                return
-            ix=choices.index(choice)
-        frame=1
-        if shapes[ix][0]>1:
-            frame,ok=W.QInputDialog.getInt(self,"Select time point","Frame",1,1,shapes[ix][0])
-            if not ok:
-                return
-        stack=read_container(path,ix,frame-1)
-        channels={f"C{i}":read_image(a[0] if len(a)==1 else a) for i,a in enumerate(stack,1)}
-        return channels,f"{path.name}   Series {ix+1}   T {frame}"
-
     def select(self,image):
         channels={}
         name="Practice stack" if image is None else "Current image"
         if isinstance(image,(str,Path)):
             path=Path(image)
             if path.is_dir():
-                files=sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in [".tif",".tiff",*CONTAINERS])
+                files=sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS)
                 if not files:
                     raise ValueError("No supported images in this folder.")
                 choice,ok=W.QInputDialog.getItem(self,"Select image","File",[p.name for p in files],0,False)
                 if not ok:
                     return
                 path=path/choice
-            if path.suffix.lower() in CONTAINERS:
-                selected=self.read_series(path)
-                if selected is None:
-                    return
-                channels,name=selected
-                array=channels["C1"]
-            else:
-                selected=self.read_tiff(path)
-                if selected is None:
-                    return
-                array,channels,name=selected
+            selected=self.select_image(path)
+            if selected is None:
+                return
+            array,channels,name=selected
             self.settings.setValue("last",str(image))
         else:
             array=demo_data() if image is None else read_image(image)
@@ -267,48 +239,13 @@ class Session(W.QWidget):
         self.progress.setFormat("Idle")
         self.update_actions()
 
-    def read_tiff(self,path):
-        name=path.name
-        channels={}
-        with tifffile.TiffFile(path) as tif:
-            series=tif.series[0]
-            if len(tif.series)>1:
-                items=[f"{i+1}   {s.name}   {s.shape}" for i,s in enumerate(tif.series)]
-                choice,ok=W.QInputDialog.getItem(self,"Select image","Series",items,0,False)
-                if not ok:
-                    return
-                series=tif.series[items.index(choice)]
-                name+=f" / {items.index(choice)+1}"
-            axes=series.axes
-            if "T" in axes:
-                t=axes.index("T")
-                frame,ok=W.QInputDialog.getInt(self,"Select time point","Frame",1,1,series.shape[t])
-                if not ok:
-                    return
-                name+=f"   T {frame}"
-                pixels=np.take(series.asarray(),frame-1,axis=t)
-                axes=axes.replace("T","")
-            else:
-                pixels=series.asarray()
-            if axes in ("CYX","CZYX","ZCYX"):
-                data=np.moveaxis(pixels,axes.index("C"),0)
-                channels={f"C{i}":read_image(a) for i,a in enumerate(data,1)}
-                array=channels["C1"]
-            elif axes in ("YX","ZYX","QYX","IYX"):
-                array=read_image(pixels)
-            else:
-                raise ValueError(f"Choose a grayscale TIFF or channel stack. Found {axes}.")
-        return array,channels,name
-
     def open_folder(self):
         path=W.QFileDialog.getExistingDirectory(self,"Select a folder of images")
         if path:
             self.try_select(path)
 
     def open_image(self):
-        patterns=" ".join("*"+ext for ext in CONTAINERS)
-        path=W.QFileDialog.getOpenFileName(self,"Open image or container","",
-                                           f"Images (*.tif *.tiff {patterns})")[0]
+        path=W.QFileDialog.getOpenFileName(self,"Open image or container","",FILTER)[0]
         if path:
             self.try_select(path)
 

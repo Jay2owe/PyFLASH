@@ -4,11 +4,12 @@ from qtpy import QtWidgets as W, QtCore as C, QtGui as G
 from . import demo_data, read_image, run_pipeline, Macro
 from .editor import MacroEditor, button, row, note
 from .display import DisplayDialog, LargeView, paint_image, read_luts
+from .image_selection import ImageSelection, FILTER
 
 _windows=set()
 
 
-class Studio(W.QWidget):
+class Studio(W.QWidget,ImageSelection):
     applied=C.Signal()
 
     def __init__(self,image=None,*,embedded=False,managed=False):
@@ -40,7 +41,7 @@ class Studio(W.QWidget):
         if embedded:
             left.addWidget(self.name)
         else:
-            left.addWidget(row(self.name,button("Open TIFF",self.open_file),button("Practice",lambda:self.load(None))))
+            left.addWidget(row(self.name,button("Open image",self.open_file),button("Practice",lambda:self.load(None))))
         self.raw,self.result=W.QLabel(),W.QLabel()
         for view in (self.raw,self.result):
             view.setAlignment(C.Qt.AlignCenter)
@@ -165,18 +166,37 @@ class Studio(W.QWidget):
         self.process()
 
     def open_file(self):
-        p=W.QFileDialog.getOpenFileName(self,"Open grayscale TIFF","","TIFF (*.tif *.tiff)")[0]
+        p=W.QFileDialog.getOpenFileName(self,"Open image or container","",FILTER)[0]
         if p:
             try:
-                self.load(p)
+                selected=self.select_image(p)
+                if selected is None:
+                    return
+                array,channels,name=selected
+                palettes=read_luts(p)
+                self.load(array)
+                self.palettes=palettes
+                self.name.setText(name)
+                self.channels=channels
+                self.primary.addItems(list(channels))
+                self.editor.set_channels(channels)
+                self.process()
             except Exception as exc:
                 self.status.setText(str(exc))
 
     def add_channel(self):
-        p=W.QFileDialog.getOpenFileName(self,"Open aligned channel","","TIFF (*.tif *.tiff)")[0]
+        p=W.QFileDialog.getOpenFileName(self,"Open aligned channel","",FILTER)[0]
         if p:
             try:
-                a=read_image(p)
+                selected=self.select_image(p)
+                if selected is None:
+                    return
+                a,channels,name=selected
+                if len(channels)>1:
+                    label,ok=W.QInputDialog.getItem(self,"Select aligned channel",name,list(channels),0,False)
+                    if not ok:
+                        return
+                    a=channels[label]
                 if a.shape!=self.input.shape:
                     raise ValueError("Use a channel with the same dimensions")
                 key,ok=W.QInputDialog.getText(self,"Branch channel","Name",text=Path(p).stem)
