@@ -25,6 +25,9 @@ The regression test `test_draft_and_repeat_export` in FigurePanelBuilder exercis
 
 ## Analysis and results
 
+Installed build 726ffde (20261217-140441-3f9fbc12) passed the [direct map workflow](../test_map_dialog.py). On three synthetic maps, Python and Object Colocalization Suite 0.1.1 agreed across six directions for the six object methods' summary means, sample deviations and percentages, plus 24 objects' overlap, shared pixels, partner and centroid matches. Five maps produced 80 native object rows. Both intensity workflows ran, including the Java region input. The intensity numbers were not compared across engines. Native region support, active Fiji selections and remembering previous file choices remain open.
+
+
 Installed build d4b9b76 (20261217-133402-82a2f1ef) exercised FLASH Home through folder pairing, Back, profile settings, measurement and export. Compared defaults with Object_Intensity_Profiling.batchDialog and OipConfig. Checked missing and duplicate files, existing output protection, two channels and whole-valued float label maps on synthetic images. The batch uses PyFLASH tables and loads all fields into memory. Large folder runs remain outside this check.
 
 Installed build 4991a18 (20261217-134329-9fb6bbeb) exercised both individual input routes using the downloadable practice files, with and without automatic export. Project reload retained the selected label and region name. The [live Java comparison](../test_profile_roi.py) checked all label pixels, retained IDs and raw and normalised radial profiles against Object Intensity Profiling 0.3.1 on a three-slice synthetic stack. Inputs included overlaps, a polygon, ovals, rectangles, positioned selections and a half-pixel centre. Composite and spline areas and Fiji's open-window picker remain outside this implementation.

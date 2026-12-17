@@ -252,6 +252,41 @@ This shortcut uses each sample name as both image and subject, with one conditio
 
 A missing value (`nan`) means no assignment. Check **Profiles** for empty bins and check **Minimum texture voxels** for small objects. On a single plane the third principal axis has no depth variation, so only its central bin contains samples. Use **Profile_class_means** to compare the normalized curves of assigned objects.
 
+## Compare existing label maps
+
+[Download the five-channel practice set](imaging-assets/colocalization-practice.zip). Extract the outer archive. Each **Cells** image contains four numbered objects. The matching **Signal** image holds the raw intensities.
+
+1. Choose **FLASH Home → Object Colocalization Suite...**. Under **Labels**, choose `Cells-1.tif`, `Cells-2.tif` and `Cells-3.tif`, in that order. Leave **Intensity** blank. Each object keeps its original positive integer identifier. Zero is background.
+2. Keep **Python** selected and **Volume overlap** at 30%. Choose **Run**.
+
+![Three labelled images ready for comparison](imaging-assets/suite-input.png)
+
+3. In **spatial**, read **Source Channel**, **Target Channel** and **Label** together. Object 1 in Cells-1 shares 56 of its 64 pixels with object 11 in Cells-2. **VolumeOverlap** is 87.5%, so **OverlapPass** is true. The **pairs** table lists each overlapping pair separately.
+
+![Object identifiers and shared pixels in the spatial table](imaging-assets/suite-objects.png)
+
+4. Switch to **summary**. Each row describes one direction. The centroid coincidence column (`cpc % Coincident`) shows the percentage of source centres inside a target object. All four Cells-1 centres lie inside Cells-2 objects. Only three of the four Cells-2 centres lie inside Cells-1 objects. The reverse direction therefore reads 75%.
+
+![Six directed comparisons for three channels](imaging-assets/suite-summary.png)
+
+### Change methods or add channels
+
+Choose **Back** to keep your inputs. Add `Cells-4.tif` and `Cells-5.tif` to compare all five channels. Choose **Methods... → Object colocalization → OK** to add distance, bounding box, containment and Jaccard/Dice measurements. Adjust the enabled thresholds and run again. The five practice channels produce 20 directions and 80 object rows.
+
+![Object colocalization preset and selected methods](imaging-assets/suite-methods.png)
+
+For intensity comparisons, use the first three label images again and supply `Signal-1.tif`, `Signal-2.tif` and `Signal-3.tif` in the matching rows. Choose **Methods... → Intensity colocalization → OK** and **Run**. Read **whole** for the whole-image comparison and **spatial** for individual objects. Pearson correlation for the first pair is approximately 0.7693.
+
+![Whole-image intensity measurements](imaging-assets/suite-whole.png)
+
+### Use the installed Fiji plugin
+
+Choose **Fiji plugin** for the plugin's own tables, ImageJ region files and optional checks. With the three label images and the **Object colocalization** preset, **per-object** shows the same source and target identifiers. To restrict whole-image intensity measurements to the practice region, supply the three matching intensity images and choose the intact `Tissue.zip` under **Region**. Select **Intensity colocalization** and run again.
+
+![The Fiji plugin's per-object table](imaging-assets/suite-fiji.png)
+
+Use **Save tables...** to save all rows and settings to a new folder. For an unattended export, enter a new **Output** folder and clear **Show result tables** before running. Existing folders are protected.
+
 ## Measure overlap between objects
 
 In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the primary channel and select **Signal** as a partner. Use **10** for the Signal detection threshold. Choose **Loose (10%)**, **Standard (30%)** or **Strict (60%)** to set **Coloc %** for all channels together. Editing one row lets you use different thresholds per channel. Start with **Standard** for this example. Select the three bounding-box options and set **BB Coloc %** to **65** for Signal. Choose **Apply**, then **Run**.
