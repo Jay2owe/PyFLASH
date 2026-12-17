@@ -12,7 +12,7 @@ Keep the synthetic images selected for this tutorial. In **Images**, choose **Co
 
 ![Select images, task and channels](imaging-assets/inputs.png)
 
-For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs path, subject and condition columns. Select each field above the preview and check its channels, depth and spacing. Use **Orient, calibrate or prepare images** before drawing.
+For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs path, subject and condition columns. Select each field above the preview and check its channels, depth and spacing. Use **Orient, calibrate or prepare images** for a whole batch. To turn one field, use the orientation buttons while drawing.
 
 ## Create a project from folders
 
@@ -153,13 +153,26 @@ The selected slices intersect any region you drew. Image preparation still uses 
 
 In **Pipeline**, choose **Draw ROIs**. A region of interest (ROI) limits which pixels contribute to measurements.
 
-1. Choose **Create new**, name the set **Left** and select the detection channel. **Image Adjustment** controls the display only. If you restricted slices, choose **Selected z-slices** to draw on those planes.
+1. Choose **Create new**, name the set **Left** and select the detection channel. **Image Adjustment** controls the display only. If you restricted slices, choose **Selected z-slices** to draw on those planes. **Max projection** shows the brightest value at each pixel over that range. Clear it to inspect one plane. **Grey LUT** switches a coloured channel to grey. **Adjust Brightness/Contrast** changes only the preview.
 2. To measure distances as well, select **Draw Line Set** and name your reference line. Choose **Next**. With multiple images, choose **Select all** and **Draw** for this example.
 3. Click around the top left object in each practice image. **Undo point** removes the last vertex. **Add region** lets you outline a second area. The yellow areas count as a single combined region for that image. If you enabled a line set, switch to **Reference line** and click at least two points.
 
 ![A yellow polygon encloses one object and the blue line marks the reference](imaging-assets/regions-drawn.png)
 
 4. Choose **Next** for each image and **Apply** on the last. With the default counter settings, expect one object per image if you enclosed only the top left object. Select **Line Distance Analysis** to include distances. **Save project** keeps the named sets.
+
+### Rotate or flip a field while drawing
+
+Choose **Rotate left**, **Rotate right**, **Flip horizontal** or **Flip vertical**. Each rotation is 90 degrees. Flips are applied after rotation. Existing outlines and reference lines move with the pixels. **Reset** restores the orientation at the start of this drawing session.
+
+![A quarter turn with a yellow outline and blue line on the green channel, projected over slices 2 to 4](imaging-assets/region-orientation.png)
+
+- **Repeat last** copies the last correction onto this field. **+ Save...** names a correction. Choose its name and **Use preset** to apply it again.
+- **All images** applies the current orientation to fields as you first open them. **All LH images** or **All RH images** limits it to the current hemisphere. LH means left hemisphere and RH means right hemisphere.
+- **All, mirror L↔R** adds a horizontal flip for the opposite hemisphere. For example, after rotating a left field clockwise, the next right field rotates clockwise and then flips horizontally. Fields with no known side get the rotation without the additional flip. Hemisphere controls require a known side on the current field.
+- **This image** ends the rule. Previously visited fields retain their corrections. Return with **Back** to adjust them individually.
+
+Choose **Apply** on the last field, then **Save project** to keep the corrected images and presets. **Cancel** discards this drawing session. The original source files stay unchanged.
 
 ### Draw different regions on different channels
 
