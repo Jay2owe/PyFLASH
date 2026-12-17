@@ -12,7 +12,22 @@ objects = seg.objects_counter_3d_plus(volume, threshold=100, spacing_um=(2, .5, 
 print(objects.count, objects.measurements["Volume (micron^3)"].tolist())
 ```
 
-Expect one object of 150 cubic micrometres. For pre-labelled integer data call `measure_objects(labels, intensity)`. Input axes are ZYX or YX. Use `objects.labels`, `objects.centroids` and `objects.to_dataframe()` for measurements and `objects.save_labels("labels.tif")` for a new file. The counter currently covers connected components, size, XY edge filtering and basic measurements. Additional Counter+ filters require separate validation.
+Expect one object of 150 cubic micrometres. For pre-labelled integer data call `measure_objects(labels, intensity)`. Input axes are ZYX or YX. Use `objects.labels`, `objects.centroids` and `objects.to_dataframe()` for measurements and `objects.save_labels("labels.tif")` for a new file. To measure a second channel, pass its aligned pixel array as `intensity`. The counter uses the detection image when you omit it.
+
+## Inspect object shape and intensity
+
+Using the practice volume above, request the morphology group and read one row per object.
+
+```python
+objects = seg.objects_counter_3d_plus(
+    volume, threshold=100, spacing_um=(2, .5, .5), extended="morphology"
+)
+table = objects.to_dataframe()
+print(table[["Label", "Voxels", "Min", "Max", "StdDev", "surface_voxels"]])
+print(table[["sphericity", "compactness", "elongation", "feret_diameter_max"]])
+```
+
+The 300 voxels all have intensity 100, so the population standard deviation is zero. Shape measurements use the Counter+ weighted voxel surface for sphericity and compactness. Elongation uses calibrated principal axes and is undefined for flat objects. The maximum Feret estimate uses 13 directions through voxel centres and is in micrometres with calibration or pixels without it. For label maps use `seg.measure_objects(labels, intensity, extended="morphology")`.
 
 ## Segment using trained models
 

@@ -636,8 +636,9 @@ Running a batch adds separate channels labelled **FLASH 5.4.0 input copy** or **
 
 Under **Objects**, choose **Extended measurements…** and tick the groups you need. Leave both limits blank to add columns without excluding objects.
 
-![Three groups of optional object measurements](imaging-assets/extended.png)
+![Four groups of optional object measurements](imaging-assets/extended.png)
 
+- **Object shape, size and intensity** adds shape measurements and a field summary. Filter on size, surface, shape or signal. Choose the measurement channel under **Images → Measure intensity in**.
 - **Fractal complexity** measures how the object's footprint fills space and how unevenly it is distributed. It combines all slices into one XY projection.
 - **Composite shape indices** describe ramification, surface roughness, process burden, polarity and the relationship between span and volume. Objects smaller than eight voxels have missing indices.
 - **Arborization and Sholl measurements** count skeleton branches, junctions, endpoints and voxels. Sholl analysis counts crossings of shells spaced 5 µm apart around the object's centre. It needs a calibrated stack.
@@ -645,6 +646,20 @@ Under **Objects**, choose **Extended measurements…** and tick the groups you n
 To keep only objects with a measurable skeleton, scroll to **Skeleton voxels**, enter **1** under **Minimum** and select **Use Settings**. Check **Preview** before choosing **Measure all fields**. Limits include both endpoints. A missing measurement fails an active limit, so leave Sholl limits blank for uncalibrated images.
 
 ![Skeleton voxel minimum of one and no upper limit](imaging-assets/extended-limits.png)
+
+### Read the object statistics and field means
+
+With the practice images, choose **Object shape, size and intensity** and leave its limits blank. Choose **Use Settings → Measure all fields**, then open **Results**.
+
+- **Objects** gives one row per retained object. **Min**, **Max** and **StdDev** are the minimum, maximum and population standard deviation of the raw measurement channel within that object.
+- **Morphology** gives one row per field and region. The first field has two objects with mean intensities of 31 and 32. Their **MeanObjectIntensity** is 31.5. **MeanMaxIntensity** averages the individual peaks. A field with no retained objects has count zero and undefined means. Scroll right for units, channels and detection settings. **Export results** saves the table as `morphology.csv`.
+- **Summary** groups fields by subject. Use it when each subject should count once.
+
+![The six practice fields with counts, mean shape measurements and intensities](imaging-assets/morphology-table.png)
+
+To try an inclusive filter, return to **Objects → Extended measurements**. Set both **Max intensity** limits to **31**. Choose **Use Settings → Preview** on the first field. Only the object whose peak equals 31 remains. Clear both limits to keep all objects again.
+
+**Sphericity** uses the weighted surface of the voxel grid. **Compactness** is its cube. **Elongation** compares the longest and shortest principal axes and is undefined for flat objects. **Max Feret diameter** estimates the longest span between voxel centres along 13 directions. Its unit is micrometres with calibration and pixels otherwise. **Surface voxels** counts voxels with an exposed face.
 
 ## Compare settings on one field
 
