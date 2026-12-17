@@ -58,10 +58,17 @@ def snapshot_summary(project):
     return "   ·   ".join([images,*stages])
 
 
-def remember(path,project=None):
+def remember(path,project=None,*,previous=None):
     path=Path(path).resolve()
     rows=recent()
-    match=next((r for r in rows if Path(r["path"])==path),dict(path=str(path),label=path.stem))
+    match=next((r for r in rows if Path(r["path"])==path),None)
+    if previous is not None:
+        moved=next((r for r in rows if Path(r["path"])==previous),None)
+        rows=[r for r in rows if r is not moved]
+        if moved:
+            match=dict(moved,path=str(path))
+    if match is None:
+        match=dict(path=str(path),label=path.stem)
     match['opened_at']=int(time.time())
     match.pop("summary",None)
     if project is not None and path.suffix.lower()==".pyflash":

@@ -14,6 +14,12 @@ from .series_table import SeriesTable
 FORMATS=(".tif",".tiff",*CONTAINERS,".ics",".ids")
 
 
+def recent_projects():
+    from .home import recent
+    return [(r["label"],Path(r["path"])) for r in recent()
+            if Path(r["path"]).suffix.lower()==".pyflash"]
+
+
 class Builder(W.QDialog):
     def __init__(self,home):
         super().__init__(home)
@@ -33,10 +39,10 @@ class Builder(W.QDialog):
         form.addRow("Project name",self.name)
         form.addRow("Output root",row(self.root,button("Browse...",self.browse)))
         box.addWidget(row(button("Add folder...",self.folder),button("Add files...",self.files),
-                          button("Remove selected",self.remove),button("Review next",self.review),
-                          button("Open sample sheet...",self.sheet)))
+                          button("Open project...",self.choose_project),button("Open recent...",self.choose_recent),
+                          button("Open sample sheet...",self.sheet),button("Remove selected",self.remove)))
         box.addWidget(row(button("Import roster...",self.import_roster),button("Export roster...",self.export_roster),
-                          button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
+                          button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis),button("Review next",self.review)))
         box.addWidget(note("Drop files or folders here. Right-click selected rows to edit them together. "
                            "Unticked rows keep their names and labels. Only ticked images are saved for analysis."))
         self.series_hint=note("Click a file arrow to show its series. Untick the file to clear all series. Shift-click to select a range within a file.")
@@ -333,6 +339,82 @@ class Builder(W.QDialog):
                         cell.setData(Q.Qt.UserRole,bool(value.strip()))
                 self.refresh()
 
+    def choose_project(self):
+        path=next((p for _,p in recent_projects() if p.is_file()),None)
+        chosen=W.QFileDialog.getOpenFileName(self,"Open FLASH project",
+            str(path) if path else self.root.text(),"Project (*.pyflash)")[0]
+        if chosen:
+            self.switch_project(Path(chosen))
+
+    def choose_recent(self):
+        entries=recent_projects()
+        if not entries:
+            self.status.setText("No recent projects yet. Choose Open project... to browse.")
+            return
+        picker=W.QDialog(self)
+        picker.setWindowTitle("Open recent")
+        picker.resize(min(680,self.width()-32),min(380,100+36*len(entries)))
+        box=W.QVBoxLayout(picker)
+        projects=W.QListWidget()
+        projects.setTextElideMode(Q.Qt.ElideMiddle)
+        for label,path in entries:
+            suffix="" if path.is_file() else "  (missing)"
+            item=W.QListWidgetItem(f"{label}  —  {path}{suffix}")
+            item.setToolTip(str(path))
+            projects.addItem(item)
+        projects.setCurrentRow(0)
+        projects.itemActivated.connect(lambda *_:picker.accept())
+        box.addWidget(projects)
+        controls=W.QDialogButtonBox(W.QDialogButtonBox.Open|W.QDialogButtonBox.Cancel)
+        controls.accepted.connect(picker.accept)
+        controls.rejected.connect(picker.reject)
+        box.addWidget(controls)
+        try:
+            if picker.exec()!=W.QDialog.Accepted or projects.currentRow()<0:
+                return
+            _,path=entries[projects.currentRow()]
+        finally:
+            picker.deleteLater()
+        if path.is_file():
+            self.switch_project(path)
+            return
+        if W.QMessageBox.question(self,"Recent project moved",
+                f"Could not find {path}. Locate the moved project now?",
+                W.QMessageBox.Yes|W.QMessageBox.No,W.QMessageBox.No)!=W.QMessageBox.Yes:
+            return
+        folder=next((p for p in path.parents if p.is_dir()),Path.home())
+        chosen=W.QFileDialog.getOpenFileName(self,"Locate project",str(folder),"Project (*.pyflash)")[0]
+        if chosen:
+            self.switch_project(Path(chosen),previous=path)
+
+    def switch_project(self,path,previous=None):
+        from .home import remember
+        from .project import Project
+        # Stage the entire replacement before touching the visible table or its unsaved edits.
+        candidate=None
+        try:
+            project=Project.load(path)
+            candidate=Builder(self.home)
+            candidate.restore(project,path)
+            if (self.table.rowCount() or self.axes or self.name.text().strip() or self.root.text().strip()):
+                choice=W.QMessageBox.question(self,"Replace current draft?",
+                    f"Open {path.name} in the builder? Unsaved changes to this draft will be lost.",
+                    W.QMessageBox.Yes|W.QMessageBox.No,W.QMessageBox.No)
+                if choice!=W.QMessageBox.Yes:
+                    candidate.deleteLater()
+                    return
+            remember(path,project,previous=previous)
+        except Exception as exc:
+            if candidate is not None:
+                candidate.deleteLater()
+            self.status.setText(f"Project not loaded. {exc}")
+            return
+        candidate.setGeometry(self.geometry())
+        self.home.builder=candidate
+        self.accept()
+        candidate.open()
+        self.deleteLater()
+
     def browse(self):
         path=W.QFileDialog.getExistingDirectory(self,"Output root",self.root.text())
         if path:
@@ -361,7 +443,14 @@ class Builder(W.QDialog):
             event.acceptProposedAction()
 
     def dropEvent(self,event):
-        self.add([u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()])
+        paths=[Path(u.toLocalFile()) for u in event.mimeData().urls() if u.isLocalFile()]
+        if any(path.suffix.lower()==".pyflash" for path in paths):
+            if len(paths)!=1:
+                self.status.setText("Drop one project at a time, separately from image files.")
+                return
+            self.switch_project(paths[0])
+        else:
+            self.add(paths)
         event.acceptProposedAction()
 
     def add(self,paths):

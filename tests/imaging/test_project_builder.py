@@ -261,6 +261,84 @@ def test_restore_excluded_series(app,tmp_path,monkeypatch):
     h.close()
 
 
+def test_switch_project(app,tmp_path,monkeypatch):
+    from qtpy.QtTest import QTest
+    from qtpy import QtGui as G
+    monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"recent.ini"),Q.QSettings.IniFormat))
+    folder=tmp_path/"Fields"
+    folder.mkdir()
+    h=home.Home()
+    h.show()
+    click(h,"+ New project")
+    d=h.builder
+    click(d,"Open recent...")
+    assert "No recent" in d.status.text()
+    one=folder/"Original.pyflash"
+    two=folder/"Second.pyflash"
+    project=Project(demo_data(),{"method":"otsu","centroid_roi":True})
+    project.save(one)
+    Project(project.fields[:2],project.settings).save(two)
+    home.remember(one,project)
+    home.remember(two)
+    moved=folder/"Moved.pyflash"
+    two.rename(moved)
+    d.name.setText("Unfinished")
+    def choose(parent,title,start,pattern):
+        assert Path(start)==one
+        return str(one),""
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",choose)
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *args:W.QMessageBox.No)
+    click(d,"Open project...")
+    assert d.isVisible() and d.name.text()=="Unfinished"
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *args:W.QMessageBox.Yes)
+    click(d,"Open project...")
+    d=h.builder
+    assert d.isVisible() and d.table.rowCount()==6
+    d.table.item(0,4).setText("Changed")
+    d.insert_axis("Treatment")
+    bad=folder/"Invalid.pyflash"
+    bad.write_bytes(b"not an archive")
+    d.switch_project(bad)
+    assert "not loaded" in d.status.text() and d.table.item(0,4).text()=="Changed"
+    def picker(index):
+        def select():
+            modal=app.activeModalWidget()
+            listing=modal.findChild(W.QListWidget)
+            if index is None:
+                modal.reject()
+                return
+            listing.setCurrentRow(index)
+            capture(modal,"open-recent",sizes=((680,172),))
+            QTest.keyClick(listing,Q.Qt.Key_Return)
+        Q.QTimer.singleShot(50,select)
+        click(d,"Open recent...")
+    picker(None)
+    assert h.builder is d and d.isVisible()
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(bad),""))
+    picker(1)
+    assert home.recent()[1]["path"]==str(two)
+    assert h.builder is d and d.table.item(0,4).text()=="Changed"
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(moved),""))
+    picker(1)
+    d=h.builder
+    assert d.isVisible() and d.table.rowCount()==2 and not d.axes
+    assert d.name.text()=="Moved edited"
+    d.root.setText("Fields")
+    capture(d,"switched-project",sizes=((810,570),))
+    assert [r["path"] for r in home.recent()]==[str(moved),str(one)]
+    assert home.recent()[0]["label"]=="Second"
+    assert Project.load(one).fields[0].subject=="01"
+    mime=Q.QMimeData()
+    mime.setUrls([Q.QUrl.fromLocalFile(str(one))])
+    drop=G.QDropEvent(Q.QPointF(12,12),Q.Qt.CopyAction,mime,Q.Qt.LeftButton,Q.Qt.NoModifier)
+    d.dropEvent(drop)
+    app.processEvents()
+    assert drop.isAccepted() and h.builder.table.rowCount()==6
+    assert home.recent()[0]["path"]==str(one)
+    h.builder.close()
+    h.close()
+
+
 def test_group_series(app,tmp_path,monkeypatch):
     from qtpy.QtTest import QTest
     from PyFLASH.imaging.project_builder import Builder
