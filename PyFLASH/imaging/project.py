@@ -30,6 +30,7 @@ class Project:
 
     configuration: dict | None = None
     region_sets: dict | None = None
+    intensity: dict | None = None
 
     def scoped_fields(self):
         """Intersect each region with its selected planes, retaining source coordinates."""
@@ -58,20 +59,30 @@ class Project:
         return fields
 
     def run(self, *, output=None):
-        fields=self.scoped_fields()
-        if self.settings.get("method")=="intensity":
+        only=self.settings.get("method")=="intensity"
+        if self.intensity and only:
+            from .intensity import measure_configured
+            result=measure_configured(self)
+        elif only:
+            fields=self.scoped_fields()
             if self.settings.keys()-{"signal","z_range","method","macro"} or getattr(self.settings.get("macro"),"steps",()):
                 raise ValueError("Raw intensity mode accepts only signal and z_range")
             from .analysis import intensity_only
             result=intensity_only(fields,self.settings["signal"],self.settings.get("z_range"))
         else:
-            result=run_pipeline(fields, **self.settings)
+            settings=self.settings.copy()
+            if self.intensity:
+                settings["measurements"]=dict(settings.get("measurements") or {},planes=False)
+            result=run_pipeline(self.scoped_fields(), **settings)
+            if self.intensity:
+                from .intensity import measure_configured
+                result=measure_configured(self,result)
         if self.configuration:
             result.settings["configuration"]=self.configuration
             windows=self.configuration.get("windows")
-            if windows and "planes" in result.tables:
+            if windows and not self.intensity and "planes" in result.tables:
                 from .workflow import IDENTITY
-                limits={f.key:r for f,r in zip(fields,windows)}
+                limits={f.key:r for f,r in zip(self.fields,windows)}
                 table=result.tables["planes"]
                 def included(row):
                     start,end=limits[tuple(row[:-1])]
@@ -93,7 +104,7 @@ class Project:
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
                         detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
-                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets)
+                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -106,7 +117,7 @@ class Project:
         settings=self.settings.copy()
         macro=settings.pop("macro",None)
         records=[]
-        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets,
+        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets, intensity=self.intensity,
                   macro=(macro if macro is not None else Macro()).to_dict(resolved=True))
         dest.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -155,7 +166,7 @@ class Project:
                 channels={name:read(ref) for name,ref in record.pop("channels").items()}
                 fields.append(Field(channels=channels,labels=read(record.pop("labels")),
                                     roi=read(record.pop("roi")),**record))
-            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"))
+            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"))
 
     @staticmethod
     def replay_script(path):

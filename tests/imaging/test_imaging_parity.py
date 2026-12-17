@@ -167,6 +167,171 @@ def test_statistics_dialog(app,tmp_path,monkeypatch):
     w.close()
 
 
+def test_intensity_dialog(app,tmp_path,monkeypatch):
+    from PyFLASH.imaging.project import Project
+    import pandas as pd
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    w.region_sets={key:dict(polygons=[[points] for f in w.fields],lines=[[] for f in w.fields])
+                   for key,points in (("Left",[[0,0],[47,0],[47,79],[0,79]]),
+                                      ("Right",[[48,0],[95,0],[95,79],[48,79]]))}
+    app.processEvents()
+
+    def settings():
+        b=next(b for b in w.pipeline.findChildren(W.QPushButton)
+               if b.accessibleName()=="Fluorescence Intensity Analysis settings")
+        QTest.mouseClick(b,Q.Qt.LeftButton)
+        app.processEvents()
+        return w.pipeline.dialog
+
+    d=settings()
+    assert d.roi.isChecked()
+    d.choose_preset(3)
+    assert all(b.isChecked() for b in d.binary)
+    d.choose_preset(4)
+    assert d.regions["Left"].isChecked() and not d.regions["Right"].isChecked()
+    d.choose_preset(5)
+    assert "No matching channel" in d.error.text()
+    d.choose_preset(1)
+    d.binary[0].setChecked(True)
+    click(d,"Next")
+    d.mask.setCurrentIndex(2)
+    click(d,"Apply")
+    assert "Enable Binarise" in d.error.text()
+    click(d,"Cancel")
+    assert w.intensity_settings is None and w.pipeline.selected()=={0}
+    d=settings()
+    d.binary[0].setChecked(True)
+    saved=tmp_path/"mask.json"
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *_:(str(saved),""))
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *_:(str(saved),""))
+    click(d,"Save as preset...")
+    assert saved.exists()
+    d.choose_preset(1)
+    assert not d.binary[0].isChecked()
+    click(d,"Open preset...")
+    assert d.binary[0].isChecked()
+    capture(d,"intensity-filter")
+    click(d,"Next")
+    d.thresholds[0].setValue(105)
+    d.mask.setCurrentIndex(1)
+    d.preview_channel.setCurrentIndex(1)
+    capture(d,"intensity-threshold")
+    click(d,"Apply")
+    assert w.pipeline.selected()=={0,1}
+    w.pipeline.run()
+    assert w.run_result is not None,w.status.text()
+    assert w.run_result.fields.Count.sum()==17
+    full=w.run_result.tables["planes"]
+    assert len(full)==6*2*2*5
+    w.statistics()
+    app.processEvents()
+    stats=w.statistics_dialog
+    stats.source.setCurrentText("Right / Nuclei")
+    stats.measurement.setCurrentText("MeanIntDen_binarized")
+    click(stats,"Run")
+    assert stats.data.Metric.iloc[0]=="MeanIntDen_binarized"
+    assert stats.data.Region.iloc[0]=="Right" and stats.data.ChannelName.iloc[0]=="Nuclei"
+    stats.source.setCurrentText("Right / Signal")
+    assert stats.data is None and stats.measurement.findText("MeanIntDen_binarized")==-1
+    stats.close()
+    left=full[(full.Region=="Left")&(full.ChannelName=="Signal")].iloc[2]
+    assert left.IntDen_Unfiltered>left.IntDen>0
+    x=w.fields[0].channels["Signal"][2,:,:48]
+    assert left.IntDen_Unfiltered==x.sum()*.25
+    assert left.IntDen==x[x>5].sum()*.25
+    assert full.loc[full.ChannelName=="Nuclei","IntDen_binarized"].sum()>0
+    path=w.project().save(tmp_path/"dual.pyflash")
+    replay=Project.load(path)
+    pd.testing.assert_frame_equal(replay.run().tables["planes"],full)
+    w.load(replay,"dual")
+    w.show_pipeline(True)
+    d=settings()
+    assert d.mask.currentIndex()==1 and d.thresholds[0].value()==105
+    click(d,"Next")
+    click(d,"Clear")
+    click(d,"Apply")
+    assert d.isVisible() and "Choose at least" in d.error.text()
+    d.regions["Right"].setChecked(True)
+    click(d,"Apply")
+    w.pipeline.checks[0].setChecked(False)
+    w.pipeline.run()
+    assert w.run_result is not None,w.status.text()
+    assert w.run_result.settings["region"]=="Right" and not w.run_result.segmentation
+    assert len(w.run_result.tables["intensity_subjects"])==8
+    assert len(w.run_result.summary)==4
+    w.goto(0)
+    w.show_pipeline(True)
+    d=settings()
+    d.roi.setChecked(False)
+    d.binary[0].setChecked(False)
+    d.use_spatial.setChecked(True)
+    click(d,"Next")
+    spatial=d.spatial_dialog
+    spatial.overlays.setChecked(True)
+    click(spatial,"Apply")
+    assert not d.isVisible()
+    project=w.project()
+    project.fields=project.fields[:1]
+    project.configuration={"windows":[[2,4]]}
+    out=tmp_path/"spatial"
+    result=project.run(output=out)
+    assert set(result.tables["planes"].z)=={2,3,4}
+    assert set(result.tables["intensity_spatial"].z)<={0,2,3,4}
+    assert result.overlays and list((out/"overlays").rglob("*.png"))
+    assert (out/"intensity_subjects.csv").exists()
+    w.close()
+
+
+def test_intensity_preparation(app,tmp_path,monkeypatch):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.load_demo()
+    w.fields=w.fields[:1]
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    click(w,"Set Up Configuration")
+    setup=w.pipeline.dialog
+    click(setup,"Next")
+    click(setup,"Next")
+    setup.all.setChecked(False)
+    click(setup,"Next")
+    click(setup,"Apply")
+    w.pipeline.focus(1)
+    d=w.pipeline.dialog
+    click(d,"Apply")
+    monkeypatch.setattr(W.QInputDialog,"getItem",lambda *a:("Restore detection channel",True))
+    monkeypatch.setattr(W.QInputDialog,"getText",lambda *a:("1,.35,.35",True))
+    monkeypatch.setattr(W.QInputDialog,"getInt",lambda *a:(2,True))
+    w.prepare()
+    assert len(w.fields[0].channels)==len(w.configuration["channels"])==3,w.status.text()
+    assert len(w.intensity_settings["channels"])==3
+    w.task.setCurrentIndex(1)
+    w.signal.setCurrentIndex(0)
+    click(w,"Settings...")
+    d=w.pipeline.dialog
+    assert d.deconvolved.isEnabled()
+    d.deconvolved.setChecked(True)
+    click(d,"Apply")
+    restored=w.project().run().tables["planes"]
+    w.pipeline.focus(1)
+    d=w.pipeline.dialog
+    d.deconvolved.setChecked(False)
+    d.filters[0].setCurrentIndex(1)
+    click(d,"Apply")
+    path=w.project().save(tmp_path/"prepared.pyflash")
+    raw=Project.load(path).run().tables["planes"]
+    target=raw.ChannelName=="Nuclei"
+    expected=w.fields[0].channels["Nuclei"].sum(axis=(1,2))
+    assert np.allclose(raw.loc[target,"RawSum"],expected)
+    assert not np.allclose(restored.loc[target,"RawSum"],expected)
+    assert not np.allclose(raw.loc[target,"IntDen"],expected*.25)
+    w.close()
+
+
 def test_setup_score():
     from PyFLASH.imaging.setup_dialog import brightness
     a=np.zeros((11,10,15))
@@ -226,6 +391,8 @@ def test_flash_setup(app,tmp_path):
     click(d,"Apply")
     assert not d.isVisible() and w.detection.currentText()=="Nuclear"
     assert w.threshold.value()==105
+    sweep,_=w.sweep_input()
+    assert not sweep[[0,3,4]].any() and sweep[1:3].any()
     w.preview_field()
     assert w.preview_result is not None,w.status.text()
     path=tmp_path/"checked.pyflash"

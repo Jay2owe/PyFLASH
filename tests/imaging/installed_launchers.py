@@ -128,6 +128,24 @@ def exercise(module):
                 assert stats.data is not None and stats.data.Test.iloc[0]=="Mann-Whitney U",stats.info.text()
                 capture(stats,"installed-statistics")
                 stats.close()
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
+                           if b.accessibleName()=="Fluorescence Intensity Analysis settings"))
+                d=workspace.pipeline.dialog
+                d.binary[0].setChecked(True)
+                d.use_spatial.setChecked(True)
+                click(d.next)
+                d.mask.setCurrentIndex(1)
+                capture(d,"installed-intensity")
+                click(d.next)
+                spatial=d.spatial_dialog
+                capture(spatial,"installed-spatial")
+                click(spatial.run)
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton) if b.text()=="Run"))
+                measured=workspace.run_result
+                assert measured is not None,workspace.status.text()
+                assert len(measured.tables["planes"])==24
+                assert measured.tables["intensity_spatial"].shape[0]>0
+                assert measured.fields.Count.tolist()==[1]*6
                 w.workspace.close()
             w.close()
             checked.append(True)

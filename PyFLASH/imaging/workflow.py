@@ -25,6 +25,7 @@ class ImagingResult:
     settings: dict
     tables: dict = field(default_factory=dict)
     partners: dict = field(default_factory=dict)
+    overlays: dict = field(default_factory=dict,repr=False)
 
     @property
     def table_names(self):
@@ -83,6 +84,13 @@ class ImagingResult:
                 result.save_labels(out/f"labels-{i+1:04}.tif")
             for i, result in enumerate(self.partners.values()):
                 result.save_labels(out/f"partner-{i+1:04}.tif")
+            for name,data in self.overlays.items():
+                path=out/"overlays"/name
+                if not path.resolve().is_relative_to((out/"overlays").resolve()):
+                    raise ValueError("Invalid overlay path")
+                path.parent.mkdir(parents=True,exist_ok=True)
+                with path.open("xb") as handle:
+                    handle.write(data)
             (out/"settings.json").write_text(json.dumps(self.settings,indent=2,allow_nan=False),encoding="utf8")
             out.rename(folder)
         return folder

@@ -19,7 +19,7 @@ class Tasks:
         layout.addWidget(self.task)
         self.params=W.QStackedWidget()
         self.params.addWidget(note("Review objects and compare subjects."))
-        self.params.addWidget(note("Intensity alone measures the selected raw channel. With object analysis, the planes table covers all raw channels."))
+        self.params.addWidget(note("Choose Settings for per-channel filters, thresholds and regions. By default only the selected signal is measured in intensity-only mode."))
         self.bins=W.QSpinBox()
         self.bins.setRange(1,512)
         self.bins.setValue(20)
@@ -116,12 +116,14 @@ class Tasks:
         layout.addWidget(button("Orient, calibrate or prepare images",self.prepare))
 
     def measurement_dialog(self):
+        if self.task.currentIndex()==1:
+            return self.pipeline.focus(1)
         from .measurement_settings import MeasurementSettings
         return MeasurementSettings(self,self.task.currentIndex()).exec()
 
     def task_changed(self,*_):
         idx=self.task.currentIndex()
-        self.details.setVisible(idx in (2,3))
+        self.details.setVisible(idx in (1,2,3))
         self.params.setCurrentIndex(idx)
         self.params.setFixedHeight(self.params.currentWidget().sizeHint().height()+10)
         if self.busy:
@@ -357,7 +359,20 @@ class Tasks:
             if sets and choice.startswith(("Rotate","Mirror")):
                 from .region_dialog import transform_sets
                 sets=transform_sets(sets,self.fields,choice.startswith("Rotate"))
-            self.load(Project(prepared,cfg,history,self.configuration,sets),"Prepared fields")
+            from copy import deepcopy
+            config=deepcopy(self.configuration)
+            intensity=deepcopy(self.intensity_settings)
+            added=[k for k in prepared[0].channels if k not in self.fields[0].channels]
+            for name in added:
+                if config:
+                    lo,hi=np.percentile(prepared[0].channels[name],[.2,99.9])
+                    config["channels"][name]=dict(color="Gray",range=[float(lo),float(hi if hi>lo else lo+1)])
+                if intensity:
+                    from .intensity_dialog import default_channel
+                    intensity["channels"].append(default_channel())
+            if intensity and choice.startswith("Restore"):
+                intensity["restored"][str(self.detection.currentIndex())]=len(prepared[0].channels)-1
+            self.load(Project(prepared,cfg,history,config,sets,intensity),"Prepared fields")
             self.message("Inspect the channels and choose which to measure.")
         except Exception as e:
             self.fail(e)

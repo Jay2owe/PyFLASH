@@ -11,12 +11,25 @@ class Statistics(W.QDialog):
         super().__init__(w)
         self.setWindowTitle("Statistical Analysis")
         self.resize(850,610)
-        self.summary=w.current_result().summary
+        result=w.current_result()
+        self.summary=result.summary
         box=W.QVBoxLayout(self)
         box.addWidget(heading("Statistical Analysis"))
-        self.measurement=combo(k for k in self.summary.select_dtypes(include="number") if k.startswith("Mean"))
+        self.sources=[self.summary]
+        self.source=combo(["Object analysis" if result.segmentation else "Primary summary"])
+        if "intensity_subjects" in result.tables:
+            values=result.tables["intensity_subjects"]
+            for (region,channel),frame in values.groupby(["Region","ChannelName"],sort=False):
+                self.source.addItem(f"{region} / {channel}")
+                self.sources.append(frame)
+            box.addWidget(row(W.QLabel("Region and channel"),self.source))
+            if not result.segmentation:
+                self.source.setCurrentIndex(self.source.findText(
+                    f"{result.settings['region']} / {result.settings['signal']}"))
+        self.measurement=combo([])
         self.measurement.setMinimumContentsLength(23)
-        self.measurement.setCurrentText("MeanIntensity")
+        self.source.currentIndexChanged.connect(self.select_source)
+        self.select_source()
         self.preset=combo([*PRESETS,"Custom"])
         box.addWidget(row(W.QLabel("Preset"),self.preset,W.QLabel("Subject mean"),self.measurement))
         box.addWidget(heading("Test Settings"))
@@ -47,6 +60,14 @@ class Statistics(W.QDialog):
             control.currentIndexChanged.connect(self.custom)
         self.measurement.currentIndexChanged.connect(self.reset)
         self.apply(self.preset.currentText())
+
+    def select_source(self,*_):
+        self.summary=self.sources[self.source.currentIndex()]
+        self.measurement.clear()
+        for name in self.summary.select_dtypes(include="number"):
+            if name.startswith("Mean") and self.summary[name].notna().any():
+                self.measurement.addItem(name)
+        self.measurement.setCurrentText("MeanIntensity")
 
     def apply(self,name):
         if name in PRESETS:
@@ -79,6 +100,9 @@ class Statistics(W.QDialog):
             self.info.setText(str(exc))
             return
         self.data=result
+        for name in ("Region","ChannelName"):
+            if name in self.summary:
+                result[name]=self.summary[name].iloc[0]
         self.table.setColumnCount(6)
         self.table.setHorizontalHeaderLabels(["Comparison","Test","Statistic","P","Adjusted P","Mean difference"])
         self.table.setRowCount(len(result))

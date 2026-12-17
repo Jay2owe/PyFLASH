@@ -144,11 +144,23 @@ class Pipeline(W.QFrame):
         w=self.workspace
         with Q.QSignalBlocker(w.task):
             w.task.setCurrentIndex(index)
-        w.details.setVisible(index in (2,3))
+        w.details.setVisible(index in (1,2,3))
         w.params.setCurrentIndex(index)
         w.params.setFixedHeight(w.params.currentWidget().sizeHint().height()+10)
 
     def focus(self,index):
+        if index==1:
+            from .intensity_dialog import IntensityDialog
+            w=self.workspace
+            self.dialog=IntensityDialog(w)
+            def apply():
+                w.intensity_settings=self.dialog.settings
+                self.checks[1].setChecked(True)
+                w.invalidate()
+                w.message("Intensity settings applied. Run to measure each channel.")
+            self.dialog.accepted.connect(apply)
+            self.dialog.open()
+            return
         if index in (2,3):
             from .measurement_settings import MeasurementSettings
             if not MeasurementSettings(self.workspace,index).exec():

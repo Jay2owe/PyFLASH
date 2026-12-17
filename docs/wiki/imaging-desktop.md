@@ -49,7 +49,7 @@ Choose **Append to existing** to add areas or to reactivate a saved set. One set
 
 ## Run a selection
 
-The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. Adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.
+The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. With default settings, adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.
 
 Use **Settings...** beside an analysis to change its controls. The profile and spatial dialogs apply edits on **OK**. **Cancel** leaves their controls unchanged. Spatial settings include translation edge correction and either automatic Costes or manual reference and partner thresholds for the intensity comparison. **View image** returns to the field preview. The task dropdown selects a single workflow and resets the pipeline selection. Save the project to keep the current settings and selection together.
 
@@ -61,6 +61,39 @@ Use **Settings...** beside an analysis to change its controls. The profile and s
 - **Distance to a line** requires a line in each field. Select **Draw line**, click points along the reference and press **Finish**. Change field and repeat.
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
+
+## Measure fluorescence inside a channel mask
+
+Start with the practice images and [draw a region on each image](#draw-a-region-on-each-image). Save sets called **Left** and **Right** to compare two areas. To measure whole images instead, turn off **ROI Analysis** and skip the shared mask.
+
+1. Open **Pipeline → Fluorescence Intensity Analysis → Settings...**. Leave **No filter** selected and tick **Binarise** for **Nuclei**. Choose **Next**.
+
+![Thresholding the nuclear channel](imaging-assets/intensity-filter.png)
+
+2. Set **Nuclei** to **105**. Select **Signal** for the preview and **Nuclei** for **Channel ROI**. Red pixels show the mask before clipping to each region. Select the regions and choose **Apply**.
+3. Select **Run**. Keep **3D Object Analysis** selected to include object counts. The intensity settings leave the object detector unchanged.
+
+![Nuclear mask over the signal channel](imaging-assets/intensity-threshold.png)
+
+In **Results**, select **Planes**. Each row identifies a field, region, channel and source slice. Integrated density is the sum of intensities multiplied by one pixel's area.
+
+| Column | What it measures |
+| --- | --- |
+| `IntDen_Unfiltered` | Integrated density across the whole region before filtering or applying a channel mask |
+| `IntDen` | Integrated density after filtering and applying any shared channel mask |
+| `IntDen_binarized` | Original signal inside the channel's threshold mask and any shared mask |
+| `%Area` and `%Area_binarized` | Percentage of the region with nonzero values in the corresponding image |
+| `ForegroundMean` | Mean original signal inside the threshold mask, blank for an empty mask |
+
+Choose **Intensity_fields** for totals across slices or **Intensity_subjects** for equal-weight field averages by subject, region and channel. **Statistical Analysis → Region and channel** selects the measurements to compare. The main **Summary** retains the object results for a combined run. In intensity-only mode it shows the selected signal in the first included region.
+
+**Load filter...** accepts a MacroBuilder recipe or supported ImageJ commands. **Basic background and noise removal** applies a median filter of radius 2 pixels and subtracts a rolling background of radius 50 pixels. **Use deconvolved stacks if available** uses the restored channel from image preparation as the input. Turn it off to use the original. **Save as preset...** lets you reuse settings. **Save project** also keeps the images and regions.
+
+### Inspect how signal varies across space
+
+Enable **Intensity-spatial analysis** before choosing **Next**. Select measurements independently for individual slices, the maximum intensity projection (MIP) or the full 3D volume. Projections need two or more slices and the volume tab needs five. Cross-channel comparisons need two channels. Distance shells also need a binarised partner.
+
+Choose **Apply**, then **Run**. Select **Intensity_spatial**. The `Mode` column distinguishes slices from projections and volumes. A slice number of zero marks an aggregate. With **Write verification overlays** selected, exported results include an **overlays** folder grouped by field and region.
 
 ## Prepare and count
 

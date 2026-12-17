@@ -388,10 +388,16 @@ class Setup(W.QDialog):
                     w=self.w
                     names=self.mapping()
                     recipe=rename_recipe(w.editor.recipe,names)
+                    from copy import deepcopy
+                    intensity=deepcopy(w.intensity_settings)
+                    if intensity:
+                        for spec in intensity["channels"]:
+                            spec["recipe"]=rename_recipe(Macro.from_dict(spec["recipe"]),names).to_dict(resolved=True)
                     w.busy=True
                     try:
                         w.fields=self.pending.fields
                         w.configuration=self.pending.configuration
+                        w.intensity_settings=intensity
                         w.z_range=None
                         if list(names)!=list(names.values()):
                             for box in (w.detection,w.signal,*w.raw_channels):

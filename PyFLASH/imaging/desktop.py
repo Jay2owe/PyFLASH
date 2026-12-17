@@ -128,6 +128,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.fields=[]
         self.configuration=None
         self.region_sets={}
+        self.intensity_settings=None
         self.run_result=None
         self.processed=None
         self.excluded={}
@@ -361,8 +362,9 @@ class Workspace(Tasks,W.QMainWindow):
             self.fail(exc)
 
     def sweep_input(self):
-        cfg=self.project().settings.copy()
-        f=self.current()
+        project=self.project()
+        cfg=project.settings.copy()
+        f=project.scoped_fields()[self.field.currentIndex()]
         data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
         cfg.pop("measurements",None)
         cfg.pop("signal")
@@ -447,6 +449,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.fields=fields
         self.configuration=project.configuration
         self.region_sets=project.region_sets or {}
+        self.intensity_settings=project.intensity
         self.restore_task(cfg)
         self.provenance=project.provenance
         self.origin.setText(origin)
@@ -530,12 +533,13 @@ class Workspace(Tasks,W.QMainWindow):
         self.render()
 
     def project(self):
+        intensity=self.intensity_settings if 1 in self.pipeline.selected() else None
         if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
-                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets)
+                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity)
         measurements=self.measurement_options()
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets)
+            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       **self.filters.options(),connectivity=self.connectivity)
@@ -543,7 +547,7 @@ class Workspace(Tasks,W.QMainWindow):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
             settings["model_options"]=self.model_settings.options()
-        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration,self.region_sets)
+        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity)
 
     def reviewed(self):
         project=self.project()
