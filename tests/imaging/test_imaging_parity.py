@@ -508,6 +508,58 @@ def test_intensity_preparation(app,tmp_path,monkeypatch):
     w.close()
 
 
+def test_landmark_import(app,tmp_path,monkeypatch):
+    from dataclasses import replace
+    from zipfile import ZipFile
+    from roifile import ImagejRoi, ROI_TYPE
+    from PyFLASH.imaging.line_dialog import import_lines
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    archive=tmp_path/"Cortex.zip"
+    with ZipFile(archive,"w") as z:
+        for i in range(len(w.fields)):
+            roi=ImagejRoi.frompoints([[40+i,1],[40+i,77]])
+            roi.roitype=ROI_TYPE.POLYLINE
+            if i==0:
+                roi=ImagejRoi(roitype=ROI_TYPE.LINE,x1=40,y1=1,x2=40,y2=77)
+            z.writestr(f"{100-i}.roi",roi.tobytes())
+    a,b=w.fields[:2]
+    paths,nums=import_lines(archive,[replace(a,region="Area 02"),replace(b,region="Region1")])
+    assert nums==[2,1] and paths==[[[41,1],[41,77]],[[40,1],[40,77]]]
+    with pytest.raises(ValueError,match="exactly one"):
+        import_lines(archive,[a],by_region=False)
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:(str(archive),""))
+    b=next(b for b in w.pipeline.findChildren(W.QPushButton)
+           if b.accessibleName()=="Line Distance Analysis settings")
+    QTest.mouseClick(b,Q.Qt.LeftButton)
+    app.processEvents()
+    d=w.pipeline.dialog
+    click(d,"Import FLASH lines...")
+    assert "region number" in d.error.text() and not d.library
+    d.mapping.setCurrentIndex(1)
+    click(d,"Import FLASH lines...")
+    assert not w.landmarks
+    click(d,"Next")
+    assert d.review.count()==len(w.fields)+1
+    assert w.fields[0].region in d.review.item(1).text()
+    click(d,"Back")
+    click(d,"Import FLASH lines...")
+    assert len(d.checks)==1 and not d.error.text()
+    click(d,"Next")
+    capture(d,"line-import")
+    click(d,"Apply")
+    w.pipeline.run()
+    table=w.run_result.tables["line_distance"]
+    assert table.Landmark.unique().tolist()==["Cortex"]
+    assert table.iloc[0].Distance==pytest.approx(9.)
+    assert Project.load(w.project().save(tmp_path/"lines.pyflash")).landmarks==w.landmarks
+    w.close()
+
+
 def test_landmark_dialog(app,tmp_path,monkeypatch):
     from PyFLASH.imaging.project import Project
     w=Workspace()

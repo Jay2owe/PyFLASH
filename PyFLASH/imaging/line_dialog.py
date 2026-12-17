@@ -1,5 +1,8 @@
 """Choose reference landmarks or draw a new polyline on each field projection."""
 from copy import deepcopy
+from pathlib import Path
+import re
+from zipfile import ZipFile, BadZipFile
 import numpy as np
 from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 
@@ -10,6 +13,40 @@ from .region_dialog import check_path
 
 LANDMARKS=("Ventricle wall","Cortical pial surface","White-matter boundary","Wound margin",
            "Tissue edge","Axon tract","Custom")
+
+
+def import_lines(path,fields,*,by_region=True):
+    """Read FLASH archive order, resolving one-based Region suffixes before measurement."""
+    from roifile import ImagejRoi, ROI_TYPE
+    with ZipFile(path) as archive:
+        entries=[e for e in archive.infolist() if e.filename.lower().endswith(".roi")]
+        if not entries or (not by_region and len(entries)!=len(fields)):
+            raise ValueError("Image order needs exactly one ImageJ line per image.")
+        paths=[]
+        numbers=[]
+        for i,field in enumerate(fields,1):
+            if by_region:
+                match=re.search(r"(\d+)$",field.region.strip())
+                if not match or not 1<=int(match[1])<=len(entries):
+                    raise ValueError(f"{field.image}: {field.region} needs a region number from 1 to "
+                                     f"{len(entries)}. Check the archive or choose Image order.")
+                i=int(match[1])
+            entry=entries[i-1]
+            try:
+                roi=ImagejRoi.frombytes(archive.read(entry))
+                if roi.roitype==ROI_TYPE.LINE:
+                    points=[[roi.x1,roi.y1],[roi.x2,roi.y2]]
+                elif roi.roitype in (ROI_TYPE.POLYLINE,ROI_TYPE.FREELINE):
+                    points=roi.coordinates().tolist()
+                else:
+                    raise ValueError("Expected a straight, segmented or freehand line.")
+                points=[p for j,p in enumerate(points) if not j or p!=points[j-1]]
+                check_path(field,points,2)
+            except Exception as exc:
+                raise ValueError(f"Cannot use {entry.filename}: {exc}") from exc
+            paths.append(points)
+            numbers.append(i)
+    return paths,numbers
 
 
 class LineDialog(W.QDialog):
@@ -39,12 +76,19 @@ class LineDialog(W.QDialog):
         self.pages.addWidget(scroll)
         body=W.QVBoxLayout(settings)
         body.addWidget(heading("Line Set Selection"))
+        self.assignments={}
+        self.saved=W.QVBoxLayout()
+        body.addLayout(self.saved)
         self.checks={}
         for key in self.library:
             box=W.QCheckBox(key)
             box.setChecked(not w.selected_landmarks or key in w.selected_landmarks)
-            body.addWidget(box)
+            self.saved.addWidget(box)
             self.checks[key]=box
+        self.mapping=combo(["Region number","Image order"])
+        body.addWidget(row(button("Import FLASH lines...",self.load_archive),W.QLabel("Match by"),self.mapping))
+        body.addWidget(note("Region number uses the final digits of each region name. "
+                            "Image order pairs each image with the next line in the ZIP."))
         self.new=W.QCheckBox("Draw New Line Set")
         self.new.setChecked(not self.library)
         self.new.setEnabled(bool(self.library))
@@ -79,6 +123,7 @@ class LineDialog(W.QDialog):
         tools.addWidget(row(button("Undo point",self.undo),button("Clear",self.clear),
                             button("Fit",self.canvas.fit)))
         self.review=W.QListWidget()
+        self.review.setWordWrap(True)
         self.pages.addWidget(self.review)
         self.error=note("")
         layout.addWidget(self.error)
@@ -91,6 +136,29 @@ class LineDialog(W.QDialog):
         self.i=0
         self.update_inputs()
         self.step(0)
+
+    def load_archive(self):
+        path,_=W.QFileDialog.getOpenFileName(self,"Import FLASH lines","","ImageJ line sets (*.zip)")
+        if not path:
+            return
+        key=Path(path).stem.strip()
+        if not key or (key in self.library and key not in self.assignments):
+            self.error.setText("Choose a ZIP with a unique landmark name.")
+            return
+        try:
+            paths,numbers=import_lines(path,self.w.fields,by_region=self.mapping.currentIndex()==0)
+        except (OSError,ValueError,BadZipFile) as exc:
+            self.error.setText(str(exc))
+            return
+        self.error.clear()
+        self.assignments[key]=numbers
+        self.library[key]=paths
+        if key not in self.checks:
+            self.checks[key]=W.QCheckBox(key)
+            self.saved.addWidget(self.checks[key])
+        self.checks[key].setChecked(True)
+        self.new.setEnabled(True)
+        self.new.setChecked(False)
 
     def update_inputs(self,*_):
         enabled=self.new.isChecked()
@@ -113,6 +181,10 @@ class LineDialog(W.QDialog):
             for key in self.selected:
                 paths=self.points if self.new.isChecked() and key==self.key else self.library[key]
                 self.review.addItem(f"{key}     {len(paths)} images     {sum(map(len,paths))} points")
+                if key in self.assignments:
+                    for i,n in enumerate(self.assignments[key]):
+                        region=self.w.fields[i].region
+                        self.review.addItem(f"    {self.w.field.itemText(i)} / {region}    →    archive line {n}")
             self.error.setText("Apply the selected lines, then choose Run in the pipeline to measure distances.")
 
     def render(self):
