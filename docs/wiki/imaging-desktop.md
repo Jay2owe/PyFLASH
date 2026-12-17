@@ -620,12 +620,17 @@ Running a batch adds separate channels labelled **FLASH 5.4.0 input copy** or **
 ## Prepare and count
 
 1. Select **Next · Macro Builder**. **Open Filter Builder...** opens the full editor. **Save Macro** returns its recipe to this field workflow. **Cancel** discards the draft. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. Double-click a step, edit its values and choose **Replace selected**. **Undo** restores the previous recipe. **Export processed TIFFs** applies the recipe to the complete selected channel in every field without object detection. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.
-2. Select **Next · Objects**. Use **3D Objects Counter+**, threshold 100, minimum size 1 and no maximum. The threshold includes equality. For touching objects try **Watershed**.
-3. Select **Measure all fields**. Expect 17 objects across six fields. For an unfamiliar input, use **Preview** before measuring the batch. Select objects, surfaces, centroids or centres of mass to change the display. The red threshold preview comes before size filtering.
-
 ![Preview a recorded filter](imaging-assets/recipe.png)
 
-![Two objects outlined after detection](imaging-assets/detection.png)
+2. Select **Next · Objects**. Choose **3D Objects Counter+**. Set **Threshold** to 100, minimum size to 1 and maximum to **Infinity**. For touching objects try **Watershed**.
+3. Select **Overlay**. Enter **3** in **Slice** and press Enter. Red marks nonzero pixels at or above the threshold before size filtering. Click the threshold slider and use the arrow keys to step one intensity level at a time on 8-bit or 16-bit images.
+
+![Slice 3 of the unfiltered practice stack with two red areas at threshold 100](imaging-assets/counter-threshold.png)
+
+4. Choose **Preview**. The first practice field contains two objects. Select **Surfaces** to see their outlines. **Objects** colours each object separately. **Centroids** and **Centers of mass** mark the geometric and intensity-weighted centres. Changing slices keeps the count for the entire field. Changing the threshold clears it. Choose **Preview** again to recalculate.
+5. Choose **Measure all fields** to review all 17 objects across the six practice fields.
+
+![Two objects outlined after previewing the first unfiltered practice field](imaging-assets/detection.png)
 
 ## Measure the shape and branches of each object
 
