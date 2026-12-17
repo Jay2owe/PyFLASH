@@ -34,6 +34,8 @@ def suite(monkeypatch,tmp_path):
     if os.name=="nt":
         for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
             assert G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))!=-1
+    store=Q.QSettings(str(tmp_path/"preferences.ini"),Q.QSettings.IniFormat)
+    monkeypatch.setattr("PyFLASH.imaging.colocalization_dialog.preferences",lambda:store)
     home=Home()
     assert home.fontMetrics().inFont("A")
     home.show()
@@ -145,3 +147,119 @@ def test_native_maps_intensity(suite):
     assert "Pearson" in d.data["spatial"]
     d.selection.setCurrentText("whole")
     capture(d,"suite-whole")
+
+
+@pytest.mark.skipif(not os.getenv("PYFLASH_OCS_JAR"),reason="Use the released Fiji suite")
+@pytest.mark.parametrize("depth,notch",[(1,False),(3,False),(1,True)])
+def test_regional_maps(suite,depth,notch):
+    import tifffile
+    from roifile import ImagejRoi,ROI_TYPE
+    d=suite
+    d.labels[2].clear()
+    for i in range(2):
+        d.signals[i].setText(f"Signal-{i+1}.tif")
+    if depth>1:
+        for path in Path(".").glob("*.tif"):
+            a=tifffile.imread(path)
+            volume=np.stack([a,a,a])
+            if path.name.startswith("Signal"):
+                volume[1]+=50
+            tifffile.imwrite(path,volume,photometric="minisblack",metadata={"axes":"ZYX"})
+    # Left column of centroids is inside. Its object footprints extend beyond this rectangle.
+    if notch:
+        region=ImagejRoi.frompoints([[6,3],[19,3],[19,16],[14,16],[14,33],[6,33]])
+        region.roitype=ROI_TYPE.POLYGON
+        with ZipFile("Notch.zip","x") as z:
+            z.writestr("Notch.roi",region.tobytes())
+        depth="notch"
+    d.region.setText("Notch.zip" if notch else "Left.zip")
+    def choose():
+        menu=W.QApplication.activeModalWidget()
+        wanted={"Volume Overlap","Territory Occupancy","Whole Image Intensity","Per Object Intensity"}
+        for box in menu.findChildren(W.QCheckBox):
+            if box.isChecked()!=(box.text() in wanted):
+                box.click()
+        click(menu,"OK")
+    Q.QTimer.singleShot(50,choose)
+    d.method_button.click()
+    assert d.method_button.text()=="Methods... (4)"
+    d.engine.setCurrentIndex(1)
+    d.refresh()
+    click(d,"Run")
+    assert d.pages.currentIndex()==1,d.status.text()
+    java=d.data
+    if os.getenv("IMAGING_CAPTURE"):
+        for name,table in java.items():
+            table.to_csv(Path(os.environ["IMAGING_CAPTURE"])/f"region-{depth}-{name}.csv",index=False)
+    click(d,"Back")
+    d.engine.setCurrentIndex(0)
+    d.resize(950,740)
+    capture(d,f"suite-region-{depth}")
+    click(d,"Run")
+    assert d.pages.currentIndex()==1,d.status.text()
+    pair=["Source Channel","Target Channel"]
+    def compare(left,right,keys,columns):
+        a=left.set_index(keys).sort_index()
+        b=right.set_index(keys).sort_index()
+        assert a.index.tolist()==b.index.tolist()
+        for native,reference in columns.items():
+            np.testing.assert_allclose(a[native].astype(float),b[reference].astype(float),
+                                       atol=1e-6,err_msg=native)
+    compare(d.data["spatial"],java["per-object"],pair+["Label"],{
+        "VolumeOverlap":"volume-overlap","Pearson":"per-object-intensity",
+        "TerritorySize":"territory-occupancy Territory Size","Occupancy":"territory-occupancy",
+        "Targets":"territory-occupancy Targets In Territory","Expected":"territory-occupancy Expected Targets In Territory"})
+    compare(d.data["whole"],java["whole-direction"],pair,{
+        "Pearson":"Pearson r","VoxelsAnalyzed":"Voxels Analyzed","M1":"Manders M1","M2":"Manders M2"})
+    d.selection.setCurrentText("whole")
+    capture(d,f"suite-region-results-{depth}")
+
+
+def test_maps_region_bounds(suite):
+    from roifile import ImagejRoi,ROI_TYPE
+    from PyFLASH.imaging.colocalization_region import Region
+    region=ImagejRoi(roitype=ROI_TYPE.RECT,left=100,top=100,right=110,bottom=110)
+    region.tofile("Outside.roi")
+    d=suite
+    d.region.setText("Outside.roi")
+    click(d,"Run")
+    assert "does not overlap" in d.status.text()
+    assert d.pages.currentIndex()==0
+    region=ImagejRoi(roitype=ROI_TYPE.RECT,left=6,top=3,right=19,bottom=33,position=2)
+    region.tofile("Slice.roi")
+    domain=Region("Slice.roi",(3,40,40),None)
+    assert domain.mask.sum(axis=(1,2)).tolist()==[0,390,0]
+    assert domain.plane.sum()==390
+    d.labels[2].clear()
+    d.region.setText("Left.zip")
+    d.methods=["cross-g"]
+    d.refresh()
+    click(d,"Run")
+    assert d.pages.currentIndex()==1,d.status.text()
+    np.testing.assert_allclose(d.data["curves"].CrossG,[.5,.5,1]*2)
+
+
+def test_maps_reopen(suite):
+    d=suite
+    home=d.parent()
+    d.region.setText("Left.zip")
+    d.limits["volume-overlap"].setValue(69)
+    d.output.setText("First")
+    d.show_tables.setChecked(False)
+    click(d,"Run")
+    assert Path("First/spatial.csv").exists(),d.status.text()
+    d.limits["volume-overlap"].setValue(90)
+    d.region.clear()
+    click(d,"Close")
+    Path("Left.zip").unlink()
+    click(home,"Object Colocalization Suite...")
+    reopened=home.suite
+    assert reopened.limits["volume-overlap"].value()==69
+    assert Path(reopened.labels[2].text())==Path("Cells-3.tif").absolute()
+    assert Path(reopened.region.text()).name=="Left.zip"
+    assert "missing" in reopened.status.text()
+    assert not reopened.output.text() and not reopened.show_tables.isChecked()
+    reopened.show_tables.setChecked(True)
+    click(reopened,"Run")
+    assert reopened.pages.currentIndex()==0 and "Left.zip" in reopened.status.text()
+    click(reopened,"Close")

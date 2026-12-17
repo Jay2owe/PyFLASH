@@ -48,12 +48,19 @@ def read_channels(labels,signals):
 def native_tables(names,labels,signals,spacing,methods,options):
     from ObjectColocalizationSuite import compare
     options=dict(options)
+    region=options.pop("region",None)
+    if region:
+        from .colocalization_region import Region
+        domain=Region(region,labels[0].shape,spacing)
+        radii=options.pop("radii",None)
     box=options.pop('box_overlap',30)
     frames={}
     for i,j in combinations(range(len(names)),2):
         pair=(signals[i],signals[j]) if signals else None
         result=compare(labels[i],labels[j],spacing_um=spacing,signals=pair,
-                       territory="territory-occupancy" in methods,**options)
+                       territory=not region and "territory-occupancy" in methods,**options)
+        if region:
+            domain.apply(result,(labels[i],labels[j]),pair,methods,radii)
         for key,frame in outputs(result,methods).items():
             if frame.empty:
                 continue

@@ -4,7 +4,11 @@ from qtpy import QtCore as Q, QtWidgets as W
 
 from .colocalization import read_channels,native_tables,save_tables
 from .editor import button,combo,note,row,heading
-from .method_catalog import choose_methods,PRESETS,CURVES
+from .method_catalog import choose_methods,PRESETS,CURVES,METHODS
+
+
+def preferences():
+    return Q.QSettings('PyFLASH','Object Colocalization Suite')
 
 
 class Colocalization(W.QDialog):
@@ -41,10 +45,15 @@ class Colocalization(W.QDialog):
                 grid.addWidget(path,i+1,column)
                 grid.addWidget(button("Browse...",lambda checked=False,p=path:self.pick(p)),i+1,column+1)
         self.region=W.QLineEdit()
-        self.region.setPlaceholderText("Optional ImageJ region file for the Fiji engine")
+        self.region.setPlaceholderText("Optional ImageJ region (.roi or .zip)")
         grid.addWidget(W.QLabel("Region"),6,0)
         grid.addWidget(self.region,6,1,1,3)
         grid.addWidget(button("Browse...",lambda:self.pick(self.region)),6,4)
+        self.region_info=note("Whole-image intensity uses selected pixels. Territories use the XY region across depth. "
+                              "Spatial curves use its bounding rectangle. Object measurements keep full labels.")
+        self.region_info.hide()
+        self.region.textChanged.connect(lambda text:self.region_info.setVisible(bool(text.strip())))
+        grid.addWidget(self.region_info,8,0,1,5)
         self.output=W.QLineEdit()
         self.output.setPlaceholderText("Optional new results folder")
         grid.addWidget(W.QLabel("Output"),7,0)
@@ -101,13 +110,65 @@ class Colocalization(W.QDialog):
         for path in [*self.labels,*self.signals,self.region,self.output]:
             path.textChanged.connect(self.status.clear)
 
+        self.restore()
+
+    def remember(self):
+        store=preferences()
+        for i,field in enumerate([*self.labels,*self.signals,self.region,self.output]):
+            path=field.text().strip()
+            store.setValue(f"path{i}",str(Path(path).absolute()) if path else "")
+        store.setValue("methods",",".join(self.methods))
+        store.setValue("engine",self.engine.currentText())
+        store.setValue("tables",self.show_tables.isChecked())
+        store.setValue("radii",self.radii.text())
+        for key,spin in self.limits.items():
+            store.setValue(key,spin.value())
+        for key,value in self.settings["checks"].items():
+            store.setValue("checks/"+key,str(value))
+
+    def restore(self):
+        store=preferences()
+        if not store.contains("methods"):
+            return
+        methods=store.value("methods","",type=str).split(",")
+        if all(key in METHODS for key in methods):
+            self.methods=methods
+        self.engine.setCurrentText(store.value("engine","Python",type=str))
+        self.radii.setText(store.value("radii","1, 2, 4",type=str))
+        for key,spin in self.limits.items():
+            value=store.value(key,spin.value(),type=float)
+            if spin.minimum()<=value<=spin.maximum():
+                spin.setValue(value)
+        if self.engine.currentIndex():
+            self.checks={key:store.value("checks/"+key,"False",type=str)=="True"
+                         for key in ("chance","agreement","sweep","discovery")}
+            for key,default in (("shuffles",1000),("seed",20260812)):
+                try:
+                    self.checks[key]=int(store.value("checks/"+key,str(default),type=str))
+                except ValueError:
+                    self.checks[key]=default
+        missing=[]
+        for i,field in enumerate([*self.labels,*self.signals,self.region]):
+            path=store.value(f"path{i}","",type=str)
+            if path:
+                field.setText(path)
+                if not Path(path).is_file():
+                    missing.append(Path(path).name)
+        output=store.value("path11","",type=str)
+        if output:
+            self.output.setPlaceholderText(f"Choose a new folder. Last output was {output}")
+        self.show_tables.setChecked(store.value("tables",True,type=bool))
+        self.refresh()
+        if missing:
+            self.status.setText("Replace or clear missing inputs before running: "+", ".join(missing))
+        elif not self.show_tables.isChecked():
+            self.status.setText("Choose a new output folder or turn on Show result tables.")
+
     def pick(self,path):
         filters="ImageJ regions (*.roi *.zip)" if path is self.region else "TIFF images (*.tif *.tiff)"
         name,_=W.QFileDialog.getOpenFileName(self,"Choose image or region",path.text(),filters)
         if name:
             path.setText(name)
-            if path is self.region:
-                self.engine.setCurrentIndex(1)
 
     def folder(self):
         name=W.QFileDialog.getExistingDirectory(self,"Choose output parent")
@@ -115,8 +176,13 @@ class Colocalization(W.QDialog):
             self.output.setText(str(Path(name)/"Colocalization results"))
 
     def refresh(self):
+        self.method_button.setText(f"Methods... ({len(self.methods)})")
         self.summary.setText(", ".join("Centroid coincidence" if m=="cpc" else m.replace("-"," ").capitalize()
                                       for m in self.methods))
+        if self.engine.currentIndex() and self.checks:
+            enabled=[name for name in ("chance","agreement","sweep") if self.checks.get(name)]
+            if enabled:
+                self.summary.setText(self.summary.text()+". Checks: "+", ".join(enabled))
         if not self.engine.currentIndex():
             self.checks=None
         for key,spin in self.limits.items():
@@ -167,11 +233,13 @@ class Colocalization(W.QDialog):
                 from .ocs_bridge import suite_tables
                 data=suite_tables(names,maps,raw,spacing,self.methods,checks,thresholds,region)
             else:
-                if region or any(checks[k] for k in ("chance","agreement","sweep","discovery")):
-                    raise ValueError("Choose Fiji plugin for regions or diagnostic checks.")
+                if any(checks[k] for k in ("chance","agreement","sweep","discovery")):
+                    raise ValueError("Choose Fiji plugin for diagnostic checks.")
                 options={key:thresholds[method] for key,method in (
                     ("overlap","volume-overlap"),("jaccard","jaccard-dice"),
                     ("containment","containment"),("box_overlap","bounding-box"),("tolerance","distance-tolerance")) if method in thresholds}
+                if region:
+                    options["region"]=region
                 if set(self.methods)&CURVES.keys():
                     options["radii"]=[float(v) for v in self.radii.text().replace(","," ").split()]
                     if not options["radii"]:
@@ -183,6 +251,7 @@ class Colocalization(W.QDialog):
             if destination:
                 save_tables(data,settings,destination)
             self.data,self.settings=data,settings
+            self.remember()
             if not self.show_tables.isChecked():
                 self.status.setText(f"Saved results to {destination}")
                 return
