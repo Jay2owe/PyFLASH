@@ -58,7 +58,7 @@ def outputs(comparison,selected):
     return outputs
 
 
-def choose_methods(parent):
+def choose_methods(parent,*,standalone=False):
     from qtpy import QtWidgets as W
     from .editor import button,combo,note,row
     dialog=W.QDialog(parent)
@@ -74,9 +74,9 @@ def choose_methods(parent):
     grid=W.QGridLayout(content)
     boxes={}
     active=set(parent.methods if parent.methods is not None else METHODS)
-    if not parent.territory.isChecked():
+    if not standalone and not parent.territory.isChecked():
         active.discard("territory-occupancy")
-    if not parent.radii.text().strip():
+    if not standalone and not parent.radii.text().strip():
         active.difference_update(CURVES)
     for i,(name,methods) in enumerate(GROUPS.items()):
         group=W.QGroupBox(name)
@@ -94,8 +94,12 @@ def choose_methods(parent):
     agreement=W.QCheckBox("Compare the methods with each other")
     sweep=W.QCheckBox("Check how much each setting matters")
     controls=(chance,agreement,sweep)
-    has_roi=bool(parent.source.fields) and all(f.roi is not None for f in parent.source.fields)
-    chance.setEnabled(has_roi)
+    has_roi=(bool(parent.region.text().strip()) if standalone else
+             bool(parent.source.fields) and all(f.roi is not None for f in parent.source.fields))
+    native=standalone and not parent.engine.currentIndex()
+    chance.setEnabled(has_roi and not native)
+    agreement.setEnabled(not native)
+    sweep.setEnabled(not native)
     shuffles=W.QSpinBox()
     shuffles.setRange(1,2147483647)
     shuffles.setValue(saved.get("shuffles",1000))
@@ -105,13 +109,15 @@ def choose_methods(parent):
     def update(*_):
         for control in (shuffles,seed):
             control.setEnabled(chance.isChecked())
-        minimum.setText(("Smallest reportable p = %.5g"%min(1,2/(shuffles.value()+1))) if chance.isChecked()
+        minimum.setText("Use the Fiji engine for checks." if native else
+                        ("Smallest reportable p = %.5g"%min(1,2/(shuffles.value()+1))) if chance.isChecked()
                         else "" if has_roi else "Draw a region in each field to enable the chance test.")
     for key,control in zip(("chance","agreement","sweep"),controls):
         control.setChecked(bool(saved.get(key)) and control.isEnabled())
         control.clicked.connect(lambda *_:preset.setCurrentIndex(0))
         layout.addWidget(control)
-    layout.addWidget(row(W.QLabel("Shuffles"),shuffles,W.QLabel("Seed"),seed,minimum))
+    layout.addWidget(row(W.QLabel("Shuffles"),shuffles,W.QLabel("Seed"),seed))
+    layout.addWidget(minimum)
     shuffles.valueChanged.connect(update)
     chance.toggled.connect(update)
     update()
@@ -122,7 +128,8 @@ def choose_methods(parent):
             for control,on in zip(controls,CHECKS[name]):
                 control.setChecked(on and control.isEnabled())
     preset.currentTextChanged.connect(select)
-    message=note("The three checks use the Object Colocalization Suite plugin. XY curves need radii.")
+    message=note("Intensity methods require one raw image per channel." if standalone else
+                 "The three checks use the Object Colocalization Suite plugin. XY curves need radii.")
     layout.addWidget(message)
     def apply():
         selected=[key for key in METHODS if boxes[key].isChecked()]
@@ -147,7 +154,8 @@ def choose_methods(parent):
                            discovery=set(selected)==set(METHODS) and all(box.isChecked() for box in controls),
                            shuffles=shuffles.value(),seed=value)
         parent.methods=selected
-        parent.territory.setChecked("territory-occupancy" in selected)
+        if not standalone:
+            parent.territory.setChecked("territory-occupancy" in selected)
         parent.method_button.setText(f"Methods... ({len(selected)})")
         dialog.accept()
     def locate():

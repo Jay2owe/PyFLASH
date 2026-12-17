@@ -1,0 +1,225 @@
+"""Compare existing object maps directly from FLASH Home."""
+from pathlib import Path
+from qtpy import QtCore as Q, QtWidgets as W
+
+from .colocalization import read_channels,native_tables,save_tables
+from .editor import button,combo,note,row,heading
+from .method_catalog import choose_methods,PRESETS,CURVES
+
+
+class Colocalization(W.QDialog):
+    def __init__(self,home):
+        super().__init__(home)
+        self.setWindowTitle("Object Colocalization Suite")
+        self.resize(900,650)
+        layout=W.QVBoxLayout(self)
+        self.pages=W.QStackedWidget()
+        layout.addWidget(self.pages,1)
+        panel=W.QWidget()
+        body=W.QVBoxLayout(panel)
+        scroll=W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(panel)
+        self.pages.addWidget(scroll)
+        body.addWidget(heading("Label images"))
+        body.addWidget(note("Choose two to five aligned object maps. Each positive number identifies one object. "
+                            "For intensity measurements supply a raw image for every channel."))
+        grid=W.QGridLayout()
+        body.addLayout(grid)
+        grid.addWidget(W.QLabel("Labels"),0,1)
+        grid.addWidget(W.QLabel("Intensity (optional)"),0,3)
+        grid.setColumnStretch(1,1)
+        grid.setColumnStretch(3,1)
+        self.labels=[]
+        self.signals=[]
+        for i in range(5):
+            grid.addWidget(W.QLabel(f"Channel {i+1}"),i+1,0)
+            for column,items in ((1,self.labels),(3,self.signals)):
+                path=W.QLineEdit()
+                items.append(path)
+                path.setPlaceholderText("Required" if i<2 and column==1 else "Optional")
+                grid.addWidget(path,i+1,column)
+                grid.addWidget(button("Browse...",lambda checked=False,p=path:self.pick(p)),i+1,column+1)
+        self.region=W.QLineEdit()
+        self.region.setPlaceholderText("Optional ImageJ region file for the Fiji engine")
+        grid.addWidget(W.QLabel("Region"),6,0)
+        grid.addWidget(self.region,6,1,1,3)
+        grid.addWidget(button("Browse...",lambda:self.pick(self.region)),6,4)
+        self.output=W.QLineEdit()
+        self.output.setPlaceholderText("Optional new results folder")
+        grid.addWidget(W.QLabel("Output"),7,0)
+        grid.addWidget(self.output,7,1,1,3)
+        grid.addWidget(button("Parent...",self.folder),7,4)
+        self.show_tables=W.QCheckBox("Show result tables")
+        self.show_tables.setChecked(True)
+        self.engine=combo(["Python","Fiji plugin"])
+        body.addWidget(row(W.QLabel("Engine"),self.engine,self.show_tables))
+        body.addWidget(heading("Methods and thresholds"))
+        self.methods=list(PRESETS["Quick look"])
+        self.checks=None
+        self.method_button=button("Methods... (2)",self.choose)
+        self.summary=note("")
+        body.addWidget(row(self.method_button,self.summary))
+        limits=W.QGridLayout()
+        body.addLayout(limits)
+        self.limits={}
+        for i,(key,title,value,maximum) in enumerate((
+                ("volume-overlap","Volume overlap (%)",30,100),("jaccard-dice","Jaccard index",.5,1),
+                ("distance-tolerance","Distance tolerance",5,1e8),("containment","Containment (%)",98,100),
+                ("bounding-box","Bounding box (%)",30,100))):
+            spin=W.QDoubleSpinBox()
+            spin.setRange(0,maximum)
+            spin.setDecimals(4)
+            spin.setValue(value)
+            self.limits[key]=spin
+            limits.addWidget(W.QLabel(title),i//2,(i%2)*2)
+            limits.addWidget(spin,i//2,(i%2)*2+1)
+        self.radii=W.QLineEdit("1, 2, 4")
+        self.radii.setToolTip("Use channel 1 calibration in micrometres, or pixels for uncalibrated images.")
+        body.addWidget(row(W.QLabel("XY radii (Python)"),self.radii))
+        self.engine.currentIndexChanged.connect(self.refresh)
+        self.refresh()
+        body.addStretch()
+        results=W.QWidget()
+        self.pages.addWidget(results)
+        result_layout=W.QVBoxLayout(results)
+        self.selection=combo([])
+        self.selection.currentIndexChanged.connect(self.display)
+        result_layout.addWidget(self.selection)
+        self.table=W.QTableWidget()
+        self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        result_layout.addWidget(self.table,1)
+        self.status=note("")
+        layout.addWidget(self.status)
+        self.back=button("Back",self.previous)
+        self.back.hide()
+        self.run_button=button("Run",self.run,True)
+        self.export_button=button("Save tables...",self.save,True)
+        self.export_button.hide()
+        layout.addWidget(row(button("Close",self.reject),self.back,self.run_button,self.export_button))
+        for path in [*self.labels,*self.signals,self.region,self.output]:
+            path.textChanged.connect(self.status.clear)
+
+    def pick(self,path):
+        filters="ImageJ regions (*.roi *.zip)" if path is self.region else "TIFF images (*.tif *.tiff)"
+        name,_=W.QFileDialog.getOpenFileName(self,"Choose image or region",path.text(),filters)
+        if name:
+            path.setText(name)
+            if path is self.region:
+                self.engine.setCurrentIndex(1)
+
+    def folder(self):
+        name=W.QFileDialog.getExistingDirectory(self,"Choose output parent")
+        if name:
+            self.output.setText(str(Path(name)/"Colocalization results"))
+
+    def refresh(self):
+        self.summary.setText(", ".join("Centroid coincidence" if m=="cpc" else m.replace("-"," ").capitalize()
+                                      for m in self.methods))
+        if not self.engine.currentIndex():
+            self.checks=None
+        for key,spin in self.limits.items():
+            spin.setEnabled(key in self.methods)
+        self.radii.setEnabled(not self.engine.currentIndex() and bool(set(self.methods)&CURVES.keys()))
+
+    def choose(self):
+        choose_methods(self,standalone=True)
+        self.refresh()
+
+    def previous(self):
+        self.pages.setCurrentIndex(0)
+        self.back.hide()
+        self.export_button.hide()
+        self.run_button.show()
+        self.status.clear()
+
+    def values(self):
+        labels=[p.text().strip() for p in self.labels]
+        signals=[p.text().strip() for p in self.signals]
+        count=sum(bool(p) for p in labels)
+        if count<2 or not all(labels[:count]):
+            raise ValueError("Fill the label rows in order, starting with channels 1 and 2.")
+        if any(signals) and list(map(bool,signals))!=list(map(bool,labels)):
+            raise ValueError("Choose an intensity image for every labelled channel or none.")
+        if not any(signals) and any(k.endswith("-intensity") for k in self.methods):
+            raise ValueError("Add the intensity images or clear the intensity methods.")
+        return list(filter(bool,labels)),list(filter(bool,signals))
+
+    def run(self):
+        try:
+            labels,signals=self.values()
+            destination=self.output.text().strip()
+            if not destination and not self.show_tables.isChecked():
+                raise ValueError("Show result tables or choose an output folder.")
+            if destination and Path(destination).exists():
+                raise ValueError("Choose a new output folder. Existing files are protected.")
+            names,maps,raw,spacing=read_channels(labels,signals)
+            region=self.region.text().strip()
+            thresholds={k:v.value() for k,v in self.limits.items() if v.isEnabled()}
+            checks=self.checks or dict(chance=False,agreement=False,sweep=False,discovery=False,
+                                       seed=20260812,shuffles=1000)
+            if checks["chance"] and not region:
+                raise ValueError("Choose a region for the chance test.")
+            settings=dict(engine=self.engine.currentText(),labels=labels,intensities=signals,
+                          spacing_um=spacing,region=region,methods=self.methods,thresholds=thresholds,checks=checks)
+            if self.engine.currentIndex():
+                from .ocs_bridge import suite_tables
+                data=suite_tables(names,maps,raw,spacing,self.methods,checks,thresholds,region)
+            else:
+                if region or any(checks[k] for k in ("chance","agreement","sweep","discovery")):
+                    raise ValueError("Choose Fiji plugin for regions or diagnostic checks.")
+                options={key:thresholds[method] for key,method in (
+                    ("overlap","volume-overlap"),("jaccard","jaccard-dice"),
+                    ("containment","containment"),("box_overlap","bounding-box"),("tolerance","distance-tolerance")) if method in thresholds}
+                if set(self.methods)&CURVES.keys():
+                    options["radii"]=[float(v) for v in self.radii.text().replace(","," ").split()]
+                    if not options["radii"]:
+                        raise ValueError("Enter XY radii for spatial curves.")
+                    settings["radii"]=options["radii"]
+                data=native_tables(names,maps,raw,spacing,self.methods,options)
+            if not data:
+                raise ValueError("No measurements returned. Check the labels and selected methods.")
+            if destination:
+                save_tables(data,settings,destination)
+            self.data,self.settings=data,settings
+            if not self.show_tables.isChecked():
+                self.status.setText(f"Saved results to {destination}")
+                return
+            self.pages.setCurrentIndex(1)
+            self.run_button.hide()
+            self.back.show()
+            self.export_button.show()
+            with Q.QSignalBlocker(self.selection):
+                self.selection.clear()
+                self.selection.addItems(list(data))
+            self.display()
+        except Exception as exc:
+            self.status.setText(str(exc))
+
+    def display(self):
+        data=self.data[self.selection.currentText()]
+        self.table.clear()
+        self.table.setColumnCount(len(data.columns))
+        self.table.setRowCount(min(len(data),500))
+        self.table.setHorizontalHeaderLabels(data.columns.tolist())
+        for i,record in enumerate(data.head(500).itertuples(index=False,name=None)):
+            for j,v in enumerate(record):
+                self.table.setItem(i,j,W.QTableWidgetItem(f"{v:.6g}" if isinstance(v,float) else str(v)))
+        self.table.resizeColumnsToContents()
+        pitch=self.settings["spacing_um"]
+        unit=" × ".join(map(str,pitch))+" µm" if pitch else "pixels"
+        self.status.setText(f"{len(data)} rows. Preview up to 500. Channel 1 units: {unit}.")
+
+    def save(self):
+        folder=W.QFileDialog.getExistingDirectory(self,"Choose parent for new result tables")
+        if folder:
+            name,ok=W.QInputDialog.getText(self,"Save results","New folder name",text="Colocalization results")
+            if ok:
+                try:
+                    if not name.strip() or Path(name).name!=name or name in (".",".."):
+                        raise ValueError("Choose a new folder name.")
+                    save_tables(self.data,self.settings,Path(folder)/name)
+                    self.status.setText(f"Saved tables in {name}.")
+                except Exception as exc:
+                    self.status.setText(str(exc))

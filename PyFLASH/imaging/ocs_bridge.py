@@ -17,6 +17,8 @@ def installation():
     root=Path(home) if home else Path.home()/"Fiji.app"
     jars=list((root/"jars").glob("ij-[0-9]*.jar"))
     plugin=os.getenv("PYFLASH_OCS_JAR")
+    if not plugin and (prefix/"ocs-plugin.txt").is_file():
+        plugin=(prefix/"ocs-plugin.txt").read_text(encoding="utf8").strip()
     plugins=[Path(plugin)] if plugin else list((root/"plugins").glob("Object_Colocalization_Suite*.jar"))
     if len(jars)!=1 or len(plugins)!=1 or not plugins[0].is_file():
         raise RuntimeError("Set FIJI_HOME and PYFLASH_OCS_JAR to use the Java method checks.")
@@ -44,13 +46,30 @@ def diagnostics(field,seg,other,signals,selected,checks,options):
             if key in options and method in selected}
         config=dict(jars=installation(),directory=directory,checks=checks,methods=selected,
                     spacing=field.spacing_um,thresholds=thresholds)
-        proc=subprocess.run([sys.executable,"-I",str(Path(__file__).resolve())],input=json.dumps(config),
-                            capture_output=True,text=True,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-        if proc.returncode:
-            raise RuntimeError("Object Colocalization Suite checks failed. "+proc.stderr[-1200:])
-        result=json.loads((root/"results.json").read_text(encoding="utf8"))
+        result=_invoke(config)
         return {"ocs_"+key:pd.DataFrame.from_records(values).rename(columns={"Image":"Suite image"})
                 for key,values in result.items() if values}
+
+
+def suite_tables(names,labels,signals,spacing,methods,checks,thresholds,region):
+    """Use the full installed Fiji suite for regional analyses and joint channel checks."""
+    import pandas as pd
+    arrays={f"label{i}":a for i,a in enumerate(labels)}
+    arrays.update({f"raw{i}":a for i,a in enumerate(signals)})
+    with TemporaryDirectory(prefix="ocs-") as directory:
+        root=Path(directory)
+        np.savez(root/"input.npz",**arrays)
+        config=dict(jars=installation(),directory=directory,checks=checks,methods=methods,
+                    spacing=spacing,thresholds=thresholds,names=names,region=region)
+        return {key:pd.DataFrame.from_records(rows) for key,rows in _invoke(config).items() if rows}
+
+
+def _invoke(config):
+    proc=subprocess.run([sys.executable,"-I",str(Path(__file__).resolve())],input=json.dumps(config),
+                        capture_output=True,text=True,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    if proc.returncode:
+        raise RuntimeError("Object Colocalization Suite failed. "+proc.stderr[-650:])
+    return json.loads((Path(config["directory"])/"results.json").read_text(encoding="utf8"))
 
 
 def _execute(config):
@@ -67,7 +86,7 @@ def _execute(config):
     with np.load(root/"input.npz",allow_pickle=False) as data:
         def image(key):
             arr=data[key]
-            if key in ("a","b") and arr.max()>2**24:
+            if (key in ("a","b") or key.startswith("label")) and arr.max()>2**24:
                 raise ValueError("ImageJ cannot represent these label IDs exactly")
             h,w=arr.shape[-2:]
             stack=cls("ij.ImageStack")(w,h)
@@ -82,8 +101,21 @@ def _execute(config):
                 cal.pixelDepth=spacing[0] if len(spacing)==3 else 1.
                 cal.setUnit("um")
             return out
-        builder=cls("ocs.OCSParameters").builder(image("a"),image("b"))
-        builder.methods(items(config["methods"])).intensityImages(items([image("x"),image("y")]))
+        if "names" in config:
+            indexes=range(len(config["names"]))
+            builder=cls("ocs.OCSParameters").builder(items([image(f"label{i}") for i in indexes]))
+            builder.channelNames(items(config["names"])).sourceName(config["names"][0])
+            if "raw0" in data:
+                builder.intensityImages(items([image(f"raw{i}") for i in indexes]))
+            if config["region"]:
+                rois=cls("ocs.internal.core.ingest.RoiLabelImages").loadRoiSet(config["region"])
+                if not len(rois):
+                    raise ValueError("The selected region file contains no regions.")
+                builder.domain(items(rois))
+        else:
+            builder=cls("ocs.OCSParameters").builder(image("a"),image("b"))
+            builder.intensityImages(items([image("x"),image("y")]))
+        builder.methods(items(config["methods"]))
         if "roi" in data:
             proc=image("roi").getProcessor()
             proc.setThreshold(1.,1.,2)
@@ -99,9 +131,11 @@ def _execute(config):
         result=cls("ocs.OCS").run(builder.build())
     tables=cls("ocs.io.OCSTables")
     output={}
-    for name,method in (("chance","nullModel"),("agreement","agreement"),("sweep","thresholdSensitivity"),
-                        ("discovery","discovery"),("curves","curveSummary"),("skipped","skipped")):
-        table=getattr(tables,method)(result)
+    methods=(("chance","nullModel"),("agreement","agreement"),("sweep","thresholdSensitivity"),
+                        ("discovery","discovery"),("curves","curveSummary"),("skipped","skipped"))
+    entries=(tables.all(result).items() if "names" in config else
+             ((name,getattr(tables,method)(result)) for name,method in methods))
+    for name,table in entries:
         def cell(key,index):
             value=table.getValue(key,index)
             if np.isfinite(value):

@@ -78,6 +78,7 @@ class Home(W.QWidget):
         start.addWidget(button("Use practice images",lambda:self.enter(None,None)))
         start.addWidget(button("Profile individual images...",self.profile_images))
         start.addWidget(button("Profile a folder batch...",self.profile_folder))
+        start.addWidget(button("Object Colocalization Suite...",self.compare_maps))
         start.addStretch()
         self.status=note("")
         bottom=W.QHBoxLayout()
@@ -86,6 +87,11 @@ class Home(W.QWidget):
         bottom.addWidget(button("Help",self.help))
         root.addLayout(bottom)
         self.refresh()
+
+    def compare_maps(self):
+        from .colocalization_dialog import Colocalization
+        self.suite=Colocalization(self)
+        self.suite.open()
 
     def profile_images(self):
         from .profile_images import ProfileImages
