@@ -12,6 +12,8 @@ print(result.objects, result.aggregate)
 result.to_csv("bins.csv")
 ```
 
+With `concentric=True`, `result.shell_overlap` reports the overlap coefficient per object, channel and shell against `Reference`. Use `result.to_csv("shells.csv", table="shell_overlap")` to save it separately. A zero-length intensity vector gives an undefined coefficient.
+
 For label 3, occupied bins have mean intensity 150. Empty bins have no measurement. The `profiles` table gives counts and means by object, channel, axis and bin. Radius runs from centroid to furthest sampled voxel. Angular positions run clockwise from positive X on a displayed image. Principal-axis curves use the same physical extent on either side of the centroid. When the reference channel has more intensity-weighted displacement on the negative side, all channels reverse together. The reference still sets direction with correlation switched off. Single planes retain a third principal axis with all samples in the centre bin. Directions can be unstable in round objects or with a flat reference.
 
 Use `region="box", margin=2` to include surrounding pixels. Supply a dictionary of aligned signals for several channels. For compatibility, calls that omit `glcm` retain the original adjacent-voxel texture measurements. The aggregate weights each contributing object equally.

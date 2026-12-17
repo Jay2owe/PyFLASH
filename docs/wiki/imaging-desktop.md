@@ -199,6 +199,14 @@ To restrict measurement, select **Draw region**, click the polygon vertices and 
 
 ![The selected object and its radial intensity measurements](imaging-assets/profile-selected.png)
 
+**Aggregate figures** opens after measurement. Switch from **Radial** to **Shell overlap** to compare Nuclei with Signal. This example has one object, so there are no error bars. To reopen the viewer choose **Results → Aggregate figures**.
+
+![Radial curves for object 2](imaging-assets/profile-figure-radial.png)
+
+![Comparing the two channels across three shells](imaging-assets/profile-figure-overlap.png)
+
+[Explore all ten figures with the practice data and plotted values](profile-figures.md).
+
 ### Use an existing segmentation
 
 Repeat the exercise with **Objects from → Label image** and `Labels.tif`. Positive integers identify objects and zero marks the background. The same region selects object 2. Its profile changes because the label image follows the cell through depth, while each oval in `Cells.zip` extends through every slice.
@@ -220,7 +228,7 @@ Use matching single-channel TIFFs and plain rectangular, oval, polygon or freeha
 
 ![Sample A and B with their label images and two raw channels](imaging-assets/folder-pairs.png)
 
-4. Choose **Profile settings...**. Use **Raw 2** as the correlation reference. Keep 20 radial bins and 50 curve bins, then choose **Run batch**.
+4. Choose **Profile settings...**. Use **Raw 2** as the correlation reference. Keep 20 radial bins and 50 curve bins. Clear **Save aggregate figures** for tables alone or leave it selected to export the curves too. Choose **Run batch**.
 
 ![Saved labels and Blue selected as the reference](imaging-assets/folder-analysis.png)
 
