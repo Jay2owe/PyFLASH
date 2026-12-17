@@ -155,6 +155,38 @@ def exercise(module):
             else:
                 assert w.windowTitle()=="FLASH Home"
                 capture(w,"installed-home")
+                from PyFLASH.imaging.fields import demo_data
+                import numpy as np
+                import tifffile
+                directory=Path(tmp)/"Practice fields"
+                for f in demo_data():
+                    parent=directory/f.condition/f.subject
+                    parent.mkdir(parents=True,exist_ok=True)
+                    tifffile.imwrite(parent/(f.image+"_LH.tif"),np.stack(list(f.channels.values())),
+                                     metadata={"axes":"CZYX"},photometric="minisblack")
+                roster=directory/"animals.csv"
+                roster.write_text("Animal,Condition,Treatment\n01,A,Drug\n1,A,Vehicle\n02,B,Drug\n2,B,Vehicle\n")
+                click(next(b for b in w.findChildren(W.QPushButton) if b.text()=="+ New project"))
+                builder=w.builder
+                original_folder=W.QFileDialog.getExistingDirectory
+                original_open=W.QFileDialog.getOpenFileName
+                try:
+                    W.QFileDialog.getExistingDirectory=lambda *a:str(directory)
+                    W.QFileDialog.getOpenFileName=lambda *a:(str(roster),"")
+                    click(next(b for b in builder.findChildren(W.QPushButton) if b.text()=="Add folder..."))
+                    click(next(b for b in builder.findChildren(W.QPushButton) if b.text()=="Import roster..."))
+                    assert len(list(builder.rows()))==6 and builder.axes==["Treatment"]
+                    builder.root.setText(directory.name)
+                    capture(builder,"installed-builder")
+                    builder.root.setText(str(directory))
+                    click(next(b for b in builder.findChildren(W.QPushButton) if b.text()=="Save && Open"))
+                    assert (directory/"Practice fields.pyflash").is_file(),builder.status.text()
+                    assert w.workspace.fields[0].condition_axes["Treatment"]=="Drug"
+                    w.show()
+                    w.workspace.close()
+                finally:
+                    W.QFileDialog.getExistingDirectory=original_folder
+                    W.QFileDialog.getOpenFileName=original_open
                 click(next(b for b in w.findChildren(W.QPushButton) if b.text()=="Use practice images"))
                 assert w.workspace.fields
                 workspace=w.workspace

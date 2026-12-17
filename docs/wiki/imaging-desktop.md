@@ -4,7 +4,7 @@
 
 ## Start with practice data
 
-Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to rename it, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to start from a TIFF or CSV sample sheet.
+Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to rename it, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to review a folder of images, add individual files or open a CSV sample sheet.
 
 ![FLASH Home with a saved practice project](imaging-assets/flash-home.png)
 
@@ -13,6 +13,39 @@ Keep the synthetic images selected for this tutorial. In **Images**, choose **Co
 ![Select images, task and channels](imaging-assets/inputs.png)
 
 For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs path, subject and condition columns. Select each field above the preview and check its channels, depth and spacing. Use **Orient, calibrate or prepare images** before drawing.
+
+## Create a project from folders
+
+1. In **FLASH Home** choose **+ New project → Add folder...**. Nested folders are included. Use **Add files...** for individual images or **Open sample sheet...** if you already have a CSV with path, subject and condition columns.
+2. Check the table. For a folder organised as condition, animal and then image, the two enclosing folder names suggest **Condition** and **Animal**. The table lists each series separately. **Frame** starts at 1. Untick unwanted rows. Keep one region name and matching channels across the selected images.
+3. Check the animal identifiers, especially leading zeros. **Review next** jumps to a missing animal or condition. Double-click a cell to edit it. To copy a value, select rows, right-click the column and choose **Fill down** or **Fill blanks (from above)**.
+4. Set **Output root** to an existing writable folder. Give the project a new name and choose **Save & Open**. The project contains the selected image data. The original files stay in place.
+
+![Six fields from four animals with an extra Treatment column](imaging-assets/project-builder.png)
+
+### Read identifiers from filenames
+
+For a filename such as `Control_02_LH.tif`, choose **Infer... → Nth filename token → field**. Set **Field** to **Animal** and **Token** to **2**. Check that **Suggested** shows `02`. Only rows marked **Update** change when you choose **Apply**. **Confirmed** keeps a manual edit or roster value. Use token 1 for Condition or token 3 for Hemisphere. **Save as grammar rule...** saves the current rule for reuse with **Open rule...**.
+
+![Filename preview preserving a corrected identifier and proposing two changes](imaging-assets/project-inference.png)
+
+### Compare the same animals by another grouping
+
+A roster is a spreadsheet with one row per animal. **Export roster...** makes a template. Add a column for each grouping you need, then use **Import roster...** to read a comma-separated or tab-separated file. Here is the roster used for the six fields above.
+
+```csv
+Animal,Condition,Treatment
+01,A,Drug
+1,A,Vehicle
+02,B,Drug
+2,B,Vehicle
+```
+
+Keep the Animal column as text when editing it. Import matches exact identifiers. Duplicate rows stop the import. Check any conflicting cells before replacing them. You can also choose **Add condition axis...** and fill in a grouping in the table.
+
+After measurement, choose **Pipeline → Statistical Analysis**. Set **Condition axis** to **Treatment**, select **MeanIntensity** and choose **Run**. Check for two subjects in each group. This comparison and the following Excel summary use Drug and Vehicle. The original project still groups animals by A and B. Choose **Condition** and run again to switch back.
+
+![Treatment comparison with two animals per group](imaging-assets/project-treatment.png)
 
 ## Configure channels and slices
 
@@ -323,7 +356,7 @@ If the groups are wrong, choose **Assign conditions...**. Edit the condition bes
 
 ![Review four animal assignments before comparing groups](imaging-assets/stat-groups.png)
 
-**Save preset...** writes the pairing, distribution and post-hoc settings to a new JSON file. Choose **Open preset...** to reuse them. Select the measurement and check the groups separately.
+**Save preset...** writes the condition axis, pairing, distribution and post-hoc settings to a new JSON file. Choose **Open preset...** to reuse them. Select the measurement and check the groups separately.
 
 - **Unpaired** requires distinct subject identifiers across conditions. **Within animal** matches the same identifier in every condition. Missing pairs stop the comparison.
 - **Auto** uses rank tests if any condition has fewer than eight subjects or fails the normality check. **Parametric** and **Non-parametric** override this choice.
