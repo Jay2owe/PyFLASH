@@ -30,15 +30,15 @@ def sample(folder):
     return objects,region
 
 
-def test_unsupported_curves(tmp_path):
+def test_unsupported_spline_and_incomplete_curve(tmp_path):
     spline=ImagejRoi.frompoints([[1,1],[9,2],[5,7]])
     spline.options|=1
     with pytest.raises(ValueError,match="spline"):
         roi_map(archive(tmp_path/"Spline.zip",spline),(12,12))
-    path=np.array([0,1,1,2,3,2,4,3,4],np.float32)
+    path=np.array([0,1,1,2,3,2,4],np.float32)
     curved=ImagejRoi(roitype=ROI_TYPE.RECT,left=1,top=1,right=5,bottom=4,
                      shape_roi_size=len(path),multi_coordinates=path)
-    with pytest.raises(ValueError,match="curves"):
+    with pytest.raises(ValueError,match="last coordinate"):
         roi_map(archive(tmp_path/"Curved.zip",curved),(12,12))
 
 
@@ -82,6 +82,25 @@ def test_released_roi(tmp_path):
                        for z in (1,2,3)])
     assert expected[0].sum()==16*14-9*5+8*12
     np.testing.assert_array_equal(roi_map(saved,expected.shape),expected)
+    path=J("java.awt.geom.Path2D$Float")()
+    path.moveTo(2,11)
+    path.quadTo(4,1,17,3)
+    path.curveTo(29,2,33,16,24,19)
+    path.quadTo(8,24,2,11)
+    path.closePath()
+    for hole in (False,True):
+        curved=shape(path)
+        if hole:
+            curved.not_(shape(J("java.awt.geom.Ellipse2D$Float")(8,7,10,9)))
+        saved=tmp_path/f"Curve{hole}.roi"
+        J("ij.io.RoiEncoder")(str(saved)).write(curved)
+        encoded=archive(tmp_path/"Curve.zip",ImagejRoi.frombytes(saved.read_bytes()))
+        image=inputs.labelsFromRoiSet(ref,str(encoded))
+        expected=np.stack([np.asarray(image.getStack().getPixels(z)).reshape(24,34)
+                           for z in (1,2,3)])
+        assert bool(expected[0,11,12])!=hole
+        np.testing.assert_array_equal(roi_map(saved,expected.shape),expected)
+        np.testing.assert_array_equal(roi_map(encoded,expected.shape,region=True),expected>0)
     objects,region=sample(tmp_path)
     result=inputs.labelsFromRoiSet(ref,str(objects))
     expected=np.stack([np.asarray(result.getStack().getPixels(z)).reshape(24,34)

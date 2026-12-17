@@ -19,11 +19,59 @@ def _outlines(path):
         raise ValueError("Choose an ImageJ .roi or .zip file.")
 
 
-def _rings(roi):
+def _flatten(points,tolerance,depth=0):
+    """Split quadratic and cubic Beziers as in Java's FlatteningPathIterator."""
+    start,end=points[0],points[-1]
+    delta=end-start
+    length2=delta@delta
+    offsets=points[1:-1]-start
+    if length2:
+        offsets=offsets-np.clip(offsets@delta/length2,0,1)[:,None]*delta
+    if depth==10 or np.max(np.sum(offsets**2,axis=1))<tolerance**2:
+        yield end
+        return
+    left,right=[start],[end]
+    while len(points)>1:
+        points=(points[:-1]+points[1:])*.5
+        left.append(points[0])
+        right.append(points[-1])
+    yield from _flatten(np.asarray(left),tolerance,depth+1)
+    yield from _flatten(np.asarray(right[::-1]),tolerance,depth+1)
+
+
+def _curve_rings(path,tolerance):
+    rings=[]
+    i=0
+    if not np.isfinite(path).all():
+        raise ValueError("The composite path contains invalid coordinates.")
+    while i<len(path):
+        op=path[i]
+        if op not in (0,1,2,3,4) or (not rings and op!=0):
+            raise ValueError("The composite path contains an invalid drawing command.")
+        n=(2,2,4,6,0)[int(op)]
+        if i+1+n>len(path):
+            raise ValueError("The composite path ends before its last coordinate.")
+        points=path[i+1:i+1+n].astype(float).reshape(-1,2)
+        i+=1+n
+        if op==0:
+            rings.append([points[0]])
+        elif op==1:
+            rings[-1].append(points[0])
+        elif op==4:
+            rings[-1].append(rings[-1][0])
+        else:
+            rings[-1].extend(_flatten(np.vstack((rings[-1][-1],points)),tolerance))
+    return [np.asarray(r,dtype=np.float32 if tolerance==.01 else float) for r in rings]
+
+
+def _rings(roi,*,tolerance=.01):
+    # ShapeRoi.getMask uses a float polygon with 0.01 pixel flatness.
     try:
         rings=roi.coordinates(multi=True)
-    except (NotImplementedError,IndexError,RuntimeError) as exc:
-        raise ValueError("Use straight-edged composite selections or convert curves to polygons in ImageJ.") from exc
+    except NotImplementedError:
+        rings=_curve_rings(roi.multi_coordinates,tolerance)
+    except (IndexError,RuntimeError) as exc:
+        raise ValueError("The composite area has an incomplete outline.") from exc
     if not rings or any(len(r)<3 or not np.isfinite(r).all() for r in rings):
         raise ValueError("The composite area has an incomplete outline.")
     return [r.astype(float) for r in rings]

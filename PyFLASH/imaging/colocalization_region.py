@@ -50,7 +50,8 @@ class Region:
         for roi in self.outlines:
             if roi.shape_roi_size:
                 polygon=s.Polygon()
-                for ring in _rings(roi):
+                # RegionFactory traces continuous 2D territories at quarter-pixel flatness.
+                for ring in _rings(roi,tolerance=.25):
                     polygon=polygon.symmetric_difference(s.Polygon(ring))
             elif roi.roitype==ROI_TYPE.RECT:
                 polygon=s.box(roi.left,roi.top,roi.right,roi.bottom)
