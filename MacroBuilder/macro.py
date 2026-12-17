@@ -32,6 +32,8 @@ class Step:
     branch: object = None
     node: int = 0
     branch_name: str = ""
+    included: bool = True
+    primary_position: int = 1
 
 
 class Macro:
@@ -59,7 +61,7 @@ class Macro:
         COMMANDS[operation].validate(parameters)
         return self._append(Step(operation, MappingProxyType(parameters.copy())))
 
-    def combine(self, channel, *, operation, branch=None, branch_name=""):
+    def combine(self, channel, *, operation, branch=None, branch_name="", included=True, primary_position=1):
         """Process another original channel independently, then merge with the current result."""
         if not isinstance(channel,str) or not channel.strip() or operation not in MERGES:
             raise ValueError("Use a channel name and a supported merge operation")
@@ -69,7 +71,12 @@ class Macro:
             raise TypeError("Expected a Macro branch")
         if not isinstance(branch_name,str):
             raise ValueError("Use text for the branch name")
-        return self._append(Step(operation, MappingProxyType({}), channel, branch, branch_name=branch_name.strip()))
+        if type(included) is not bool or type(primary_position) is not int or primary_position < 0:
+            raise ValueError("Expected a checkbox and a non-negative primary input position")
+        if not included and primary_position != 1:
+            raise ValueError("Set the primary position on the first included branch")
+        return self._append(Step(operation, MappingProxyType({}), channel, branch,
+                                 branch_name=branch_name.strip(), included=included, primary_position=primary_position))
 
     def share(self, node):
         """Name the most recent output for subsequent branches in the same recipe."""
@@ -82,7 +89,20 @@ class Macro:
     def validate_graph(self,available=None):
         if available is None:
             available=set()
+        pending = 0
+        operation = None
         for step in self.steps:
+            if not step.included:
+                if step.node:
+                    raise ValueError("A shared output cannot be excluded")
+                continue
+            if pending:
+                if step.branch is None or step.name != operation or step.primary_position != 1:
+                    raise ValueError("Restore the missing merge inputs or edit their order")
+                pending -= 1
+            elif step.primary_position != 1:
+                operation = step.name
+                pending = 1 if step.primary_position == 0 else step.primary_position - 2
             if step.branch is not None:
                 if step.channel.startswith("@node:") and step.channel not in available:
                     raise ValueError(f"Link {step.channel} needs an earlier shared output")
@@ -92,6 +112,8 @@ class Macro:
                 if key in available:
                     raise ValueError(f"Duplicate shared output {key}")
                 available.add(key)
+        if pending:
+            raise ValueError("Select at least two inputs and a valid primary position")
 
     def without(self, index):
         out = Macro()
@@ -103,7 +125,7 @@ class Macro:
     @property
     def changes_geometry(self):
         return any(s.branch.changes_geometry if s.branch is not None else
-                   COMMANDS[s.name].category=="Geometry" for s in self.steps)
+                   COMMANDS[s.name].category=="Geometry" for s in self.steps if s.included)
 
     def run(self, image, *, channels=None, until=None):
         self.validate_graph()
@@ -142,7 +164,11 @@ class Macro:
         if until is not None and (type(until) is not int or not 0 <= until <= len(self.steps)):
             raise ValueError("until must specify a number of steps")
         average_count=1
+        deferred = None
+        remaining = 0
         for i, step in enumerate(self.steps[:until],1):
+            if not step.included:
+                continue
             if step.branch is None or step.name!="avg":
                 average_count=1
             try:
@@ -155,12 +181,24 @@ class Macro:
                     other = step.branch._run(source,channels,None,shared)
                     if other.shape != data.shape:
                         raise ValueError("Cannot combine unaligned channel shapes")
-                    if step.name=="avg":
-                        # Consecutive averages form one multi-input mean.
-                        result=(data*average_count+other)/(average_count+1)
-                        average_count+=1
+                    if step.primary_position != 1:
+                        # Begin with this branch. Zero leaves the primary out altogether.
+                        remaining = max(0, step.primary_position-1)
+                        deferred = data if remaining else None
+                        result = other
+                        average_count = 1
                     else:
-                        result = MERGES[step.name](data,other)
+                        result = MERGES[step.name](data,other) if step.name!="avg" else (
+                            data*average_count+other)/(average_count+1)
+                        average_count += 1
+                    if remaining:
+                        remaining -= 1
+                        if not remaining:
+                            data = result.astype(np.float64,copy=False)
+                            result = MERGES[step.name](data,deferred) if step.name!="avg" else (
+                                data*average_count+deferred)/(average_count+1)
+                            average_count += 1
+                            deferred = None
                 _array(result)
                 if step.node:
                     shared[f"@node:{step.node}"]=result.copy()
@@ -215,6 +253,10 @@ class Macro:
                 steps.append(dict(command=s.name, parameters={**defaults, **s.params}))
             else:
                 steps.append(dict(merge=s.name, channel=s.channel, branch=s.branch.to_dict(resolved=resolved)))
+                if not s.included:
+                    steps[-1]["included"]=False
+                if s.primary_position != 1:
+                    steps[-1]["primary_position"]=s.primary_position
                 if s.branch_name:
                     steps[-1]["branch_name"]=s.branch_name
             if s.node:
@@ -234,9 +276,10 @@ class Macro:
                 node=step.pop("node")
                 if type(node) is not int or node<=0:
                     raise ValueError("Expected a positive node ID")
-            if isinstance(step,dict) and set(step)-{"branch_name"}=={"merge","channel","branch"}:
+            if isinstance(step,dict) and set(step)-{"branch_name","included","primary_position"}=={"merge","channel","branch"}:
                 macro = macro.combine(step["channel"], operation=step["merge"],
-                                      branch=cls.from_dict(step["branch"]),branch_name=step.get("branch_name",""))
+                                      branch=cls.from_dict(step["branch"]),branch_name=step.get("branch_name",""),
+                                      included=step.get("included",True),primary_position=step.get("primary_position",1))
             elif isinstance(step,dict) and set(step)=={"command","parameters"} and isinstance(step["parameters"],dict):
                 macro = macro.then(step["command"], **step["parameters"])
             else:
@@ -285,6 +328,10 @@ class Macro:
         for s in self.steps:
             if s.branch is not None:
                 title=f", branch_name={s.branch_name!r}" if s.branch_name else ""
+                if not s.included:
+                    title += ", included=False"
+                if s.primary_position != 1:
+                    title += f", primary_position={s.primary_position}"
                 code += f".combine({s.channel!r}, operation={s.name!r}, branch={s.branch._expression()}{title})"
             else:
                 args = ", ".join(f"{k}={v!r}" for k,v in s.params.items())

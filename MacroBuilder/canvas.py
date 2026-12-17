@@ -18,6 +18,7 @@ class _Card(W.QFrame):
         self.canvas = diagram.canvas
         self.key = key
         self.merge = merge
+        self.grouped = False
         self.start = None
         self.setObjectName("stepCard")
         self.setAcceptDrops(True)
@@ -36,7 +37,7 @@ class _Card(W.QFrame):
         label.setAttribute(C.Qt.WA_TransparentForMouseEvents)
         first.addWidget(label, 1)
         if key != (-1,):
-            delete = button("\u00d7", lambda: self.canvas.remove(key[:-1] if key[-1] == -1 else key))
+            delete = button("\u00d7", lambda: self.canvas.remove(key))
             delete.setAccessibleName("Delete " + title)
             delete.setToolTip("Delete branch and merge" if merge or key[-1] == -1 else "Delete step")
             delete.setFixedSize(19, 19)
@@ -72,7 +73,7 @@ class _Card(W.QFrame):
             self.canvas.edit(self.key)
 
     def mouseMoveEvent(self, event):
-        if (self.start is None or self.key[-1] < 0 or not event.buttons() & C.Qt.LeftButton
+        if (self.grouped or self.start is None or self.key[-1] < 0 or not event.buttons() & C.Qt.LeftButton
                 or (event.pos()-self.start).manhattanLength() < W.QApplication.startDragDistance()):
             return
         self.start = None
@@ -102,9 +103,9 @@ class _Card(W.QFrame):
             label = "Rename branch" if source else "Edit merge" if self.merge else "Edit parameters"
             menu.addAction(label, lambda: self.canvas.edit(self.key))
         menu.addAction("Preview to merge" if self.merge else "Preview to here", self.canvas.request_preview)
-        if self.key != (-1,):
+        if self.key != (-1,) and not self.grouped:
             menu.addSeparator()
-            menu.addAction("Delete", lambda: self.canvas.remove(self.key[:-1] if source else self.key))
+            menu.addAction("Delete", lambda: self.canvas.remove(self.key))
         menu.popup(event.globalPos())
 
 
@@ -122,7 +123,7 @@ class _Diagram(W.QWidget):
         self.fit(canvas.viewport().width())
 
     def fit(self, available):
-        width = max(128, min(210, (available-2)//min(self.columns, 2)))
+        width = max(128, min(210, (available-2)//self.columns))
         self.setMinimumWidth(width*self.columns)
         for widget, column in self.widgets:
             widget.setGeometry(6+column*width, widget.y(), width-11, widget.height())
@@ -143,26 +144,61 @@ class _Diagram(W.QWidget):
         source = incoming.channel if incoming else "@input"
         title = incoming.branch_name if incoming and incoming.branch_name else f"Branch {self.columns}"
         label = "Parent input" if source == "@input" else source_label(source)
+        if incoming is None:
+            title = "Primary result"
+        if incoming and not incoming.included:
+            label = "Excluded"
         top = self.card(location+(-1,), title, "Primary channel" if not location else label, x, 9)
         prev = top
-        for i, step in enumerate(recipe.steps):
-            key = location+(i,)
+        i = 0
+        while i < len(recipe.steps):
+            step = recipe.steps[i]
+            start = i
             y = prev.geometry().bottom()+16
+            sources = [prev]
             if step.branch is not None:
-                other = self.line(step.branch, key, step)
-                y = max(y, other.geometry().bottom()+16)
-                title = "Merge \u00b7 " + step.name
-                detail = step.branch_name or ("Parent input" if step.channel == "@input" else source_label(step.channel))
+                while (i+1 < len(recipe.steps) and not recipe.steps[i].node and
+                       recipe.steps[i+1].branch is not None and recipe.steps[i+1].name==step.name):
+                    i += 1
+                position = 1
+                active = []
+                for offset in range(start,i+1):
+                    entry = recipe.steps[offset]
+                    other = self.line(entry.branch, location+(offset,), entry)
+                    y = max(y, other.geometry().bottom()+16)
+                    if entry.included:
+                        if not active:
+                            position = entry.primary_position
+                        active.append(other)
+                sources = active
+                if position:
+                    sources.insert(position-1,prev)
+                title = step.name.title() if start != i else "Merge · " + step.name
+                if len(sources)==1:
+                    detail = "No active merge"
+                elif position == 1:
+                    detail = f"{len(sources)} inputs"
+                elif position:
+                    detail = f"Primary input #{position}"
+                else:
+                    detail = "Primary excluded"
             else:
                 title = COMMANDS[step.name].title
                 detail = ", ".join(f"{k}={v:g}" for k, v in step.params.items()) or "No parameters"
-            if step.node:
-                detail = f"#{step.node}   " + detail
+            if recipe.steps[i].node:
+                detail = f"#{recipe.steps[i].node}   " + detail
+            key = location+(i,)
             card = self.card(key, title, detail, x, y, step.branch is not None)
-            self.connect(prev, card)
-            if step.branch is not None:
-                self.connect(other, card)
+            if start != i:
+                card.grouped = True
+                card.findChild(W.QPushButton).hide()
+                card.setToolTip("Double-click to choose inputs and order. Remove a branch from its header.")
+                for offset in range(start,i):
+                    self.cards[location+(offset,)] = card
+            for source_widget in sources:
+                self.connect(source_widget,card)
             prev = card
+            i += 1
         add = button("+ Add step", lambda: self.canvas.add(location))
         add.setParent(self)
         add.setGeometry(x, prev.geometry().bottom()+16, 196, 28)
@@ -225,6 +261,7 @@ class ChainCanvas(W.QScrollArea):
     def select(self, key):
         if key not in self.diagram.cards:
             return
+        key = self.diagram.cards[key].key
         self.key = key
         with C.QSignalBlocker(self.editor.steps):
             self.editor.steps.setCurrentRow(key[0])
@@ -273,6 +310,9 @@ class ChainCanvas(W.QScrollArea):
         key = self.key if key is None else key
         if key == (-1,):
             return
+        if key[-1] >= 0 and self.diagram.cards[key].grouped:
+            self.editor.error.emit("Select the branch header to remove that branch.")
+            return
         if key[-1] == -1:
             key = key[:-1]
         document = self.editor.recipe.to_dict()
@@ -281,6 +321,9 @@ class ChainCanvas(W.QScrollArea):
 
     def move(self, delta):
         index = self.key[-1]
+        if self.diagram.cards[self.key].grouped:
+            self.edit(self.key)
+            return
         if index < 0:
             return
         n = len(_chain(self.editor.recipe.to_dict(), self.key[:-1]))
@@ -330,7 +373,8 @@ class ChainCanvas(W.QScrollArea):
         channel = combo([])
         for i in range(self.editor.channel.count()):
             item = self.editor.channel
-            channel.addItem(item.itemText(i), item.itemData(i) or item.itemText(i))
+            label = "Original image" if item.itemText(i) == "@input" else item.itemText(i)
+            channel.addItem(label, item.itemData(i) or item.itemText(i))
         if channel.findData(step["channel"]) < 0:
             channel.addItem(source_label(step["channel"]), step["channel"])
         channel.setCurrentIndex(channel.findData(step["channel"]))
@@ -345,63 +389,15 @@ class ChainCanvas(W.QScrollArea):
         while end+1 < len(chain) and chain[end+1].get("merge") == step["merge"] and "node" not in chain[end]:
             end += 1
         group = chain[start:end+1]
-        order = W.QListWidget()
-        order.setAccessibleName("Input order")
-        order.setMinimumWidth(310)
-        order.setFixedHeight(min(200, 30*(len(group)+1)+10))
-        order.addItem("Primary result")
-        for offset, entry in enumerate(group):
-            title = entry.get("branch_name") or f"Branch {offset+2}"
-            order.addItem(f"{title} ({source_label(entry['channel'])})")
-            order.item(offset+1).setData(C.Qt.UserRole, offset)
-        order.setCurrentRow(1+key[-1]-start)
-        hint = note("")
-        def move(delta):
-            index = order.currentRow()
-            if 1 <= index+delta < order.count():
-                item = order.takeItem(index)
-                order.insertItem(index+delta, item)
-                order.setCurrentRow(index+delta)
-                refresh()
-        up = button("Move up", lambda: move(-1))
-        down = button("Move down", lambda: move(1))
-        def refresh(*_):
-            index = order.currentRow()
-            up.setEnabled(index > 1)
-            down.setEnabled(0 < index < order.count()-1)
-            channel.setEnabled(index > 0)
-            if index > 0:
-                entry = group[order.item(index).data(C.Qt.UserRole)]
-                with C.QSignalBlocker(channel):
-                    if channel.findData(entry["channel"]) < 0:
-                        channel.addItem(source_label(entry["channel"]),entry["channel"])
-                    channel.setCurrentIndex(channel.findData(entry["channel"]))
-            separator = " minus " if operation.currentText()=="subtract" else " then "
-            hint.setText(separator.join(order.item(i).text() for i in range(order.count())))
-        def source_changed(*_):
-            index = order.currentRow()
-            if index > 0:
-                item = order.item(index)
-                offset = item.data(C.Qt.UserRole)
-                entry = group[offset]
-                entry["channel"] = channel.currentData()
-                title = entry.get("branch_name") or f"Branch {offset+2}"
-                item.setText(f"{title} ({channel.currentText()})")
-                refresh()
-        channel.currentIndexChanged.connect(source_changed)
-        operation.currentIndexChanged.connect(refresh)
-        order.currentRowChanged.connect(refresh)
-        layout.addWidget(W.QLabel("Input order"))
-        layout.addWidget(order)
-        layout.addWidget(row(up,down))
-        layout.addWidget(hint)
-        refresh()
-        layout.addWidget(row(button("Cancel", dialog.reject), button("Apply merge", dialog.accept, True)))
+        from .merge_inputs import MergeInputs
+        inputs = MergeInputs(group, operation, channel, key[-1]-start)
+        layout.addWidget(inputs)
+        apply = button("Apply merge", dialog.accept, True)
+        inputs.validity.connect(apply.setEnabled)
+        inputs.refresh()
+        layout.addWidget(row(button("Cancel", dialog.reject), apply))
         if dialog.exec():
-            for i in range(1,order.count()):
-                entry = group[order.item(i).data(C.Qt.UserRole)]
-                entry["merge"] = operation.currentText()
-                chain[start+i-1] = entry
+            chain[start:end+1] = inputs.entries()
             self.commit(document, key[:-1]+(end,))
 
     def replace(self):

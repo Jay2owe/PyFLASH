@@ -68,7 +68,7 @@ def session_settings():
 
 def needs_channels(recipe):
     return any((step.channel!="@input" and not step.channel.startswith("@node:"))
-               or needs_channels(step.branch) for step in recipe.steps if step.branch is not None)
+               or needs_channels(step.branch) for step in recipe.steps if step.branch is not None and step.included)
 
 
 CONTAINERS=".lif .czi .nd2 .oib .oif .lsm .zvi .ome .ims .vsi .lei .mvd2 .mrxs .svs .scn".split()

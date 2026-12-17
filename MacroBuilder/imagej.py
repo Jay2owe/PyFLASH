@@ -12,7 +12,7 @@ _TYPES = {name.upper(): name for name in (
 _TYPES.update(GAUSSIAN_BLUR="gaussian", GAUSSIAN_BLUR_3D="gaussian_3d",
               CONVERT_8BIT="to_8bit", CONVERT_16BIT="to_16bit", CONVERT_32BIT="to_32bit")
 _OPS = {"ADD":"add", "SUBTRACT":"subtract", "DIFFERENCE":"difference",
-        "AVG":"avg", "MIN":"minimum", "MAX":"maximum"}
+        "AVG":"avg", "MIN":"minimum", "MAX":"maximum", "AND":"and", "OR":"or"}
 _KIND = {value:key for key,value in _TYPES.items()}
 _MERGE = {value:key for key,value in _OPS.items()}
 
@@ -52,6 +52,23 @@ def read_graph(text):
             inputs = merge["inputs"]
             if not isinstance(inputs, list) or len(inputs) < 2 or merge["id"] in known:
                 raise ValueError("Invalid Fiji combination")
+            if len(graph["combiners"]) == 1 and graph["output"] == merge["id"]:
+                if len(set(inputs)) != len(inputs) or not set(inputs).issubset(known):
+                    raise ValueError("Invalid Fiji merge inputs")
+                primary = next((k for k,v in known.items() if v[0]=="@input"),None)
+                if primary is None:
+                    raise ValueError("Use C1 as the primary channel")
+                recipe = known[primary][1]
+                position = inputs.index(primary)+1 if primary in inputs else 0
+                others = [key for key in inputs if key != primary]
+                unused = [key for key in known if key != primary and key not in inputs]
+                for i,key in enumerate(others+unused):
+                    other,branch,label = known[key]
+                    recipe = recipe.combine(other, operation=_OPS[merge["op"]],
+                        branch=branch, branch_name=label, included=key in inputs,
+                        primary_position=position if i==0 else 1)
+                recipe.validate_graph()
+                return recipe
             source, recipe, name = known[inputs[0]]
             for key in inputs:
                 if key in used:
@@ -93,6 +110,8 @@ def _graph(recipe):
         graph["lines"].append(dict(id=line, name=label, sourceChannel=channel, ops=nodes))
         result = line
         for step in chain.steps:
+            if not step.included or step.primary_position != 1:
+                raise ValueError("Save this merge selection as JSON")
             if step.node:
                 raise ValueError("Save shared outputs as JSON")
             if step.branch is None:
@@ -115,7 +134,38 @@ def _graph(recipe):
             result = key
         return result
 
-    graph["output"] = visit(recipe, 1, "Input")
+    branches = [s for s in recipe.steps if s.branch is not None]
+    if (branches and len({s.name for s in branches})==1
+            and all(s.branch is not None for s in recipe.steps[-len(branches):])
+            and all(not s.node and all(t.branch is None for t in s.branch.steps) for s in branches)):
+        operation = branches[0].name
+        if operation not in _MERGE:
+            raise ValueError(f"Save the {operation} combination as JSON")
+        primary = Macro()
+        for s in recipe.steps[:-len(branches)]:
+            primary = primary._append(s)
+        source = visit(primary,1,"Input")
+        inputs = []
+        position = 1
+        for step in branches:
+            if step.channel != "@input" and not re.fullmatch(r"C[2-9]|C[1-9][0-9]+", step.channel):
+                raise ValueError("Use C2, C3, etc. for additional channels or save as JSON")
+            channel = 1 if step.channel=="@input" else int(step.channel[1:])
+            key = visit(step.branch,channel,step.branch_name)
+            if step.included:
+                if not inputs:
+                    position = step.primary_position
+                elif step.primary_position != 1:
+                    raise ValueError("Save separate ordered combinations as JSON")
+                inputs.append(key)
+        if position:
+            inputs.insert(position-1,source)
+        if len(inputs)<2:
+            raise ValueError("Select at least two inputs")
+        graph["output"]="mb_merge_1"
+        graph["combiners"].append(dict(id=graph["output"],op=_MERGE[operation],inputs=inputs))
+    else:
+        graph["output"] = visit(recipe, 1, "Input")
     return graph
 
 def to_imagej(recipe):
@@ -137,10 +187,14 @@ def to_imagej(recipe):
             body.extend(_literal(op) for op in line["ops"])
             body.append(f"{key} = getImageID();")
         for merge in graph["combiners"]:
-            a, b = merge["inputs"]
-            command = "Average" if merge["op"] == "AVG" else merge["op"].title()
-            body += [f'imageCalculator("{command} create stack", {a}, {b});',
-                     f'{merge["id"]} = getImageID();']
+            a, *others = merge["inputs"]
+            command = {"AVG":"Add","AND":"Min","OR":"Max"}.get(merge["op"],merge["op"].title())
+            for b in others:
+                body += [f'imageCalculator("{command} create 32-bit stack", {a}, {b});',
+                         f'{merge["id"]} = getImageID();']
+                a = merge["id"]
+            if merge["op"]=="AVG":
+                body.append(f'run("Divide...", "value={len(merge["inputs"])} stack");')
         body.append(f'selectImage({graph["output"]});')
     return "\n".join(body)+"\n"
 

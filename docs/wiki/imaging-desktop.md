@@ -239,15 +239,33 @@ print(restored.steps[-1].branch_name)  # Background
 
 Use channel 1 as the primary image and C2, C3 and higher for additional channels. The example subtracts the smoothed second channel from the filtered first channel. Run the macro on a copy. A single filter line changes the active image directly. A branched macro creates new windows.
 
-This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min and Max combinations. Use **JSON recipe** for shared outputs, custom channel names, filters after a merge, consecutive averages and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
+This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min, Max, AND and OR combinations. AND takes the pixel minimum and OR takes the maximum. Use **JSON recipe** for shared outputs, custom channel names, filters after a merge, nested selections and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
 
 In **Create Macro Variations**, **Copy IJM** copies the displayed variants in order. Paste into the ImageJ macro editor and run one labelled block at a time on fresh copies of the same input. **Save preset** saves only the selected variant.
 
 ![The reopened Fiji filter shows two 3D blur branches feeding a subtraction and the calculated preview](imaging-assets/macro-reopened.png)
 
-Double-click a merge to change its inputs. Consecutive merges with the same operation appear together. The primary result stays first. Select another input and choose **Move up** or **Move down**. Check the calculation before choosing **Apply merge**. **Undo** restores the previous order.
+Double-click a merge. Under **Inputs**, untick a branch to leave it out while keeping its filters. Tick it again to put it at the end of **Input order**. Select any input, including **Primary result**, and use **Move up** or **Move down**. Keep at least two inputs selected. Read the calculation before choosing **Apply merge**. **Undo** restores the previous selection and order.
 
-![Merge editor showing which two branches are subtracted from the primary result](imaging-assets/macro-order.png)
+For example, put **First** above **Primary result** and untick **Second**. With **subtract**, a First pixel of 12 and a primary pixel of 5 give 7. Reverse the order to get −7. The excluded branch stays visible without a line to the merge.
+
+![First minus Primary result with the Second branch unticked](imaging-assets/macro-order.png)
+
+![Three editable branches with only two connected to the subtraction](imaging-assets/macro-inputs.png)
+
+In Python, `primary_position` on the first included branch counts from 1. Use 0 to leave the primary out. Set `included=False` on a branch to preserve its settings without reading its channel. This example subtracts the primary result from the smoothed reference.
+
+```python
+from MacroBuilder import Macro
+
+recipe = (
+    Macro().gaussian(sigma=1)
+    .combine("C2", operation="subtract", branch=Macro().mean(radius=2),
+             branch_name="Reference", primary_position=2)
+    .combine("C3", operation="subtract", branch_name="Spare", included=False)
+)
+recipe.save("ordered.ijm")
+```
 
 ### Build a filter
 

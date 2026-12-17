@@ -300,7 +300,7 @@ class MacroEditor(W.QWidget):
                 label=COMMANDS[s.name].title
                 args=", ".join(f"{k}={v:g}" for k,v in s.params.items())
             else:
-                label=s.name.title()
+                label=s.name.title() if s.included else "Excluded from merge"
                 args=f"{source_label(s.channel)} ({len(s.branch.steps)} steps)"
             if s.node:
                 label+=f" [output {s.node}]"
@@ -359,7 +359,10 @@ class MacroEditor(W.QWidget):
         try:
             recipe=self.recipe.to_dict()
             if self.recipe.steps[i].branch is not None:
-                step=Macro().combine(self.channel.currentData() or self.channel.currentText(),operation=self.merge.currentText(),branch=self.branch)
+                old = self.recipe.steps[i]
+                step=Macro().combine(self.channel.currentData() or self.channel.currentText(),
+                    operation=self.merge.currentText(),branch=self.branch,branch_name=old.branch_name,
+                    included=old.included,primary_position=old.primary_position)
             else:
                 step=Macro().then(self.command.currentData(),**{k:w.value() for k,w in self.inputs.items()})
             if self.recipe.steps[i].node:

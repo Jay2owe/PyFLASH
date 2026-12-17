@@ -104,7 +104,7 @@ def test_fiji_graph_roundtrip(tmp_path):
     first, data, body = path.read_text().split("\n", 2)
     graph = json.loads(data[3:])
     assert graph["lines"][0]["ops"][1]["args"] == "rolling=20 stack"
-    assert 'imageCalculator("Subtract create stack", mb_line_1, mb_line_2)' in body
+    assert 'imageCalculator("Subtract create 32-bit stack", mb_line_1, mb_line_2)' in body
     loaded = Macro.load(path)
     assert loaded.steps[-1].branch_name == "Background"
     image = np.arange(80.).reshape(8,10)
@@ -123,6 +123,58 @@ def test_fiji_graph_roundtrip(tmp_path):
             unsupported.save(tmp_path/"invalid.ijm")
         assert not (tmp_path/"invalid.ijm").exists()
 
+
+
+def test_fiji_merge_pixels(tmp_path):
+    import subprocess
+    jar = os.environ.get("MACRO_BUILDER_JAR")
+    home = os.environ.get("FIJI_HOME")
+    if not jar or not home:
+        pytest.skip("Set MACRO_BUILDER_JAR and FIJI_HOME to run the Fiji comparison")
+    ij = next((Path(home)/"jars").glob("ij-1*.jar"))
+    probe = tmp_path/"MergePixels.java"
+    probe.write_text("""
+import java.nio.file.*;
+import macro.builder.image.dag.*;
+import macro.builder.image.FilterExecutor;
+import ij.ImagePlus;
+import ij.process.FloatProcessor;
+class MergePixels {
+    public static void main(String[] args) throws Exception {
+        for (String path : args) {
+            DagIR graph = IjmToDagLoader.loadEmbeddedDag(Files.readString(Path.of(path)));
+            FloatProcessor fp = new FloatProcessor(6,5);
+            for(int i=0;i<30;i++) fp.setf(i,i);
+            ImagePlus out = FilterExecutor.runDagThreadSafe(new ImagePlus("source",fp),graph);
+            StringBuilder values = new StringBuilder();
+            for(int i=0;i<30;i++) values.append(out.getProcessor().getf(i)).append(" ");
+            Files.writeString(Path.of(path+".txt"),values);
+            Files.writeString(Path.of(path+".ijm"),DagToIjmEmitter.emit(graph));
+        }
+        System.exit(0);
+    }
+}
+""", encoding="utf8")
+    cases = {}
+    for op in ("subtract","difference","avg","and","or","add","minimum","maximum"):
+        for pos in range(4):
+            r = (Macro().multiply(value=3).combine("@input", operation=op,
+                       branch=Macro().add(value=12), primary_position=pos)
+                 .combine("@input",operation=op,branch=Macro().add(value=4))
+                 .combine("@input",operation=op,branch=Macro().add(value=50),included=False))
+            dest = tmp_path/f"{op}-{pos}.ijm"
+            r.save(dest)
+            cases[str(dest)] = r
+    subprocess.run(["java", "-Djava.awt.headless=true", "-cp", os.pathsep.join([jar,str(ij)]),
+                    str(probe), *cases], check=True, timeout=60,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    a = np.arange(30.).reshape(5,6)
+    for path,recipe in cases.items():
+        expected = np.loadtxt(path+".txt").reshape(a.shape)
+        np.testing.assert_allclose(recipe.run(a),expected,rtol=1e-6,err_msg=path)
+        reopened = Macro.load(path+".ijm")
+        assert not reopened.steps[-1].included
+        np.testing.assert_allclose(reopened.run(a),expected,rtol=1e-6,err_msg=path)
 
 
 def test_released_fiji_loader(tmp_path):
@@ -155,6 +207,81 @@ class ReadMacro {
     assert Macro.load(reopened).to_dict(resolved=True) == recipe.to_dict(resolved=True)
 
 
+def test_merge_selection(studio, tmp_path):
+    from qtpy import QtCore as C, QtWidgets as W
+    from MacroBuilder.merge_inputs import MergeInputs
+    e = studio.editor
+    recipe = Macro().multiply(value=3).combine("@input", operation="subtract",
+        branch=Macro().add(value=12), branch_name="First").combine("@input",
+        operation="subtract", branch=Macro().add(value=4), branch_name="Second")
+    e.set_recipe(recipe, reset=True)
+    def edit(action):
+        def select():
+            dialog = W.QApplication.activeModalWidget()
+            try:
+                inputs = dialog.findChild(MergeInputs)
+                apply = next(b for b in dialog.findChildren(W.QPushButton) if b.text()=="Apply merge")
+                if action == "exclude":
+                    inputs.boxes[-1].click()
+                    inputs.boxes[1].click()
+                    assert not apply.isEnabled()
+                    inputs.boxes[1].click()
+                elif action == "restore":
+                    inputs.boxes[-1].click()
+                    click(dialog, "Move up")
+                    capture(dialog, "ordered-inputs")
+                else:
+                    inputs.boxes[1].click()
+                    capture(dialog, "excluded-input")
+                click(dialog, apply)
+            finally:
+                if dialog.isVisible():
+                    dialog.reject()
+        C.QTimer.singleShot(0, select)
+        e.canvas.edit((1,))
+    a = np.arange(30.).reshape(5,6)
+    edit("exclude")
+    np.testing.assert_allclose(e.recipe.run(a), 8)
+    edit("restore")
+    np.testing.assert_allclose(e.recipe.run(a), 8-3*a)
+    edit("skip")
+    np.testing.assert_allclose(e.recipe.run(a), 12-2*a)
+    assert not e.recipe.steps[-1].included
+    assert e.canvas.diagram.cards[(1,)] is e.canvas.diagram.cards[(2,)]
+    from qtpy.QtTest import QTest
+    for _ in range(100):
+        QTest.qWait(10)
+        if not studio.timer.isActive():
+            break
+    assert not studio.timer.isActive()
+    np.testing.assert_allclose(studio.output, e.recipe.run(studio.input))
+    assert e.canvas.horizontalScrollBar().maximum()==0
+    capture(studio, "parallel-merge")
+    e.recipe.save(tmp_path/"order.json")
+    restored = Macro.load(tmp_path/"order.json")
+    assert restored.to_dict() == e.recipe.to_dict()
+    assert "included=False" in restored.to_python()
+    e.undo()
+    np.testing.assert_allclose(e.recipe.run(a), 8-3*a)
+
+
+def test_input_order_calculation():
+    a = np.arange(30.).reshape(5,6)
+    def merged(operation, position):
+        return (Macro().multiply(value=3).combine("@input", operation=operation,
+                    branch=Macro().add(value=12), primary_position=position)
+                .combine("C9", operation=operation, included=False)
+                .combine("@input", operation=operation, branch=Macro().add(value=4)))
+    from MacroBuilder.session import needs_channels
+    for index, expected in enumerate((8, a-16, 8-3*a, 8-3*a)):
+        r = merged("subtract", index)
+        assert not needs_channels(r)
+        np.testing.assert_allclose(r.run(a), expected)
+        np.testing.assert_allclose(merged("avg", index).run(a), (5*a+16)/3 if index else a+8)
+    with pytest.raises(ValueError, match="primary position"):
+        merged("subtract",4).run(a)
+
+
 def test_merge_order(studio):
     from qtpy import QtCore as C, QtWidgets as W
     e = studio.editor
@@ -179,7 +306,7 @@ def test_merge_order(studio):
                 dialog.reject()
     C.QTimer.singleShot(0, order)
     e.canvas.edit((2,))
-    assert seen == ["Second (@input)"]
+    assert seen == ["Second (Original image)"]
     assert [s.branch_name for s in e.recipe.steps[1:]] == ["Second","First"]
     e.undo()
     assert e.recipe.to_dict() == recipe.to_dict()
