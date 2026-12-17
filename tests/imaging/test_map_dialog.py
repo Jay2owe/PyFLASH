@@ -60,6 +60,9 @@ def test_compare_maps(suite):
     assert "every labelled" in d.status.text()
     d.signals[0].clear()
     capture(d,"suite-input")
+    scroll=d.pages.currentWidget()
+    if os.name=="nt" and d.fontMetrics().height()<=17:
+        assert d.radii.mapTo(scroll.viewport(),d.radii.rect().bottomLeft()).y()<scroll.viewport().height()
     click(d,"Run")
     assert d.pages.currentIndex()==1,d.status.text()
     objects=d.data["spatial"]

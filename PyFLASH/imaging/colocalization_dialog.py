@@ -21,6 +21,8 @@ class Colocalization(W.QDialog):
         layout.addWidget(self.pages,1)
         panel=W.QWidget()
         body=W.QVBoxLayout(panel)
+        body.setContentsMargins(6,4,6,4)
+        body.setSpacing(4)
         scroll=W.QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(panel)
@@ -34,6 +36,7 @@ class Colocalization(W.QDialog):
         body.addWidget(note("Choose two to five aligned object maps. Each positive number identifies one object. "
                             "For intensity measurements supply a raw image for every channel."))
         grid=W.QGridLayout()
+        grid.setVerticalSpacing(4)
         body.addLayout(grid)
         grid.addWidget(W.QLabel("Labels"),0,1)
         grid.addWidget(W.QLabel("Intensity (optional)"),0,3)
