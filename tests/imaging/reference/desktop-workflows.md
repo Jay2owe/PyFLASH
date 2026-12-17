@@ -10,10 +10,11 @@ Work from the top. Close each item with a reproducible action and evidence from 
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Partially calibrated figures | Java Step5Export lists missing and oversized scale bars by source. Fiji XML imports now preserve that behaviour. New Python projects offer partial export through Layout → Calibration. Java omits bars automatically. Whether to change the Python default remains open. |
-| 2 | Move FigurePanelBuilder between physical monitors | Windows reported one display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
+| 1 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
 
 ## Repeated Windows checks
+
+- Installed FigurePanelBuilder `1a886e4`, run 20261217-232041-bb4f41a1. New desktop projects follow Java PanelConfig and Step5Export for per-image scale bar omissions. Inspected Export with one calibrated OME-TIFF and one uncalibrated TIFF. Only the first had a 10 µm bar. Checked both Calibration choices across save and reopen. The desktop suggests a fitting length from known pixel sizes and starts at 100 µm when none are known. Scripted exports are unchanged. Fifteen focused checks passed.
 
 - Installed FigurePanelBuilder `8d5bde6`, run 20261217-231517-d5b72e53. Opened a two-image project after the released Java plugin resaved it. Checked the Export preview and warning, one bar in the saved SVG and the missing pixel size in the settings. A separate Fiji fixture kept its bars switched off. Five checks passed.
 
