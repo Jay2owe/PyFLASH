@@ -81,6 +81,16 @@ In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the 
 
 Columns such as `Signal_BBColoc65_Nuclei` in the reverse table are 1 when overlap reaches the chosen cutoff and 0 otherwise. Bounding boxes include empty space, so overlapping boxes can contain objects that never touch.
 
+### Identify fused objects and measure processes
+
+Choose **Nuclei** as the **Marker channel** and tick **Signal** as a target. In the Signal table, `Signal_OverlapCount_Nuclei` counts nuclear centres inside each object. `Signal_HasMarker_Nuclei` flags at least one centre and `Signal_IsCluster_Nuclei` flags two or more. These flags leave the object intact.
+
+To estimate process length, select **Extract Process Length** and choose **Apply**. In **Process Analysis**, choose **Nuclei** as the nuclear marker and tick **Signal**. Choose **Apply** and **Run**.
+
+![Selecting the marker to subtract from the Signal skeleton](imaging-assets/process.png)
+
+`SkeletonVoxels` counts pixels remaining after thinning each plane and subtracting the nuclear skeleton. `Length` estimates micrometres by multiplying this count by the geometric mean of the three voxel spacings. It is blank without three-dimensional calibration. The estimate treats diagonal and straight steps equally.
+
 ## Measure distances to landmarks
 
 In **Pipeline**, open **Settings...** beside **Line Distance Analysis**. Choose a landmark or **Custom**, then name your line. If you already drew a line while selecting a region, tick its name to reuse it. You can also tick **Draw New Line Set** to compare several landmarks.

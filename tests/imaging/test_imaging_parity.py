@@ -951,14 +951,22 @@ def test_object_dialog(app,tmp_path):
         d.methods[key].click()
     assert d.rows["Signal"][3].isEnabled()
     d.rows["Signal"][3].setValue(65)
+    d.marker.setCurrentText("Nuclei")
+    d.process.click()
     capture(d,"object-settings")
     click(d,"Apply")
+    d.child.targets["Signal"].click()
+    capture(d.child,"process")
+    click(d.child,"Apply")
     click(w.pipeline,"Run")
     assert w.run_result is not None,w.status.text()
     first=w.run_result.tables["colocalization_1"]
     second=w.run_result.tables["colocalization_2"]
     assert len(first)==len(w.run_result.objects)==17
     assert "Signal_BBColoc65_Nuclei" in second
+    assert second.Signal_HasMarker_Nuclei.sum()==17
+    assert not second.Signal_IsCluster_Nuclei.any()
+    assert second.Length.notna().all()
     assert first.Nuclei_BBCPCColoc_Signal.sum()==17
     project=w.project()
     path=tmp_path/"objects.pyflash"
@@ -985,6 +993,13 @@ jpype.startJVM("-Djava.awt.headless=true","-Xmx240m","-XX:ActiveProcessorCount=1
 J=jpype.JClass
 C=J("flash.pipeline.objects.CpcUtils")
 B=J("flash.pipeline.objects.BoundingBoxColoc")
+from PyFLASH.imaging.object_comparison import skeleton
+for mask in [np.random.default_rng(42).random((38,71))>.3,np.ones((18,26),bool)]:
+    h,w=mask.shape
+    pixels=jpype.JArray(jpype.JByte)((255*mask).astype(np.uint8).ravel())
+    ip=J("ij.process.ByteProcessor")(w,h,pixels,None)
+    ip.skeletonize(255)
+    np.testing.assert_array_equal(skeleton(mask),np.asarray(ip.getPixels()).reshape(h,w)!=0)
 def image(a):
     d,h,w=a.shape
     stack=J("ij.ImageStack")(w,h)
@@ -1033,6 +1048,8 @@ def test_box_geometry():
     row=directional(a,b,"A","B",cfg).iloc[0]
     assert row.Label==7 and row.A_BBColoc_B==50 and row.A_BBColoc50_B==1
     assert row.A_BBCPCContains_B==2 and row.A_CPCColoc_B==1
+    tagged=directional(a,b,"A","B",dict(cfg,marker="B",targets=["A"])).iloc[0]
+    assert tagged.A_OverlapCount_B==2 and tagged.A_IsCluster_B==1
     assert row.A_BBVolColoc_B==pytest.approx(100/3)
     assert row.A_BBVolColocTotal_B==pytest.approx(700/18)
     assert row.A_BBVolColoc50_B==0

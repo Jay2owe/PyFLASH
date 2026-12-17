@@ -4,6 +4,37 @@ import pandas as pd
 from scipy import ndimage as ndi
 
 
+# ImageJ 1.54p, ij/process/BinaryProcessor.java (public domain), table and table2.
+LUTS=tuple(np.array(list(s),np.uint8) for s in (
+    "0000001300311013000000000020303300000000300000000000000020003022"
+    "0000000000000000000000000000000020000000200020003000000030003020"
+    "0031001300000001000000000000000131000000000000002000000000000000"
+    "2313001300000001000000000000000023010001000000003301000022002000",
+    "0001000000000000000000002022000000000000000000202000000000200000"
+    "0000000000000000000000000000000000000000000000000000000000000000"
+    "0100000000000000000000000020000000000000000000000000000020000000"
+    "0000000000000000000000000000000000100000000000000000000000000000",
+))
+
+
+def skeleton(mask):
+    """ImageJ BinaryProcessor two-pass thinning on each plane, including border pixels."""
+    work=mask.astype(np.uint8)
+    kernel=np.array([[1,2,4],[128,0,8],[64,32,16]],np.uint8)
+    for plane in work.reshape((-1,*work.shape[-2:])):
+        for lut in LUTS:
+            changed=True
+            while changed:
+                changed=False
+                for bit in (1,2):
+                    code=ndi.correlate(plane,kernel,mode="constant")
+                    remove=(plane>0)&((lut[code]&bit)>0)
+                    if remove.any():
+                        plane[remove]=0
+                        changed=True
+    return work.astype(bool)
+
+
 def geometry(labels):
     # Work on consecutive indices without changing identifiers in the output.
     ids,indices=np.unique(labels,return_inverse=True)
@@ -37,6 +68,11 @@ def directional(a,b,source,partner,settings):
         fields={"Label":key}
         def write(name,value):
             fields[f"{source}_{name}_{partner}"]=value
+        if settings.get("marker")==partner and source in settings.get("targets",[]):
+            count=sum(int(a[tuple(t[4])]==key) for t in targets)
+            write("OverlapCount",count)
+            write("HasMarker",int(count>0))
+            write("IsCluster",int(count>=2))
         if "volume" in enabled:
             overlap=values[a[box]==key]
             pct=100*counts(overlap)[0]/len(overlap)
@@ -79,8 +115,23 @@ def compare_objects(field,seg,primary,cfg):
             data=np.where(field.roi,data,0)
         labels[key]=segment(data,method="3d_objects_counter_plus",threshold=threshold,
                             spacing_um=field.spacing_um).labels
+    process=cfg.get("process") or {}
+    if process:
+        nuclear=process["nuclear"]
+        if nuclear in process["channels"] or not process["channels"]:
+            raise ValueError("Select process channels distinct from the nuclear marker.")
+        nucleus=skeleton(labels[nuclear]>0)
     for source,a in labels.items():
         tables=[directional(a,b,source,partner,cfg).set_index("Label")
                 for partner,b in labels.items() if partner!=source]
         if tables:
-            yield source,pd.concat(tables,axis=1).reset_index()
+            frame=pd.concat(tables,axis=1).reset_index()
+            if source in process.get("channels",[]):
+                spacing=field.spacing_um
+                scale=np.cbrt(np.prod(spacing)) if spacing and len(spacing)==3 else np.nan
+                voxels=skeleton(a>0)&~nucleus
+                ids,counts=np.unique(a[voxels],return_counts=True)
+                lookup=dict(zip(ids,counts))
+                frame["SkeletonVoxels"]=[int(lookup.get(key,0)) for key in frame.Label]
+                frame["Length"]=frame.SkeletonVoxels*scale
+            yield source,frame

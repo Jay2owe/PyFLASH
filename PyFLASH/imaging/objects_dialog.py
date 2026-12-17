@@ -1,11 +1,49 @@
 """Configure directional object comparisons independently of spatial statistics."""
 from qtpy import QtWidgets as W
-from .editor import heading, note, row, button
+from .editor import heading, note, row, button, combo
 from .setup_dialog import number
 
 METHODS={"volume":"Volumetric overlap (%)","centroid":"Centroid coincidence (CPC)",
          "box":"Bounding-box overlap (% / BBColoc)","inside":"Bounding-box centroid coincidence (BB-CPC)",
          "fill":"Bounding-box volume fill (BBVolColoc)"}
+
+
+class Process(W.QDialog):
+    def __init__(self,parent,names,config):
+        super().__init__(parent)
+        self.setWindowTitle("Process Analysis")
+        self.resize(510,300)
+        layout=W.QVBoxLayout(self)
+        layout.addWidget(heading("Process Analysis"))
+        self.nuclear=combo(names)
+        self.nuclear.setCurrentText(config.get("nuclear",names[0]))
+        layout.addWidget(row(W.QLabel("Nuclear Marker Channel"),self.nuclear))
+        layout.addWidget(note("Select process channels. Each plane is thinned and the marker skeleton "
+                              "is subtracted. Length uses the geometric mean of the three voxel spacings. "
+                              "Without XYZ calibration only the skeleton voxel count is available."))
+        self.targets={k:W.QCheckBox(k) for k in names}
+        for key,check in self.targets.items():
+            check.setChecked(key in config.get("channels",[]))
+            layout.addWidget(check)
+        self.nuclear.currentTextChanged.connect(self.enable)
+        self.enable()
+        layout.addStretch()
+        self.status=note("")
+        layout.addWidget(self.status)
+        layout.addWidget(row(button("Back",self.reject),button("Apply",self.save,True)))
+
+    def enable(self):
+        for key,c in self.targets.items():
+            c.setEnabled(key!=self.nuclear.currentText())
+            c.setVisible(c.isEnabled())
+
+    def save(self):
+        channels=[k for k,c in self.targets.items() if c.isEnabled() and c.isChecked()]
+        if not channels:
+            self.status.setText("Select at least one process channel.")
+            return
+        self.options=dict(nuclear=self.nuclear.currentText(),channels=channels)
+        self.accept()
 
 
 class Objects(W.QDialog):
@@ -59,6 +97,18 @@ class Objects(W.QDialog):
             self.rows[name]=(selected,threshold,*[number(v,0,100) for v in limits])
             for j,control in enumerate(self.rows[name]):
                 grid.addWidget(control,i,j)
+        content.addWidget(heading("Resolve Fused Objects"))
+        self.marker=combo(["None",*self.rows])
+        self.marker.setCurrentText(cfg.get("marker") or "None")
+        self.marker.currentIndexChanged.connect(self.enable)
+        content.addWidget(row(W.QLabel("Marker channel"),self.marker))
+        self.targets={key:W.QCheckBox(key) for key in self.rows}
+        for key,target in self.targets.items():
+            target.setChecked(key in cfg.get("targets",self.rows))
+            content.addWidget(target)
+        self.process=W.QCheckBox("Extract Process Length")
+        self.process.setChecked(bool(cfg.get("process")))
+        content.addWidget(self.process)
         content.addWidget(heading("Additional analyses"))
         self.profiles=W.QCheckBox("Object Intensity Profiling")
         self.spatial=W.QCheckBox("Run Spatial Analysis")
@@ -73,6 +123,8 @@ class Objects(W.QDialog):
 
     def enable(self):
         for key,(selected,threshold,volume,box) in self.rows.items():
+            self.targets[key].setVisible(self.marker.currentIndex()>0 and key!=self.marker.currentText())
+            self.targets[key].setEnabled(selected.isChecked() and key!=self.marker.currentText())
             threshold.setEnabled(selected.isChecked() and key!=self.primary)
             volume.setEnabled(selected.isChecked() and self.methods["volume"].isChecked())
             box.setEnabled(selected.isChecked() and (self.methods["box"].isChecked() or self.methods["fill"].isChecked()))
@@ -87,11 +139,29 @@ class Objects(W.QDialog):
         if partners and not methods:
             self.status.setText("Select a comparison method or clear the partner channels.")
             return
+        marker=self.marker.currentText() if self.marker.currentIndex()>0 else None
+        targets=[k for k,c in self.targets.items() if c.isChecked() and c.isEnabled()] if marker else []
+        if marker and (not targets or not self.rows[marker][0].isChecked()):
+            self.status.setText("Select the marker and at least one different target in the channel table.")
+            return
+        if self.process.isChecked():
+            if not partners:
+                self.status.setText("Select at least two channels in the channel table.")
+                return
+            old=self.w.advanced.get("object_comparison") or {}
+            self.child=Process(self,[self.primary,*partners],old.get("process") or {})
+            self.child.accepted.connect(lambda:self.commit(partners,methods,marker,targets,self.child.options))
+            self.child.open()
+        else:
+            self.commit(partners,methods,marker,targets,None)
+
+    def commit(self,partners,methods,marker,targets,process):
         w=self.w
         if partners:
             thresholds={k:[v.value(),b.value()] for k,(_,_,v,b) in self.rows.items()}
             w.advanced["object_comparison"]=dict(primary=self.primary,partners=partners,
-                                                 thresholds=thresholds,methods=methods)
+                                                 thresholds=thresholds,methods=methods,marker=marker,
+                                                 targets=targets,process=process)
         else:
             w.advanced.pop("object_comparison",None)
         active=w.pipeline.selected()|{0}

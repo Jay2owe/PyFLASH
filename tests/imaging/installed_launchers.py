@@ -207,10 +207,16 @@ def exercise(module):
                 objects=workspace.pipeline.dialog
                 objects.rows["Signal"][0].click()
                 objects.methods["box"].click()
+                objects.marker.setCurrentText("Nuclei")
+                objects.process.click()
                 capture(objects,"installed-object-settings")
                 click(next(b for b in objects.findChildren(W.QPushButton) if b.text()=="Apply"))
+                objects.child.targets["Signal"].click()
+                capture(objects.child,"installed-process")
+                click(next(b for b in objects.child.findChildren(W.QPushButton) if b.text()=="Apply"))
                 workspace.pipeline.run()
                 assert len(workspace.run_result.tables["colocalization_1"])==6
+                assert "Length" in workspace.run_result.tables["colocalization_2"]
                 w.workspace.close()
             w.close()
             checked.append(True)
