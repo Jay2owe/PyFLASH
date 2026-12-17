@@ -104,7 +104,7 @@ def test_profile_controls(tmp_path):
         w.show_table()
         assert w.table.rowCount()==34
         w.table_name.setCurrentText("Profile_classes")
-        assert w.table.rowCount()==34 and w.table.columnCount()==10
+        assert w.table.rowCount()==34 and w.table.model().columnCount()==10
         capture(w,"profile-class-results")
         click(w,"Aggregate figures")
         plots=w.figure_dialog
@@ -213,6 +213,64 @@ def test_individual_profiles(tmp_path,monkeypatch):
         home.close()
 
 
+def test_hide_tables(tmp_path,monkeypatch):
+    from zipfile import ZipFile
+    from PyFLASH.imaging.home import Home
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("PyFLASH.imaging.home.recent",lambda:[])
+    app=W.QApplication.instance() or W.QApplication([])
+    with ZipFile(Path(__file__).resolve().parents[2]/"docs/wiki/imaging-assets/profile-regions.zip") as z:
+        z.extractall(tmp_path)
+    home=Home()
+    home.show()
+    app.processEvents()
+    click(home,"Profile individual images...")
+    d=home.images
+    d.paths["Label image"].setText("Labels.tif")
+    d.paths["Raw 1"].setText("Signal.tif")
+    d.paths["Region ROI set (optional)"].setText("Right.roi")
+    click(d,d.hide_tables)
+    def measure():
+        def apply():
+            dialog=app.activeModalWidget()
+            if isinstance(dialog,MeasurementSettings):
+                dialog.confirm.click()
+                if dialog.isVisible():
+                    dialog.reject()
+        Q.QTimer.singleShot(50,apply)
+        click(d,"Profile settings...")
+        assert d.summary.isVisible() and home.isVisible(),d.message.text()
+        assert not d.workspace.isVisible() and not hasattr(d.workspace,"figure_dialog")
+        assert d.summary.counts.text()=="1 sample   ·   1 object"
+        assert d.workspace.run_result.tables["profiles"].iloc[0].Mean==32
+    original_size=d.size()
+    measure()
+    assert d.height()<original_size.height()
+    assert "Not saved" in d.summary.location.text()
+    assert not list(tmp_path.rglob("profiles.csv"))
+    capture(d,"profile-hidden")
+    click(d,"Back to inputs")
+    assert d.size()==original_size
+    assert d.paths["Raw 1"].text()=="Signal.tif" and d.hide_tables.isChecked()
+    click(d,d.save)
+    monkeypatch.setattr(W.QFileDialog,"getExistingDirectory",lambda *args:"")
+    click(d,"Profile settings...")
+    assert d.inputs.isVisible() and not d.output.text() and not d.message.text()
+    monkeypatch.setattr(W.QFileDialog,"getExistingDirectory",lambda *args:str(tmp_path))
+    measure()
+    saved=tmp_path/"Object Intensity Profiling Results"
+    assert str(saved) in d.summary.location.text()
+    assert (saved/"profiles.csv").is_file()
+    original=d.workspace
+    click(d,"View results")
+    assert home.workspace is original and original.isVisible()
+    assert original.table_name.currentText()=="Profiles"
+    assert original.figure_dialog.isVisible()
+    original.figure_dialog.close()
+    original.close()
+    home.close()
+
+
 def test_folder_download(tmp_path):
     import zipfile
     from PyFLASH.imaging.profile_batch import LABEL,RAW,pair_files,batch_project
@@ -291,6 +349,13 @@ def test_folder_profile(tmp_path,monkeypatch):
     Q.QTimer.singleShot(80,run)
     click(d,d.next)
     assert seen==[("Raw1","Blue")],(seen,d.message.text())
+    assert d.summary.isVisible() and home.isVisible(),d.message.text()
+    assert d.summary.counts.text()==f"2 samples   ·   {len(d.workspace.run_result.objects)} objects"
+    assert str(out.resolve()) in d.summary.location.text()
+    assert not d.workspace.isVisible() and not hasattr(d.workspace,"figure_dialog")
+    assert d.height()<350
+    capture(d,"folder-complete")
+    click(d,"View results")
     assert not home.isVisible(),d.message.text()
     w=home.workspace
     assert (out/"profiles.csv").exists(),list(out.iterdir())

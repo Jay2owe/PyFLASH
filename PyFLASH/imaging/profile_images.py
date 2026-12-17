@@ -3,7 +3,7 @@ from pathlib import Path
 from qtpy import QtWidgets as W
 
 from .editor import button, combo, heading, note, row
-from .profile_batch import profile_field, profile_project, run_profiles
+from .profile_batch import ProfileSummary, profile_field, profile_project, run_profiles
 
 
 class ProfileImages(W.QDialog):
@@ -11,7 +11,12 @@ class ProfileImages(W.QDialog):
         super().__init__(home)
         self.setWindowTitle("Object Intensity Profiling")
         self.resize(720,515)
-        layout=W.QVBoxLayout(self)
+        outer=W.QVBoxLayout(self)
+        outer.setContentsMargins(0,0,0,0)
+        self.inputs=W.QWidget()
+        outer.addWidget(self.inputs)
+        self.summary=ProfileSummary(self)
+        layout=W.QVBoxLayout(self.inputs)
         from .fiji_inputs import connect_button
         def fields():
             return [(key,field,"objects" if key=="Object ROI set" else
@@ -45,7 +50,9 @@ class ProfileImages(W.QDialog):
         self.destination=row(self.output,button("Choose parent...",self.folder))
         self.destination.setEnabled(False)
         self.save.toggled.connect(self.destination.setEnabled)
-        layout.addWidget(row(self.save,self.destination))
+        self.hide_tables=W.QCheckBox("Hide result tables")
+        self.hide_tables.setToolTip("Show a completion summary instead of opening tables and figures.")
+        layout.addWidget(row(self.save,self.destination,self.hide_tables))
         layout.addStretch()
         self.message=note("")
         for path in [*self.paths.values(),self.output]:
@@ -54,6 +61,18 @@ class ProfileImages(W.QDialog):
         self.save.toggled.connect(self.message.clear)
         layout.addWidget(self.message)
         layout.addWidget(row(button("Cancel",self.reject),button("Profile settings...",self.configure,True)))
+
+    def previous(self):
+        if self.summary.isVisible():
+            self.inputs.show()
+            self.summary.restore()
+        if getattr(self,"workspace",None) is not None:
+            self.workspace.deleteLater()
+            self.workspace=None
+
+    def reject(self):
+        self.previous()
+        super().reject()
 
     def switch(self,index):
         self.label_row.setEnabled(index==0)
@@ -78,6 +97,10 @@ class ProfileImages(W.QDialog):
         try:
             out=None
             if self.save.isChecked():
+                if not self.output.text().strip():
+                    self.folder()
+                    if not self.output.text().strip():
+                        return
                 out=Path(self.output.text().strip())
                 if out.exists():
                     raise ValueError("Enter a new output directory. Existing files are protected.")
@@ -98,7 +121,11 @@ class ProfileImages(W.QDialog):
             w.load(profile_project([field],names),key)
             if run_profiles(self,w,out,"Measure"):
                 self.workspace=w
-                self.accept()
+                if self.hide_tables.isChecked():
+                    self.inputs.hide()
+                    self.summary.update_result(w,out)
+                else:
+                    self.accept()
                 return
         except Exception as exc:
             self.message.setText(str(exc))

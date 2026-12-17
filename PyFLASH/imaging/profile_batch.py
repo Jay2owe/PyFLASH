@@ -2,7 +2,7 @@
 from pathlib import Path
 import numpy as np
 import regex
-from qtpy import QtWidgets as W
+from qtpy import QtCore as Q, QtWidgets as W
 
 from .editor import button, heading, note, row
 from .fields import Field, read_tiff
@@ -115,6 +115,50 @@ def run_profiles(dialog,w,out,caption):
     return True
 
 
+class ProfileSummary(W.QWidget):
+    """Keep the completed workspace available without opening any result windows."""
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.hide()
+        dialog.layout().addWidget(self)
+        box=W.QVBoxLayout(self)
+        box.addStretch()
+        self.title=heading("")
+        box.addWidget(self.title)
+        self.counts=W.QLabel()
+        box.addWidget(self.counts)
+        self.location=note("")
+        self.location.setTextFormat(Q.Qt.PlainText)
+        self.location.setTextInteractionFlags(Q.Qt.TextSelectableByMouse|Q.Qt.TextSelectableByKeyboard)
+        box.addWidget(self.location)
+        box.addStretch()
+        self.view=button("View results",dialog.accept,True)
+        box.addWidget(row(button("Close",dialog.reject),button("Back to inputs",dialog.previous),self.view))
+
+    def update_result(self,workspace,out,batch=False):
+        self.title.setText("Batch complete" if batch else "Measurement complete")
+        samples=len(workspace.fields)
+        objects=len(workspace.run_result.objects)
+        self.counts.setText(f"{samples} sample{'s' if samples!=1 else ''}   ·   "
+                            f"{objects} object{'s' if objects!=1 else ''}")
+        self.location.setText(f"Saved to {out.resolve()}" if out is not None else
+                              "Not saved. Choose View results to inspect or export this run. "
+                              "Closing or going back discards these measurements.")
+        dialog=self.parentWidget()
+        self.original=dialog.geometry()
+        self.show()
+        dialog.layout().activate()
+        dialog.resize(540,max(180,dialog.layout().totalHeightForWidth(540)))
+        dialog.move(self.original.center()-dialog.rect().center())
+        self.view.setFocus()
+
+    def restore(self):
+        self.hide()
+        dialog=self.parentWidget()
+        dialog.layout().activate()
+        dialog.setGeometry(self.original)
+
+
 class FolderBatch(W.QDialog):
     def __init__(self,home):
         super().__init__(home)
@@ -166,7 +210,9 @@ class FolderBatch(W.QDialog):
         self.back=button("Back",self.previous)
         self.back.hide()
         self.next=button("Preview pairing",self.advance,True)
-        layout.addWidget(row(button("Cancel",self.reject),self.back,self.next))
+        self.controls=row(button("Cancel",self.reject),self.back,self.next)
+        layout.addWidget(self.controls)
+        self.summary=ProfileSummary(self)
         self.workspace=None
         self.last_default=""
 
@@ -187,6 +233,11 @@ class FolderBatch(W.QDialog):
 
     def previous(self):
         self.pages.setCurrentIndex(0)
+        if self.summary.isVisible():
+            self.controls.show()
+            self.message.show()
+            self.pages.show()
+            self.summary.restore()
         self.back.hide()
         self.next.setText("Preview pairing")
         self.message.clear()
@@ -248,7 +299,10 @@ class FolderBatch(W.QDialog):
                     self.workspace=None
                     raise
             if run_profiles(self,self.workspace,out,"Run batch"):
-                self.accept()
+                self.controls.hide()
+                self.message.hide()
+                self.pages.hide()
+                self.summary.update_result(self.workspace,out,batch=True)
         except Exception as exc:
             self.message.setText(str(exc))
 
