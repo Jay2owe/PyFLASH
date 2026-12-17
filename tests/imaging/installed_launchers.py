@@ -126,6 +126,18 @@ def exercise(module):
                 workspace=w.workspace
                 # Drive both modal windows, including the actual asynchronous preview.
                 steps=[]
+                def set_pitch():
+                    d=app.activeModalWidget()
+                    d.setTextValue("0.25 0.08 0.08")
+                    d.accept()
+                def choose_spacing():
+                    d=app.activeModalWidget()
+                    d.setTextValue("Set pixel spacing")
+                    C.QTimer.singleShot(50,set_pitch)
+                    d.accept()
+                C.QTimer.singleShot(50,choose_spacing)
+                workspace.prepare()
+                assert tuple(workspace.fields[0].spacing_um)==(.25,.08,.08)
                 def choose_operation():
                     d=app.activeModalWidget()
                     try:
@@ -146,6 +158,7 @@ def exercise(module):
                         d.iterations.setValue(2)
                         d.optical["width"].setValue(13)
                         d.optical["depth"].setValue(7)
+                        d.scope.setCurrentText("Confocal")
                         capture(d,"installed-optics")
                         click(d.preview)
                         deadline=time.monotonic()+20
@@ -156,6 +169,32 @@ def exercise(module):
                         assert d.pages.currentIndex()==1,d.status.text()
                         assert not d.rendered.pixmap().isNull()
                         capture(d,"installed-restoration")
+                        assert set(d.pairs)=={"Signal"}
+                        click(d.back)
+                        click(next(b for b in d.findChildren(W.QPushButton) if b.text()=="Select all"))
+                        click(next(b for b in d.findChildren(W.QPushButton) if b.text()=="Copy to selected"))
+                        d.channel.setCurrentText("Nuclei")
+                        d.optical["wavelength_nm"].setValue(460.)
+                        d.engine.setCurrentIndex(1)
+                        d.algorithm.setCurrentIndex(1)
+                        d.regularization.setValue(.002)
+                        click(d.quick)
+                        deadline=time.monotonic()+20
+                        while d.worker is not None:
+                            app.processEvents()
+                            time.sleep(.01)
+                            assert time.monotonic()<deadline
+                        assert d.inline_image is not None,d.status.text()
+                        capture(d,"installed-channel-settings")
+                        click(d.preview)
+                        while d.worker is not None:
+                            app.processEvents()
+                            time.sleep(.01)
+                            assert time.monotonic()<deadline
+                        assert set(d.pairs)=={"Nuclei","Signal"},d.status.text()
+                        click(d.following)
+                        assert d.preview_name=="Signal"
+                        capture(d,"installed-channel-pairs")
                         steps.append("preview")
                     except BaseException as exc:
                         error.append(exc)

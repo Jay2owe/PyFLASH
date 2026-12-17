@@ -202,7 +202,7 @@ For field F1 of subject 01, the mean falls from 5.67 to 4.06. The green overlay 
 
 ## Compare deconvolution settings
 
-Deconvolution uses a model of how a point of light spreads across pixels to estimate a restored image. PyFLASH runs Richardson–Lucy restoration. The following example uses synthetic data to show how the settings affect the result. For real images use your acquisition metadata.
+Deconvolution uses a model of how a point of light spreads across pixels to estimate a restored image. The default method is Richardson–Lucy with reflected edges. The following example uses synthetic data to show how the settings affect the result. For real images use your acquisition metadata.
 
 1. Load the practice images. Choose **Orient, calibrate or prepare images** → **Set pixel spacing**. Enter `0.25 0.08 0.08` for this exercise only, in Z, Y, X order in micrometres.
 2. Open the same menu and select **Restore detection channel**. Choose **Signal**, two iterations, **Gibson & Lanni** and **Confocal**. Set the emission wavelength to 525 nm, numerical aperture to 1.2, immersion index to 1.515 and sample index to 1.33. Use an XY size of 13 and a Z size of 7. Odd dimensions centre the point spread function (PSF).
@@ -217,9 +217,28 @@ Deconvolution uses a model of how a point of light spreads across pixels to esti
 
 ![Raw and deconvolved Signal channel for the third slice](imaging-assets/restoration-preview.png)
 
-5. Choose **Use settings & run batch** to add **Signal restored** to every field. The original channel stays available. **Cancel** during processing discards the partial batch after the current field finishes. Save the project to retain the restored channels and settings.
+5. To restore both channels, continue to the next section before running the batch. For Signal alone, choose **Use settings & run batch** to add **Signal restored** to every field. The original channel stays available. **Cancel** during processing discards the partial batch after the current field finishes. Save the project to retain the restored channels and settings.
 
 **Born & Wolf** models matched optics. **Gibson & Lanni** includes refractive-index mismatch at a fixed 2 µm sample depth. **Dougherty's Theoretical** uses a Gaussian approximation. All three require square XY pixels. **Gaussian (manual sigma)** accepts separate blur widths per axis in micrometres.
+
+### Restore several channels together
+
+1. With the **Signal** settings above, use **Back to settings**, then **Select all** and **Copy to selected**. This copies the optical settings too. Check the wavelength for each channel.
+2. Choose **Nuclei** under **Configure channel**. Change **Emission** to 460 nm. Choose **Native · Fourier**, **Richardson-Lucy + TV** and regularization strength **0.002**. Leave the other settings unchanged. Choose **Preview channel** to see that channel alone.
+
+![Configuring the second wavelength and checking the restored nuclei](imaging-assets/restoration-channel.png)
+
+3. Choose **Preview** to see all checked channels. **Previous channel** and **Next channel** change the channel used for the large view and brightness controls. The depth slider moves all pairs together. The two channels retain their own settings.
+4. Choose **Use settings & run batch**. Each field now contains **Signal restored** and **Nuclei restored** alongside its original images. In fluorescence intensity analysis you can use the restored versions for measurement. Save the project to keep the settings.
+
+![Original and restored channels at the same depth](imaging-assets/restoration-pairs.png)
+
+### Choose the restoration method
+
+- **Native · reflected edges** runs Richardson–Lucy on data mirrored at the boundary.
+- **Native · Fourier** treats opposite edges as neighbours. Check structures near the edges carefully. Choose **Richardson-Lucy** for iterative restoration, **Richardson-Lucy + TV** for total variation regularization, or **Landweber** for iterative least squares. Compare iterations and regularization in **Create variations...**.
+- **Wiener** and **Tikhonov-Miller** apply regularized inverse filters directly. They can produce negative values. These two modes give different results from FLASH 5.4.0 with DeconvolutionLab2 2.1.2. In the reference example, the Java Wiener command returned the input and the Tikhonov command stopped at the initial estimate. Avoid pooling measurements across those implementations.
+- **Strict Nyquist** blocks restoration if the image is under-sampled for the optical settings. Use measured spacing and a physical optical model. **Reuse matching cached outputs** reuses a matching preview while this dialog stays open.
 
 ## Prepare and count
 
