@@ -33,8 +33,11 @@ class SizeFilters(W.QGroupBox):
 class ModelOptions(W.QWidget):
     changed=C.Signal()
 
-    def __init__(self):
+    def __init__(self,detection=None):
         super().__init__()
+        self.detection=detection
+        if detection is not None:
+            detection.currentTextChanged.connect(self.refresh_channels)
         self.form=W.QFormLayout(self)
         self.form.setContentsMargins(0,0,0,0)
         self.form.setRowWrapPolicy(W.QFormLayout.WrapLongRows)
@@ -76,6 +79,26 @@ class ModelOptions(W.QWidget):
             w.valueChanged.connect(lambda *_:self.changed.emit())
 
         if method=="cellpose":
+            from .macro import Macro
+            self.companion=W.QComboBox()
+            self.companion_filter=combo(["Default","Raw",*[k for k in Macro.presets() if k!="Default"]])
+            self.form.addRow("Companion channel",self.companion)
+            self.form.addRow("Companion filter",self.companion_filter)
+            self.refresh_channels()
+            channel=values.pop("companion_channel",None)
+            if channel is not None:
+                index=self.companion.findData(channel)
+                if index<1 or name not in ("cyto3","cyto2"):
+                    raise ValueError("Choose a different companion channel with cyto2 or cyto3")
+                self.companion.setCurrentIndex(index)
+                preset=values.pop("companion_filter","Raw")
+                if self.companion_filter.findText(preset)<0:
+                    raise ValueError("Unknown companion filter")
+                self.companion_filter.setCurrentText(preset)
+            self.selector.currentTextChanged.connect(self.sync_companion)
+            self.companion.currentIndexChanged.connect(self.sync_companion)
+            self.companion_filter.currentTextChanged.connect(lambda *_:self.changed.emit())
+            self.sync_companion()
             add("diameter","Diameter · pixels",30.,.00001,100000.)
             add("flow_threshold","Flow threshold",.4,0.,100.)
             add("cellprob_threshold","Cell probability score",0.,-100.,100.)
@@ -116,10 +139,33 @@ class ModelOptions(W.QWidget):
         self.sync_height()
         C.QTimer.singleShot(0,self.sync_height)
 
+    def refresh_channels(self,*_):
+        if self.method!="cellpose":
+            return
+        previous=self.companion.currentData()
+        self.companion.blockSignals(True)
+        self.companion.clear()
+        self.companion.addItem("None")
+        if self.detection is not None:
+            for i in range(self.detection.count()):
+                name=self.detection.itemText(i)
+                if name!=self.detection.currentText():
+                    self.companion.addItem(name,name)
+        self.companion.setCurrentIndex(max(0,self.companion.findData(previous)))
+        self.companion.blockSignals(False)
+        self.sync_companion()
+
+    def sync_companion(self,*_):
+        supported=self.selector.currentText() in ("cyto3","cyto2") and self.companion.count()>1
+        self.companion.setEnabled(supported)
+        self.companion.setToolTip("Choose a second aligned image with cyto2 or cyto3.")
+        self.companion_filter.setEnabled(supported and self.companion.currentData() is not None)
+        self.changed.emit()
+
     def sync_height(self):
         if self.method in MODELS:
             height=max(self.form.heightForWidth(max(220,self.width())),self.form.sizeHint().height())
-            self.setMinimumHeight(max(height,32*self.form.rowCount())+12)
+            self.setMinimumHeight(max(height,32*self.form.rowCount())+20)
             self.updateGeometry()
 
     def resizeEvent(self,event):
@@ -150,6 +196,9 @@ class ModelOptions(W.QWidget):
 
     def options(self):
         kwargs={}
+        if (self.method=="cellpose" and self.selector.currentText() in ("cyto3","cyto2")
+                and self.companion.currentData() is not None):
+            kwargs.update(companion_channel=self.companion.currentData(),companion_filter=self.companion_filter.currentText())
         if self.method=="stardist_3d" and self.folder.text():
             kwargs["model_folder"]=self.folder.text()
         return dict(model=self.selector.currentText(),gpu=self.gpu.isChecked(),**kwargs,

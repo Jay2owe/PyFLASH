@@ -35,7 +35,7 @@ class ImagingDock(W.QWidget):
         self.threshold.setDecimals(5)
         self.threshold.setValue(100)
         self.method=combo(["3D Objects Counter+",*TITLES])
-        self.model_settings=ModelOptions()
+        self.model_settings=ModelOptions(self.detect)
         def configure(index):
             self.threshold.setEnabled(index==0)
             self.model_settings.configure((None,*MODELS)[index])
@@ -74,11 +74,14 @@ class ImagingDock(W.QWidget):
         labels=[l.name for l in self.viewer.layers if isinstance(l,Labels)]
         for box,names,default in ((self.detect,images,0),(self.signal,images,1),(self.labels,labels,0)):
             old=box.currentText()
+            blocked=box.blockSignals(True)
             box.clear()
             box.addItems(names)
             if names:
                 box.setCurrentText(old if old in names else names[min(default,len(names)-1)])
+            box.blockSignals(blocked)
         self.editor.set_channels(images)
+        self.model_settings.refresh_channels()
 
     def source(self):
         if not self.detect.currentText() or not self.signal.currentText():

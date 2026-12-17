@@ -116,3 +116,44 @@ def test_section_metadata_compatibility():
     assert list(metadata_cells(table,rows))==[((0,1),"A"),((0,2),"01"),((1,1),"A"),((1,2),"01")]
     table.columnCount=lambda:5
     assert list(metadata_cells(table,rows))[2::3]==[((0,3),"F1"),((1,3),"F2")]
+
+
+def test_companion(tmp_path,monkeypatch):
+    from ObjectSegmentation import models
+    app=W.QApplication.instance() or W.QApplication([])
+    if os.name=="nt":
+        for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
+            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+    w=im.launch()
+    try:
+        w.goto(2)
+        w.method.setCurrentIndex(w.methods.index("cellpose"))
+        cfg=w.model_settings
+        assert cfg.companion.count()==2
+        assert "companion_channel" not in cfg.options()
+        cfg.companion.setCurrentText("Signal")
+        assert cfg.options()["companion_filter"]=="Default"
+        cfg.selector.setCurrentText("nuclei")
+        assert "companion_channel" not in cfg.options()
+        cfg.selector.setCurrentText("cyto3")
+        cfg.companion_filter.setCurrentText("Raw")
+        project=w.project()
+        w.load(im.Project.load(project.save(tmp_path/"paired.zip")),"Replay")
+        w.goto(2)
+        assert cfg.companion.currentText()=="Signal" and cfg.companion_filter.currentText()=="Raw"
+        data,options=w.sweep_input()
+        np.testing.assert_array_equal(options["companion"],w.current().channels["Signal"])
+        def predict(a,params):
+            assert params["paired"] and a.shape[-1]==2
+            return (a[...,0]>100).astype("int32"),"test"
+        monkeypatch.setattr(models,"_predict",predict)
+        output=w.project().run()
+        assert output.segmentation[w.current().key].settings["companion_channel"]=="Signal"
+        w.resize(1200,790)
+        capture(app,w,"cellpose-companion")
+        w.resize(810,570)
+        capture(app,w,"cellpose-companion-small")
+        w.detection.setCurrentText("Signal")
+        assert "companion_channel" not in cfg.options()
+    finally:
+        w.close()

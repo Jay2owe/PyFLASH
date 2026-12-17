@@ -53,10 +53,13 @@ def _evaluate(a,settings,method,name):
     a=a.astype(np.float32,copy=False)
     if method=="cellpose":
         opts={key:settings[key] for key in ("diameter","flow_threshold","cellprob_threshold")}
-        if a.ndim==3:
+        paired=settings.get("paired",False)
+        if paired:
+            opts["channel_axis"]=-1
+        if a.ndim-int(paired)==3:
             opts.update(do_3D=True,z_axis=0,anisotropy=settings["anisotropy"])
         if name!="cpsam":
-            opts.update(channels=[0,0])
+            opts.update(channels=[1,2] if paired else [0,0])
         result=model.eval(a,min_size=1,**opts)[0]
     else:
         from csbdeep.utils import normalize

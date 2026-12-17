@@ -280,7 +280,7 @@ class Workspace(Tasks,W.QMainWindow):
     def make_objects(self):
         layout=self.section("Object segmentation","Preview this field before measuring the full set.")
         self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed",*TITLES])
-        self.model_settings=ModelOptions()
+        self.model_settings=ModelOptions(self.detection)
         self.model_settings.changed.connect(self.invalidate)
         self.method.currentIndexChanged.connect(lambda i:self.model_settings.configure(self.methods[i]))
         self.method.currentIndexChanged.connect(self.invalidate)
@@ -379,7 +379,8 @@ class Workspace(Tasks,W.QMainWindow):
         if crop is not None:
             data=np.where(crop,data,0)
         if cfg["method"] in MODELS:
-            cfg.update(cfg.pop("model_options"))
+            from .workflow import model_inputs
+            cfg.update(model_inputs(f,self.detection.currentText(),cfg.pop("model_options")))
             cfg["roi"]=f.roi
         return data,dict(spacing_um=f.spacing_um,**cfg)
 

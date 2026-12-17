@@ -12,6 +12,27 @@ from .fields import Field
 from .macro import Macro
 
 
+def model_inputs(field,detection,options):
+    """Resolve names against this field, including after project cropping."""
+    settings=dict(options or {})
+    channel=settings.pop("companion_channel",None)
+    preset=settings.pop("companion_filter",None)
+    if "companion" in settings:
+        raise ValueError("Select a named companion_channel in a project")
+    if channel is None:
+        if preset is not None:
+            raise ValueError("Select a companion channel for its filter")
+        return settings
+    if not isinstance(channel,str) or channel==detection or channel not in field.channels:
+        raise ValueError(f"Choose a different aligned companion channel for {field.image}")
+    second=field.channels[channel]
+    if preset not in (None,"Raw"):
+        if preset not in Macro.presets():
+            raise ValueError("Choose an available companion filter")
+        second=Macro.preset(preset).run(second,channels=field.channels)
+    return dict(settings,companion=second)
+
+
 IDENTITY = ["Condition","AnimalName","Image","Region"]
 
 
@@ -161,9 +182,12 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
             if crop is not None:
                 im=np.where(crop,im,0)
             if method in segmentation.MODELS:
-                filters.update(model_options or {},roi=mask)
+                filters.update(model_inputs(f,detection,model_options),roi=mask)
             result=segmentation.segment(im,method=method,spacing_um=f.spacing_um,
                                         intensity=raw,**filters)
+        if model_options and "companion_channel" in model_options:
+            result.settings.update(companion_channel=model_options["companion_channel"],
+                                   companion_filter=model_options.get("companion_filter","Raw"))
         retain_centers(result,area)
         values=raw if mask is None else raw[mask]
         identity=dict(zip(IDENTITY,f.key))

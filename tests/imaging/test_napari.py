@@ -50,6 +50,10 @@ def test_dock(tmp_path):
         dock.method.setCurrentText("StarDist · 2D + TrackMate")
         opts=dock.project().settings
         assert opts["method"]=="stardist_trackmate" and opts["model_options"]["gap"]==1
+        dock.method.setCurrentIndex(dock.method.count()-1)
+        dock.model_settings.companion.setCurrentText("Signal")
+        dock.refresh()
+        assert dock.project().settings["model_options"]["companion_channel"]=="Signal"
         dock.method.setCurrentIndex(0)
         if not gpu:
             from qtpy import QtWidgets as W

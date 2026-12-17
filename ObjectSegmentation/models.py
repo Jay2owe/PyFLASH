@@ -113,7 +113,7 @@ def _predict(a,params):
         return session.run(python,a,params)
 
 
-def segment_model(image, *, method, model=None, spacing_um=None, intensity=None, gpu=False,
+def segment_model(image, *, method, companion=None, model=None, spacing_um=None, intensity=None, gpu=False,
                   min_size=1,max_size=None,exclude_xy_edges=False,connectivity=None,roi=None,**options):
     """Measure instances without merging touching IDs. Z links operate in calibrated XY."""
     data=_image(image)
@@ -169,6 +169,14 @@ def segment_model(image, *, method, model=None, spacing_um=None, intensity=None,
     if raw.shape!=data.shape:
         raise ValueError("Intensity must match the detection grid")
     source=data if roi is None else np.where(roi,data,0)
+    if companion is not None:
+        if method!="cellpose" or model not in ("cyto3","cyto2"):
+            raise ValueError("Choose Cellpose 3 cyto3 or cyto2 for a companion channel")
+        second=_image(companion)
+        if second.shape!=data.shape:
+            raise ValueError("Companion channel must match the detection grid")
+        source=np.stack((source,second if roi is None else np.where(roi,second,0)),axis=-1)
+        params["paired"]=True
     if custom is not None:
         from .stardist_bridge import predict
         params.update(model_folder=custom,model=Path(custom).name)
