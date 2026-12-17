@@ -1,0 +1,138 @@
+"""Source selection and animal rosters for the FLASH project builder."""
+import csv
+from dataclasses import dataclass, replace
+from pathlib import Path
+import re
+
+from .fields import Field, read_tiff
+from .project import Project
+
+
+HEADERS=("Use","File","Series","Frame","Animal","Hemisphere","Region","Condition")
+IDS=set("animal animalid animalname animalno animalnumber sample samplename sampleid specimen "
+        "mouse mouseid mousename mouseno subject subjectid subjectname id name".split())
+
+
+def normal(name):
+    return re.sub(r"[\s_-]","",name.casefold())
+
+
+def validate_axis(name,axes):
+    if not name or normal(name) in IDS or normal(name) in {normal(k) for k in (*HEADERS,"Notes",*axes)}:
+        raise ValueError("Give the condition axis a unique name.")
+
+
+def read_roster(path):
+    path=Path(path)
+    with path.open(encoding="utf-8-sig",newline="") as stream:
+        reader=csv.reader(stream,delimiter="\t" if path.suffix.lower()==".tsv" else ",")
+        headers=[v.strip() for v in next(reader,[])]
+        ids=[j for j,k in enumerate(headers) if normal(k) in IDS]
+        if len(ids)!=1 or len(headers)<2:
+            raise ValueError("Include one Animal or Subject column and at least one condition column.")
+        axes={}
+        for j,key in enumerate(headers):
+            if j==ids[0]:
+                continue
+            if normal(key)=="condition" and "Condition" not in axes.values():
+                key="Condition"
+            else:
+                validate_axis(key,axes.values())
+            axes[j]=key
+        records={}
+        for line,row in enumerate(reader,2):
+            if not any(v.strip() for v in row):
+                continue
+            if len(row)!=len(headers) or not row[ids[0]].strip():
+                raise ValueError(f"Check roster row {line}. Include an animal and a cell for each column.")
+            animal=row[ids[0]].strip()
+            if animal in records:
+                raise ValueError(f"Duplicate roster animal {animal}. Keep one row per animal.")
+            records[animal]={key:row[j].strip() for j,key in axes.items() if row[j].strip()}
+        return list(axes.values()),records
+
+
+@dataclass(frozen=True)
+class Source:
+    path: Path
+    index: int
+    count: int
+    frames: int
+    axes: str
+    shape: tuple
+
+    def field(self,frame,animal,condition,region):
+        name=self.path.name
+        if self.count>1:
+            name+=f" series {self.index+1}"
+        if self.frames>1:
+            name+=f" frame {frame}"
+        if self.axes:
+            axes="ZYX" if self.axes in ("QYX","IYX") else self.axes
+            return read_tiff(self.path,subject=animal,condition=condition,region=region,image=name,
+                             frame=frame,series_index=self.index,axes=axes)
+        from MacroBuilder.containers import read_container
+        stack=read_container(self.path,self.index,frame-1)
+        channels={f"Channel {i}":a[0] if len(a)==1 else a for i,a in enumerate(stack,1)}
+        return Field(name,animal,condition,channels,region,frame=frame)
+
+
+def inspect_file(path):
+    if path.suffix.lower() in (".tif",".tiff"):
+        import tifffile
+        with tifffile.TiffFile(path) as tif:
+            return [Source(path,i,len(tif.series),dict(zip(s.axes,s.shape)).get("T",1),s.axes,s.shape)
+                    for i,s in enumerate(tif.series)]
+    from MacroBuilder.containers import read_container
+    shapes=read_container(path)
+    return [Source(path,i,len(shapes),shape[0],"",tuple(shape)) for i,shape in enumerate(shapes)]
+
+
+def condition_folder(label):
+    skip=set("images image raw rawdata export exports lif lifs czi nd2 tif tiff ome ometiff data output "
+             "outputs result results flash project projects temp tmp new old backup archive scans scan "
+             "microscopy imaging".split())
+    if normal(label) in skip or label.isdigit() or re.fullmatch(r"\d{1,4}[-_.]\d{1,2}[-_.]\d{1,4}",label):
+        return ""
+    return label.strip()
+
+
+def infer(path,root):
+    """Only propose labels. The table shows every guess before a project is written."""
+    parents=path.relative_to(root).parts[:-1]
+    stem=path.stem.removesuffix(".ome")
+    tokens=re.split(r"[_ .-]+",stem)
+    side=next((t.upper() for t in tokens if t.upper() in ("LH","RH")),"")
+    if len(parents)>=2:
+        return parents[-1],side,condition_folder(parents[-2])
+    match=re.match(r"(.+?)[_ .-]+(?:field|section|image|slice|fov|f|s|lh|rh)\d*(?:[_ .-]|$)",stem,re.I)
+    return match[1] if match else stem,side,condition_folder(parents[0]) if parents else ""
+
+
+def make_project(rows,axes):
+    fields=[]
+    seen=set()
+    for src,values in rows:
+        animal=values["Animal"]
+        condition=values["Condition"]
+        if not animal or not condition:
+            raise ValueError(f"Enter animal and condition for {src.path.name}.")
+        frame=int(values["Frame"])
+        if not 1<=frame<=src.frames:
+            raise ValueError(f"Choose a frame from 1 to {src.frames} for {src.path.name}.")
+        side=values["Hemisphere"].upper()
+        if side not in ("","LH","RH"):
+            raise ValueError("Use LH, RH or leave Hemisphere empty.")
+        f=src.field(frame,animal,condition,values["Region"] or "Whole image")
+        if f.key in seen:
+            raise ValueError(f"Duplicate image for {animal}: {f.image}. Check the animal and file names.")
+        if fields and list(f.channels)!=list(fields[0].channels):
+            raise ValueError(f"{f.image} has different channels. Select images with matching channels.")
+        if fields and fields[0].region!=f.region:
+            raise ValueError("Select one region at a time to keep subject means separate.")
+        seen.add(f.key)
+        fields.append(replace(f,condition_axes={k:values[k] for k in axes if values[k]},
+                              hemisphere=side,notes=values["Notes"]))
+    if not fields:
+        raise ValueError("Tick at least one image.")
+    return Project(fields,{"method":"otsu","centroid_roi":True})

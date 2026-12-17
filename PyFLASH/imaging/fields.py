@@ -28,12 +28,20 @@ class Field:
     roi: np.ndarray | None = field(default=None, repr=False)
 
     frame: int = 1
+    condition_axes: dict = field(default_factory=dict)
+    hemisphere: str = ""
+    notes: str = ""
 
     def __post_init__(self):
         if type(self.frame)!=int or self.frame<1:
             raise ValueError("Use one-based frame numbers")
         for key in ("image", "subject", "condition", "region"):
             object.__setattr__(self, key, _text(getattr(self,key),key))
+        axes = {_text(k,"axis"): _text(v,"group") for k,v in self.condition_axes.items()}
+        names={k.casefold() for k in axes}
+        if "condition" in names or len(names)!=len(self.condition_axes):
+            raise ValueError("Use distinct names for condition axes")
+        object.__setattr__(self,"condition_axes",MappingProxyType(axes))
         channels = {_text(k,"channel"): np.asarray(v) for k,v in self.channels.items()}
         if not channels or len(channels)!=len(self.channels):
             raise ValueError("Channel names must be unique")
@@ -65,14 +73,17 @@ class Field:
 
 
 def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
-              spacing_um=None, image=None, region="Whole image", roi=None, labels=None):
-    """Split a single-series TIFF into named channels. Time indices start at one."""
+              spacing_um=None, image=None, region="Whole image", roi=None, labels=None, series_index=None):
+    """Split a TIFF into named channels. Frames start at one and series_index at zero."""
     path = Path(path)
     _observe_read(path)
     with tifffile.TiffFile(path) as tif:
-        if len(tif.series)!=1:
+        if series_index is None and len(tif.series)!=1:
             raise ValueError("Select one series before loading")
-        series = tif.series[0]
+        index=0 if series_index is None else series_index
+        if type(index) is not int or not 0<=index<len(tif.series):
+            raise ValueError("Choose a valid TIFF series index")
+        series = tif.series[index]
         dims = series.axes if axes is None else axes.upper()
         if (len(dims)!=len(series.shape) or len(set(dims))!=len(dims) or
                 not set("YX")<=set(dims)<=set("TCZYX")):
@@ -85,7 +96,8 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
         meta = tif.imagej_metadata or {}
         if spacing_um is None and tif.ome_metadata:
             from xml.etree import ElementTree
-            pixels=ElementTree.fromstring(tif.ome_metadata).find(".//{*}Pixels")
+            records=ElementTree.fromstring(tif.ome_metadata).findall(".//{*}Pixels")
+            pixels=records[index] if index<len(records) else None
             if pixels is not None:
                 factors={"µm":1,"um":1,"nm":.001,"mm":1000,"m":1e6}
                 pitch=[]
@@ -100,7 +112,7 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
                 else:
                     spacing_um=pitch
         if spacing_um is None and meta.get("unit") in ("um","micron","microns","µm"):
-            tags=tif.pages[0].tags
+            tags=series.pages[0].tags
             if all(k in tags for k in ("YResolution","XResolution")) and ("Z" not in dims or "spacing" in meta):
                 spacing_um = ([meta["spacing"]] if "Z" in dims else []) + [
                     tags[k].value[1]/tags[k].value[0] for k in ("YResolution","XResolution")]

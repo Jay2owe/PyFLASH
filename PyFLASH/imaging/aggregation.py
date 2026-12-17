@@ -67,6 +67,19 @@ def combine(result,fields,settings):
     return replace(result,tables=tables,settings=dict(result.settings,aggregation=settings))
 
 
+def axis_assignments(fields,axis):
+    """Require one value per measured animal. Never pool separate observations silently."""
+    mapping={}
+    for f in fields:
+        key=f.key[:2]
+        value=f.condition if axis=="Condition" else f.condition_axes.get(axis)
+        if not value or mapping.setdefault(key,value)!=value:
+            raise ValueError(f"Check {axis} for {f.subject}. Supply one value across all its fields.")
+    if len({(v,k[1]) for k,v in mapping.items()})!=len(mapping):
+        raise ValueError(f"{axis} would merge repeated animal identifiers. Choose a different grouping.")
+    return mapping
+
+
 def relabel(result,fields,assignments):
     """Change a complete subject assignment consistently across all result tables."""
     by_id={f.key[:2]:assignments.get(f.key[:2],f.condition).strip() for f in fields}

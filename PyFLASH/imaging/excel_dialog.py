@@ -298,6 +298,13 @@ class ExcelDialog(W.QDialog):
     def reload(self):
         self.data = self.workspace.current_result()
         self.stats = self.workspace.latest_stats
+        self.axis = "Condition"
+        if self.stats is not None and "ConditionAxis" in self.stats and len(self.stats):
+            self.axis = self.stats["ConditionAxis"].iloc[0]
+            if self.axis != "Condition":
+                from .aggregation import axis_assignments, relabel
+                fields = self.workspace.fields
+                _, self.data = relabel(self.data, fields, axis_assignments(fields, self.axis))
         table = summary_table(self.data)
         self.subjects = list(table[["Condition", "AnimalName"]].drop_duplicates().itertuples(index=False, name=None))
         self.counts = {show: len(metrics(self.data, show)) for show in (False, True)}
@@ -375,7 +382,8 @@ class ExcelDialog(W.QDialog):
         self.preview.setText("Sheets: " + (", ".join(sheets) or "None") +
                              f"\nHighlight: {FILLS[self.fills.checkedId()]}   |   Headers: {self.headers.currentText()}"
                              f"   |   Texture vectors: {texture}")
-        self.status.setText(f"{len(self.subjects)} animal assignments in "
+        self.review.setEnabled(self.axis=="Condition")
+        self.status.setText(f"{self.axis} — {len(self.subjects)} animal assignments in "
                             f"{len({k[0] for k in self.subjects})} conditions.")
         self.total.setText(f"{count} sheet{'s' if count != 1 else ''}. " + (" ".join(missing) if missing else
                            "Choose a new file. Existing workbooks are protected."))

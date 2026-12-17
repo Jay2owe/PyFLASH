@@ -1,0 +1,349 @@
+"""Review images and animal identities before creating a portable FLASH project."""
+import csv
+from pathlib import Path
+
+from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
+from MacroBuilder.image_selection import CONTAINERS
+from .editor import button, heading, note, row
+from .project_inputs import HEADERS, infer, inspect_file, make_project, normal, read_roster, validate_axis
+from .recipes import check_destination
+
+FORMATS=(".tif",".tiff",*CONTAINERS,".ics",".ids")
+
+
+class Builder(W.QDialog):
+    def __init__(self,home):
+        super().__init__(home)
+        self.home=home
+        self.setWindowTitle("FLASH Project Builder")
+        self.resize(1100,640)
+        self.setAcceptDrops(True)
+        self.axes=[]
+        self.name=W.QLineEdit()
+        self.root=W.QLineEdit()
+        box=W.QVBoxLayout(self)
+        box.addWidget(heading("New project"))
+        form=W.QFormLayout()
+        box.addLayout(form)
+        form.addRow("Project name",self.name)
+        form.addRow("Output root",row(self.root,button("Browse...",self.browse)))
+        box.addWidget(row(button("Add folder...",self.folder),button("Add files...",self.files),
+                          button("Remove selected",self.remove),button("Review next",self.review),
+                          button("Open sample sheet...",self.sheet)))
+        box.addWidget(row(button("Import roster...",self.import_roster),button("Export roster...",self.export_roster),
+                          button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
+        box.addWidget(note("Drop files or folders here. Check the suggested animal and condition for each image. "
+                           "Untick rows to exclude them. Select rows and right-click to edit them together."))
+        self.table=W.QTableWidget(0,len(self.headers))
+        self.table.setHorizontalHeaderLabels(self.headers)
+        self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+        self.table.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
+        self.table.setContextMenuPolicy(Q.Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.menu)
+        self.table.itemChanged.connect(self.confirm)
+        box.addWidget(self.table,1)
+        for j,width in enumerate((46,206,57,55,98,96,110,98,130)):
+            self.table.setColumnWidth(j,width)
+        self.summary=note("")
+        self.status=note("")
+        self.status.setTextFormat(Q.Qt.PlainText)
+        box.addWidget(self.summary)
+        box.addWidget(self.status)
+        box.addWidget(row(button("Cancel",self.reject),button("Save && Open",self.save,True)))
+        self.refresh()
+
+    @property
+    def headers(self):
+        return [*HEADERS,*self.axes,"Notes"]
+
+    def rows(self):
+        for i in range(self.table.rowCount()):
+            item=self.table.item(i,0)
+            if item.checkState()==Q.Qt.Checked:
+                yield i,item.data(Q.Qt.UserRole),{key:self.table.item(i,j).text().strip()
+                                                  for j,key in enumerate(self.headers) if j>=3}
+
+    def refresh(self,*_):
+        self.pending=[]
+        total=0
+        with Q.QSignalBlocker(self.table):
+            for i,src,v in self.rows():
+                total+=1
+                for j in (4,7):
+                    cell=self.table.item(i,j)
+                    missing=not cell.text().strip()
+                    cell.setBackground(G.QColor("#ffe9be") if missing else G.QBrush())
+                    if missing:
+                        self.pending.append(cell)
+        self.summary.setText(f"{total} of {self.table.rowCount()} selected    /    "
+                             f"{len(self.pending)} missing animal or condition values")
+        if self.axes:
+            self.summary.setText(self.summary.text()+"    /    Extra groups: "+", ".join(self.axes))
+        self.status.clear()
+
+    def review(self):
+        if not self.pending:
+            self.status.setText("All selected images have an animal and condition. Check the suggested names before saving.")
+            return
+        item=next((c for c in self.pending if c.row()>self.table.currentRow()),self.pending[0])
+        self.table.setCurrentItem(item)
+        self.table.editItem(item)
+
+    def infer(self):
+        from .project_inference import Inference
+        self.dialog=Inference(self)
+        self.dialog.open()
+
+    def confirm(self,cell):
+        if cell.column()>=3:
+            with Q.QSignalBlocker(self.table):
+                cell.setData(Q.Qt.UserRole,bool(cell.text().strip()))
+        self.refresh()
+
+    def fill(self,column,mode):
+        indices=sorted(idx.row() for idx in self.table.selectionModel().selectedRows())
+        if not indices:
+            return
+        def cell(i):
+            return self.table.item(i,column)
+        values={}
+        if mode=="Apply cell to same animal":
+            chosen={}
+            for i in indices:
+                animal=self.table.item(i,4).text().strip()
+                if animal and cell(i).text():
+                    chosen.setdefault(animal,cell(i).text())
+            for i in range(self.table.rowCount()):
+                animal=self.table.item(i,4).text().strip()
+                if animal in chosen:
+                    values[i]=chosen[animal]
+        else:
+            value=cell(indices[0]).text()
+            for i in indices[1:]:
+                if mode=="Fill blanks (from above)" and cell(i).text().strip():
+                    value=cell(i).text()
+                elif value:
+                    values[i]=value
+        with Q.QSignalBlocker(self.table):
+            for i,value in values.items():
+                cell(i).setText(value)
+                cell(i).setData(Q.Qt.UserRole,True)
+        self.refresh()
+
+    def menu(self,point):
+        menu=W.QMenu(self)
+        options={menu.addAction("Set "+key+"..."):j for j,key in enumerate(self.headers) if j>=3}
+        j=self.table.columnAt(point.x())
+        fills={}
+        if j>=3:
+            menu.addSeparator()
+            fills={menu.addAction(k):k for k in ("Fill down","Fill blanks (from above)","Apply cell to same animal")}
+        action=menu.exec(self.table.viewport().mapToGlobal(point))
+        if action in fills:
+            self.fill(j,fills[action])
+            return
+        if action in options:
+            j=options[action]
+            value,ok=W.QInputDialog.getText(self,"Edit selected rows",self.headers[j])
+            if ok:
+                with Q.QSignalBlocker(self.table):
+                    for idx in self.table.selectionModel().selectedRows():
+                        cell=self.table.item(idx.row(),j)
+                        cell.setText(value.strip())
+                        cell.setData(Q.Qt.UserRole,bool(value.strip()))
+                self.refresh()
+
+    def browse(self):
+        path=W.QFileDialog.getExistingDirectory(self,"Output root",self.root.text())
+        if path:
+            self.root.setText(path)
+
+    def sheet(self):
+        path=W.QFileDialog.getOpenFileName(self,"Open a sample sheet","","Samples (*.csv)")[0]
+        if path:
+            self.home.open_path(path)
+            if not self.home.isVisible():
+                self.accept()
+            else:
+                self.status.setText(self.home.status.text())
+
+    def folder(self):
+        path=W.QFileDialog.getExistingDirectory(self,"Add folder")
+        if path:
+            self.add([path])
+
+    def files(self):
+        choices=" ".join("*"+suffix for suffix in FORMATS)
+        self.add(W.QFileDialog.getOpenFileNames(self,"Add files","",f"Images ({choices})")[0])
+
+    def dragEnterEvent(self,event):
+        if any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self,event):
+        self.add([u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()])
+        event.acceptProposedAction()
+
+    def add(self,paths):
+        seen={self.table.item(i,0).data(Q.Qt.UserRole).path for i in range(self.table.rowCount())}
+        errors=[]
+        with Q.QSignalBlocker(self.table):
+            for value in paths:
+                path=Path(value).resolve()
+                root=path if path.is_dir() else path.parent
+                files=sorted(root.rglob("*")) if path.is_dir() else [path]
+                for file in files:
+                    if file in seen or file.suffix.lower() not in FORMATS or not file.is_file():
+                        continue
+                    try:
+                        sources=inspect_file(file)
+                    except Exception as exc:
+                        errors.append(f"{file.name}: {exc}")
+                        continue
+                    seen.add(file)
+                    if not self.root.text():
+                        self.root.setText(str(root))
+                    if not self.name.text():
+                        self.name.setText(root.name)
+                    animal,side,condition=infer(file,root)
+                    for src in sources:
+                        i=self.table.rowCount()
+                        self.table.insertRow(i)
+                        values=["",str(file.relative_to(root)),str(src.index+1),"1",animal,side,"Whole image",condition]
+                        for j,text in enumerate(values+[""]*(len(self.axes)+1)):
+                            cell=W.QTableWidgetItem(text)
+                            if j<3:
+                                cell.setFlags(cell.flags() & ~Q.Qt.ItemIsEditable)
+                            if j==0:
+                                cell.setData(Q.Qt.UserRole,src)
+                                cell.setCheckState(Q.Qt.Checked)
+                            cell.setToolTip(f"{file}\n{src.axes or 'TZCYX'} {src.shape}    Frames 1 to {src.frames}")
+                            self.table.setItem(i,j,cell)
+        self.refresh()
+        if errors:
+            self.status.setText(f"Skipped {len(errors)} files. {errors[0]}")
+        elif paths and not self.table.rowCount():
+            self.status.setText("No supported images found in this folder.")
+
+    def remove(self):
+        with Q.QSignalBlocker(self.table):
+            for i in sorted((idx.row() for idx in self.table.selectionModel().selectedRows()),reverse=True):
+                self.table.removeRow(i)
+        self.refresh()
+
+    def insert_axis(self,name):
+        validate_axis(name,self.axes)
+        self.axes.append(name)
+        j=self.table.columnCount()-1
+        self.table.insertColumn(j)
+        self.table.setHorizontalHeaderLabels(self.headers)
+        for i in range(self.table.rowCount()):
+            self.table.setItem(i,j,W.QTableWidgetItem(""))
+
+    def add_axis(self):
+        name,ok=W.QInputDialog.getText(self,"Add condition axis","Axis name")
+        if ok:
+            try:
+                with Q.QSignalBlocker(self.table):
+                    self.insert_axis(name.strip())
+                self.refresh()
+                self.table.horizontalScrollBar().setValue(self.table.horizontalScrollBar().maximum())
+            except ValueError as exc:
+                self.status.setText(str(exc))
+
+    def remove_axis(self):
+        if not self.axes:
+            self.status.setText("Add an extra axis first. Condition is the primary grouping.")
+            return
+        name,ok=W.QInputDialog.getItem(self,"Remove condition axis","Remove from this draft",self.axes,0,False)
+        if ok:
+            j=self.headers.index(name)
+            self.axes.remove(name)
+            self.table.removeColumn(j)
+            self.refresh()
+
+    def import_roster(self):
+        path=W.QFileDialog.getOpenFileName(self,"Import roster","","Roster (*.csv *.tsv)")[0]
+        if not path:
+            return
+        try:
+            axes,records=read_roster(path)
+            existing={normal(k):k for k in ["Condition",*self.axes]}
+            matches=set()
+            conflicts=[]
+            changes=[]
+            rows=list(self.rows())
+            for i,src,v in rows:
+                animal=v["Animal"]
+                if animal not in records:
+                    continue
+                matches.add(animal)
+                for axis,value in records[animal].items():
+                    key=existing.get(normal(axis),axis)
+                    if v.get(key) and v[key]!=value:
+                        conflicts.append(f"{animal} / {key}: {v[key]} → {value}")
+                    changes.append((i,key,value))
+            if not matches:
+                raise ValueError("No matching animals. Check the identifiers, including leading zeros.")
+            if conflicts:
+                text=f"Replace {len(conflicts)} conflicting cells?\n"+"\n".join(conflicts[:8])
+                if W.QMessageBox.question(self,"Review roster",text,W.QMessageBox.Yes|W.QMessageBox.No,
+                                           W.QMessageBox.No)!=W.QMessageBox.Yes:
+                    return
+            with Q.QSignalBlocker(self.table):
+                for axis in axes:
+                    if normal(axis) not in existing:
+                        self.insert_axis(axis)
+                for i,key,value in changes:
+                    cell=self.table.item(i,self.headers.index(key))
+                    cell.setText(value)
+                    cell.setData(Q.Qt.UserRole,True)
+            self.refresh()
+            if self.axes:
+                self.table.scrollToItem(self.table.item(0,self.headers.index(self.axes[-1])))
+            missing=sorted(({v["Animal"] for _,_,v in rows}|records.keys())-matches)
+            self.status.setText(f"Matched {len(matches)} animals. Unmatched: "+(", ".join(missing[:8]) or "none"))
+        except (ValueError,OSError,csv.Error) as exc:
+            self.status.setText(str(exc))
+
+    def export_roster(self):
+        try:
+            records={}
+            names=["Condition",*self.axes]
+            for _,_,v in self.rows():
+                key=v["Animal"]
+                if not key:
+                    raise ValueError("Enter animal names before exporting.")
+                values=[v[k] for k in names]
+                if records.setdefault(key,values)!=values:
+                    raise ValueError(f"{key} has conflicting values. A roster requires one row per animal.")
+            if not records:
+                raise ValueError("Tick at least one image.")
+            path=W.QFileDialog.getSaveFileName(self,"Export new roster","roster.csv","Roster (*.csv *.tsv)")[0]
+            if not path:
+                return
+            with Path(path).open("x",encoding="utf-8-sig",newline="") as out:
+                writer=csv.writer(out,delimiter="\t" if path.lower().endswith(".tsv") else ",")
+                writer.writerow(["Animal",*names])
+                for key,values in records.items():
+                    writer.writerow([key,*values])
+            self.status.setText(f"Saved {len(records)} animals to {Path(path).name}.")
+        except (OSError,ValueError) as exc:
+            self.status.setText(str(exc))
+
+    def save(self):
+        try:
+            name=self.name.text().strip()
+            if not name or Path(name).name!=name or name in (".","..") or not self.root.text().strip():
+                raise ValueError("Enter a project name and choose an output folder.")
+            root=Path(self.root.text().strip())
+            check_destination(root)
+            path=root/(name if name.lower().endswith(".pyflash") else name+".pyflash")
+            if path.exists():
+                raise ValueError("That project already exists. Choose another name.")
+            project=make_project([(src,v) for _,src,v in self.rows()],self.axes)
+            project.save(path)
+            self.home.enter(project,path)
+            self.accept()
+        except Exception as exc:
+            self.status.setText(str(exc))

@@ -160,6 +160,7 @@ class Project:
                 for i,f in enumerate(self.fields):
                     records.append(dict(image=f.image,frame=f.frame,subject=f.subject,condition=f.condition,
                         region=f.region,spacing_um=f.spacing_um,
+                        condition_axes=dict(f.condition_axes),hemisphere=f.hemisphere,notes=f.notes,
                         channels={name:store(f"{i}/c{j}.npy",a) for j,(name,a) in enumerate(f.channels.items())},
                         labels=store(f"{i}/labels.npy",f.labels),roi=store(f"{i}/roi.npy",f.roi)))
                 archive.writestr("project.json",json.dumps(meta,allow_nan=False,indent=2))

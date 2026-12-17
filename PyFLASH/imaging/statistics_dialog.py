@@ -17,6 +17,13 @@ class Statistics(W.QDialog):
         self.summary=result.summary
         box=W.QVBoxLayout(self)
         box.addWidget(heading("Statistical Analysis"))
+        axes=list(dict.fromkeys(key for f in w.fields for key in f.condition_axes))
+        self.axis=combo(["Condition",*axes])
+        if axes:
+            box.addWidget(row(W.QLabel("Condition axis"),self.axis))
+        else:
+            self.axis.setParent(self)
+            self.axis.hide()
         self.source=combo([])
         self.load_sources(result)
         if len(self.sources)>1:
@@ -26,6 +33,7 @@ class Statistics(W.QDialog):
         self.source.currentIndexChanged.connect(self.select_source)
         self.select_source()
         self.presets=PRESETS.copy()
+        self.saved_axes={}
         self.preset=combo([*self.presets,"Custom"])
         box.addWidget(row(button("Assign conditions...",self.conditions),
                           button("Open preset...",self.open_preset),button("Save preset...",self.save_preset)))
@@ -57,6 +65,7 @@ class Statistics(W.QDialog):
         for control in self.controls:
             control.currentIndexChanged.connect(self.custom)
         self.measurement.currentIndexChanged.connect(self.reset)
+        self.axis.currentIndexChanged.connect(self.change_axis)
         self.apply(self.preset.currentText())
 
     def load_sources(self,result):
@@ -84,6 +93,7 @@ class Statistics(W.QDialog):
 
     def conditions(self):
         from .excel_dialog import _Conditions
+        self.axis.setCurrentIndex(0)
         self.subjects=list(dict.fromkeys(f.key[:2] for f in self.workspace.fields))
         self.conditions_dialog=_Conditions(self,statistics=True)
         self.conditions_dialog.open()
@@ -98,13 +108,13 @@ class Statistics(W.QDialog):
             self.source.setCurrentText(source)
         self.select_source()
         self.measurement.setCurrentText(metric)
-        self.reset()
+        self.change_axis()
 
     def save_preset(self):
         path=W.QFileDialog.getSaveFileName(self,"Save new statistics preset","comparison.json","JSON (*.json)")[0]
         if not path:
             return
-        doc=dict(schema="pyflash-statistics/1",name=Path(path).stem,
+        doc=dict(schema="pyflash-statistics/1",name=Path(path).stem,axis=self.axis.currentText(),
                  design=self.design.currentText(),distribution=self.distribution.currentText(),
                  posthoc=self.post.currentText())
         try:
@@ -126,12 +136,32 @@ class Statistics(W.QDialog):
             if min(values)<0 or (values[0] and values[2] in (1,2)):
                 raise ValueError("Check the design, distribution and post-hoc choices.")
             label="Saved / "+str(doc["name"])
+            axis=doc.get("axis","Condition")
+            if not isinstance(axis,str) or self.axis.findText(axis)<0:
+                raise ValueError(f"Missing condition axis: {axis}. Check the project roster.")
+            self.saved_axes[label]=axis
             self.presets[label]=values
             if self.preset.findText(label)<0:
                 self.preset.addItem(label)
             self.preset.setCurrentText(label)
             self.apply(label)
         except (OSError,KeyError,ValueError) as exc:
+            self.info.setText(str(exc))
+
+    def grouped(self):
+        from .aggregation import axis_assignments
+        if not self.axis.currentIndex():
+            return self.summary
+        mapping=axis_assignments(self.workspace.fields,self.axis.currentText())
+        frame=self.summary.copy()
+        frame["Condition"]=[mapping[k] for k in zip(frame.Condition,frame.AnimalName)]
+        return frame
+
+    def change_axis(self,*_):
+        self.reset()
+        try:
+            self.post.setEnabled(self.grouped().Condition.nunique()>2)
+        except ValueError as exc:
             self.info.setText(str(exc))
 
     def select_source(self,*_):
@@ -143,9 +173,13 @@ class Statistics(W.QDialog):
             if (name.startswith("Mean") or name in ("Count_permm3","Count")) and self.summary[name].notna().any():
                 self.measurement.addItem(name)
         self.measurement.setCurrentText("MeanIntensity")
+        if hasattr(self,"controls"):
+            self.change_axis()
 
     def apply(self,name):
         if name in self.presets:
+            if name in self.saved_axes:
+                self.axis.setCurrentText(self.saved_axes[name])
             for control,index in zip(self.controls,self.presets[name]):
                 with Q.QSignalBlocker(control):
                     control.setCurrentIndex(index)
@@ -169,13 +203,14 @@ class Statistics(W.QDialog):
     def run(self):
         self.reset()
         try:
-            result=compare_subjects(self.summary,self.measurement.currentText(),
+            result=compare_subjects(self.grouped(),self.measurement.currentText(),
                                     *(c.currentIndex() for c in self.controls))
         except ValueError as exc:
             self.info.setText(str(exc))
             return
         self.data=result
         result["Source"]=self.source.currentText()
+        result["ConditionAxis"]=self.axis.currentText()
         for name in ("Region","ChannelName","Hemisphere"):
             if name in self.summary:
                 result[name]=self.summary[name].iloc[0]

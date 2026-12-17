@@ -140,7 +140,7 @@ class Home(W.QWidget):
 
     def help(self):
         W.QMessageBox.information(self,"FLASH Help",
-            "Open a saved .pyflash project or choose New project to start from TIFF or a CSV sample sheet. "
+            "Open a saved .pyflash project or choose New project to review folders, files or a sample sheet. "
             "Include path, subject and condition columns in a sample sheet. Save project writes a new file.")
 
     def folder(self):
@@ -154,9 +154,9 @@ class Home(W.QWidget):
             self.open_path(path)
 
     def create(self):
-        path=W.QFileDialog.getOpenFileName(self,"Start from a sample sheet or image","","Samples (*.csv *.tif *.tiff)")[0]
-        if path:
-            self.open_path(path)
+        from .project_builder import Builder
+        self.builder=Builder(self)
+        self.builder.open()
 
     def dragEnterEvent(self,event):
         urls=event.mimeData().urls()
@@ -173,6 +173,14 @@ class Home(W.QWidget):
         try:
             path=Path(path)
             if path.is_dir():
+                if not any(p.is_file() and p.suffix.lower()==".pyflash" for p in path.iterdir()):
+                    from .project_builder import Builder
+                    if not any(p.suffix.lower()==".csv" for p in path.iterdir()) or any(
+                            p.suffix.lower() in (".tif",".tiff") for p in path.rglob("*")):
+                        self.builder=Builder(self)
+                        self.builder.open()
+                        self.builder.add([path])
+                        return
                 candidates=sorted(p.name for p in path.iterdir() if p.is_file()
                                   and p.suffix.lower() in (".pyflash",".csv",".tif",".tiff"))
                 if not candidates:

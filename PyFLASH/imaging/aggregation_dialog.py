@@ -54,6 +54,8 @@ class AggregationDialog(W.QDialog):
             side=combo(["Choose...","LH","RH"])
             if previous.get("hemispheres"):
                 side.setCurrentText(previous["hemispheres"][i])
+            elif f.hemisphere:
+                side.setCurrentText(f.hemisphere)
             else:
                 parts=set(re.findall("[A-Za-z]+",f.image+" "+f.region))
                 matches={p.upper() for p in parts}&{"LH","RH"}
