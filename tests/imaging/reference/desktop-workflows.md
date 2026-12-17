@@ -25,6 +25,9 @@ The regression test `test_draft_and_repeat_export` in FigurePanelBuilder exercis
 
 ## Analysis and results
 
+Installed build d4b9b76 (20261217-133402-82a2f1ef) exercised FLASH Home through folder pairing, Back, profile settings, measurement and export. Compared defaults with Object_Intensity_Profiling.batchDialog and OipConfig. Checked missing and duplicate files, existing output protection, two channels and whole-valued float label maps on synthetic images. The batch uses PyFLASH tables and loads all fields into memory. Separate ImageJ ROI inputs and large folder runs remain outside this check.
+
+
 | State | User action and consequence | Reference to compare | Acceptance check |
 |---|---|---|---|
 | Checked | Assign different drawing channels to named regions in one session. The first set is active for measurement. | `RegionSetupPanel.toSpecs` and `imaging/region_dialog.Regions.start` | Draw two sets against different channels, cancel once and then save. Check both channels and masks on reopen. |

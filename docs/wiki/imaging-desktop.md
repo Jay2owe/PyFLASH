@@ -185,6 +185,29 @@ Use **Settings...** beside an analysis to change its controls. The profile and s
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
 
+## Profile a folder of labelled images
+
+[Download two synthetic samples](imaging-assets/profile-practice.zip) and extract all six TIFFs into one folder. Each sample has a label image defining the objects, a measurement image and a second channel called Blue.
+
+1. In **FLASH Home**, choose **Profile a folder batch...**. Beside **Objects**, choose **Browse...** and select the extracted folder. The default patterns pair `A_labels.tif` with `A_raw1.tif` and do the same for B.
+2. In **Raw 2**, enter `Blue` and the filename pattern `(.*)_blue\.tif`. The part in parentheses captures the sample name. Leave the raw folders blank to use the labels folder. Choose a new output directory. The example uses the current folder (`.`) and saves to `Results`.
+
+![Label and channel patterns for two raw images per sample](imaging-assets/folder-settings.png)
+
+3. Choose **Preview pairing**. Check that each row belongs to one sample. Hover over a filename for its full path. Choose **Back** to change a pattern. Each selected channel needs exactly one matching image per sample.
+
+![Sample A and B with their label images and two raw channels](imaging-assets/folder-pairs.png)
+
+4. Choose **Profile settings...**. Use **Raw 2** as the correlation reference. Keep 20 radial bins and 50 curve bins, then choose **Run batch**.
+
+![Saved labels and Blue selected as the reference](imaging-assets/folder-analysis.png)
+
+5. Read **Profiles** or open `profiles.csv` in the results folder. For sample A, object 1, Raw1, the first radial bin has a mean of 31. The next bin contains no samples, so its mean is undefined (`nan`).
+
+![Radial intensity measurements for the first practice object](imaging-assets/folder-results.png)
+
+This shortcut uses each sample name as both image and subject, with one condition called **Folder batch**. For repeated fields from one animal or comparisons between groups, use a sample table with the correct subject and condition for each image.
+
 ## Classify objects by intensity profile and texture
 
 1. Open **Settings** for object intensity profiles. With existing label images, check that **Objects from** shows **Saved labels**. Choose the fluorescence image as **Raw 1** and a second channel as **Raw 2**.

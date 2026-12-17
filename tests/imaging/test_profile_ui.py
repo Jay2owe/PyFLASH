@@ -139,6 +139,20 @@ def test_multifield_classes_and_map_export(tmp_path):
     assert not run_pipeline(fields,measurements={"profiles":opts}).overlays
 
 
+def test_folder_download(tmp_path):
+    import zipfile
+    from PyFLASH.imaging.profile_batch import LABEL,RAW,pair_files,batch_project
+    with zipfile.ZipFile(Path(__file__).resolve().parents[2]/"docs/wiki/imaging-assets/profile-practice.zip") as z:
+        assert len(z.namelist())==6
+        z.extractall(tmp_path)
+    pairs=pair_files([("Labels",tmp_path,LABEL),("Raw1",tmp_path,RAW),("Blue",tmp_path,r"(.*)_blue\.tif")])
+    project=batch_project(pairs,["Raw1","Blue"])
+    project.settings["measurements"]["profiles"]["reference"]="Blue"
+    profiles=project.run().tables["profiles"]
+    assert set(profiles.Image)=={"A","B"}
+    assert profiles.iloc[0].Mean==31 and profiles.iloc[1].Samples==0
+
+
 def test_folder_profile(tmp_path,monkeypatch):
     monkeypatch.setattr('PyFLASH.imaging.home.recent',lambda:[])
     import tifffile
