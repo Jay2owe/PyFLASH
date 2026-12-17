@@ -52,6 +52,12 @@ def test_home(tmp_path,monkeypatch):
     app.processEvents()
     assert h.isVisible() and h.list.item(0).text().startswith("> Continue  Practice fields")
     assert "Last opened now" in h.list.item(0).text()
+    assert "Saved: 6 images" in h.list.item(0).text()
+    # An externally replaced snapshot must not show a stale summary.
+    stamp=saved.stat().st_mtime_ns
+    os.utime(saved,ns=(stamp,stamp+10_000_000_000))
+    h.refresh()
+    assert "Saved:" not in h.list.item(0).text()
     import json
     old={"label":"Old project","path":str(tmp_path/"Old.pyflash")}
     home.settings().setValue("recent",json.dumps(home.recent()+[old]))

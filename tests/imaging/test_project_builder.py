@@ -11,6 +11,83 @@ from PyFLASH.imaging.project import Project
 from PyFLASH.imaging.project_inputs import inspect_file,read_roster
 
 
+def test_edit_saved_project(app,tmp_path,monkeypatch):
+    from dataclasses import replace
+    monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"recent.ini"),Q.QSettings.IniFormat))
+    fields=[replace(f,frame=3,hemisphere="LH",condition_axes={"Treatment":"Vehicle"},
+                    roi=f.labels>0,notes="Reviewed") for f in demo_data(labelled=True)]
+    tmp_path=tmp_path/"Fields"
+    tmp_path.mkdir()
+    source=tmp_path/"Practice fields.pyflash"
+    Project(fields,{"method":"labels","centroid_roi":True},
+            configuration={"windows":[[1,5]]*6},
+            aggregation={"granularity":"hemisphere","output":"raw","hemispheres":["LH"]*6}).save(source)
+    original=source.read_bytes()
+    home.remember(source,Project.load(source))
+    h=home.Home()
+    h.show()
+    app.processEvents()
+    from qtpy.QtTest import QTest
+    def choose():
+        menu=app.activePopupWidget()
+        try:
+            action=next(a for a in menu.actions() if a.text()=="Edit project")
+            QTest.mouseClick(menu,Q.Qt.LeftButton,pos=menu.actionGeometry(action).center())
+        finally:
+            menu.close()
+    Q.QTimer.singleShot(50,choose)
+    h.menu(h.list.visualItemRect(h.list.item(0)).center())
+    app.processEvents()
+    d=h.builder
+    assert d.isVisible() and d.table.rowCount()==6
+    assert d.axes==["Treatment"] and d.table.item(0,4).text()=="01"
+    assert not (d.table.item(0,3).flags() & Q.Qt.ItemIsEditable)
+    d.table.item(0,5).setText("RH")
+    d.table.item(0,8).setText("Drug")
+    d.root.setText("Practice fields")
+    capture(d,"edit-project")
+    d.root.setText(str(tmp_path))
+    d.name.setText(source.stem)
+    click(d,"Save && Open")
+    assert "already exists" in d.status.text()
+    d.name.setText("Updated")
+    d.table.item(1,0).setCheckState(Q.Qt.Unchecked)
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *args:W.QMessageBox.No)
+    click(d,"Save && Open")
+    assert d.isVisible() and not (tmp_path/"Updated.pyflash").exists()
+    d.table.item(1,0).setCheckState(Q.Qt.Checked)
+    click(d,"Save && Open")
+    assert not d.isVisible(),d.status.text()
+    assert h.workspace.isVisible()
+    h.workspace.close()
+    updated=Project.load(tmp_path/"Updated.pyflash")
+    assert source.read_bytes()==original
+    assert updated.aggregation["hemispheres"]==["RH"]+["LH"]*5
+    assert updated.configuration["windows"]==[[1,5]]*6
+    assert updated.settings["method"]=="labels"
+    assert updated.fields[0].condition_axes["Treatment"]=="Drug"
+    for before,after in zip(fields,updated.fields):
+        assert after.frame==3 and after.notes=="Reviewed"
+        np.testing.assert_array_equal(before.labels,after.labels)
+        np.testing.assert_array_equal(before.roi,after.roi)
+    h.show()
+    assert "Updated.pyflash" in h.list.item(0).text()
+    assert "Configuration   ·   Regions   ·   Object labels" in h.list.item(0).text()
+    capture(h,"recent-projects",sizes=((880,530),))
+    h.action(h.list.item(0),"Edit project")
+    app.processEvents()
+    d=h.builder
+    d.table.item(0,0).setCheckState(Q.Qt.Unchecked)
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *args:W.QMessageBox.Yes)
+    click(d,"Save && Open")
+    assert not d.isVisible(),d.status.text()
+    subset=Project.load(tmp_path/"Updated edited.pyflash")
+    assert len(subset.fields)==5 and subset.configuration is None
+    assert all(f.roi is None and f.labels is None for f in subset.fields)
+    h.workspace.close()
+    h.close()
+
+
 def test_builder(app,tmp_path,monkeypatch):
     monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"prefs.ini"),Q.QSettings.IniFormat))
     folder=tmp_path/"Practice fields"

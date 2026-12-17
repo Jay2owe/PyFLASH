@@ -884,9 +884,10 @@ class Workspace(Tasks,W.QMainWindow):
         path=W.QFileDialog.getOpenFileName(self,"Open saved project","","Project (*.pyflash)")[0]
         if path:
             try:
-                self.load(Project.load(path),Path(path).name,root=Path(path).resolve().parent)
+                project=Project.load(path)
+                self.load(project,Path(path).name,root=Path(path).resolve().parent)
                 from .home import remember
-                remember(path)
+                remember(path,project)
             except Exception as exc:
                 self.fail(f"Project not loaded. {exc}")
 
@@ -898,7 +899,7 @@ class Workspace(Tasks,W.QMainWindow):
                 project.save(path)
                 self.project_root=Path(path).resolve().parent
                 from .home import remember
-                remember(path)
+                remember(path,project)
                 if with_script:
                     with Path(path).with_suffix(".py").open("x",encoding="utf8") as out:
                         out.write(project.replay_script(path))

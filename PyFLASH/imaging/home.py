@@ -35,11 +35,42 @@ def last_opened(timestamp, now):
     return "now"
 
 
-def remember(path):
+def snapshot_summary(project):
+    """Report embedded evidence only. Recipes alone do not prove a stage ran."""
+    fields=project.fields
+    stages=[]
+    if project.configuration:
+        stages.append("Configuration")
+    if project.region_sets or any(f.roi is not None for f in fields):
+        stages.append("Regions")
+    history=project.provenance
+    operations=set()
+    while isinstance(history,dict):
+        operations.add(str(history.get("operation","")))
+        history=history.get("previous",history.get("before_review"))
+    if any(op.startswith("Restore") for op in operations):
+        stages.append("Deconvolution")
+    if any(op.startswith("Spectral") for op in operations):
+        stages.append("Spectral decontamination")
+    if any(f.labels is not None or f.reviewed_regions for f in fields):
+        stages.append("Object labels")
+    images="1 image" if len(fields)==1 else f"{len(fields)} images"
+    return "   ·   ".join([images,*stages])
+
+
+def remember(path,project=None):
     path=Path(path).resolve()
     rows=recent()
     match=next((r for r in rows if Path(r["path"])==path),dict(path=str(path),label=path.stem))
     match['opened_at']=int(time.time())
+    match.pop("summary",None)
+    if project is not None and path.suffix.lower()==".pyflash":
+        try:
+            info=path.stat()
+        except OSError:
+            pass
+        else:
+            match.update(summary=snapshot_summary(project),stamp=[info.st_size,info.st_mtime_ns])
     rows=[match]+[r for r in rows if Path(r["path"])!=path]
     settings().setValue("recent",json.dumps(rows[:20]))
 
@@ -126,15 +157,27 @@ class Home(W.QWidget):
         dialog.accepted.connect(show_results)
         dialog.open()
 
+    def showEvent(self,event):
+        super().showEvent(event)
+        self.refresh()
+
     def refresh(self):
         self.list.clear()
         now=int(time.time())
         for index,r in enumerate(recent()):
             path=Path(r["path"])
-            status="Available" if path.is_file() else "Missing"
+            try:
+                info=path.stat()
+            except OSError:
+                status="Missing"
+            else:
+                status="Available" if path.is_file() else "Missing"
             title=("> Continue  " if index==0 else "") + r["label"]
             when=last_opened(r.get("opened_at"),now)
-            item=W.QListWidgetItem(f"{title}\n{status}   ·   Last opened {when}\n{path.parent.name}/{path.name}")
+            text=f"{title}\n{status}   ·   Last opened {when}\n{path.parent.name}/{path.name}"
+            if status=="Available" and r.get("summary") and r.get("stamp")==[info.st_size,info.st_mtime_ns]:
+                text+=f"\nSaved: {r['summary']}"
+            item=W.QListWidgetItem(text)
             item.setToolTip(str(path))
             item.setData(Q.Qt.UserRole,str(path))
             self.list.addItem(item)
@@ -148,7 +191,7 @@ class Home(W.QWidget):
         if not item or not item.data(Q.Qt.UserRole):
             return
         menu=W.QMenu(self)
-        for action in ("Open","Edit name","Locate...","Remove from list"):
+        for action in ("Open","Edit project","Edit name","Locate...","Remove from list"):
             menu.addAction(action)
         choice=menu.exec(self.list.viewport().mapToGlobal(point))
         if choice:
@@ -164,6 +207,24 @@ class Home(W.QWidget):
         if action=="Open":
             self.open_path(path)
             return
+        if action=="Edit project":
+            from .project_builder import Builder
+            try:
+                path=Path(path)
+                if not path.is_file():
+                    raise ValueError("Choose Locate... to find the missing file.")
+                project=Project.load(path) if path.suffix.lower()==".pyflash" else None
+                if path.suffix.lower()==".csv":
+                    project=Project(read_manifest(path,channels=None),{"method":"otsu","centroid_roi":True})
+                self.builder=Builder(self)
+                if project is None:
+                    self.builder.add([path])
+                else:
+                    self.builder.restore(project,path)
+                self.builder.open()
+            except Exception as exc:
+                self.status.setText(f"Cannot edit project. {exc}")
+            return
         if action=="Remove from list":
             rows.remove(record)
         elif action=="Edit name":
@@ -175,6 +236,7 @@ class Home(W.QWidget):
             if not new:
                 return
             record["path"]=new
+            record.pop("summary",None)
             rows=[r for r in rows if r is record or Path(r["path"])!=Path(new)]
         settings().setValue("recent",json.dumps(rows))
         self.refresh()
@@ -260,7 +322,7 @@ class Home(W.QWidget):
         if project is not None:
             try:
                 window.load(project,path.name,root=path.resolve().parent)
-                remember(path)
+                remember(path,project)
             except Exception:
                 window.deleteLater()
                 raise

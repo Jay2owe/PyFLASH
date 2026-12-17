@@ -53,6 +53,22 @@ def read_roster(path):
 
 
 @dataclass(frozen=True)
+class SavedSource:
+    """One frame embedded in a portable project, independent of the original file."""
+    original: Field
+    count = 1
+
+    @property
+    def path(self):
+        return Path(self.original.image)
+
+    def field(self,frame,animal,condition,region):
+        if frame!=self.original.frame:
+            raise ValueError("Add the original image file to select another frame.")
+        return replace(self.original,subject=animal,condition=condition,region=region)
+
+
+@dataclass(frozen=True)
 class Source:
     path: Path
     index: int
@@ -126,7 +142,7 @@ def make_project(rows,axes):
         if not animal or not condition:
             raise ValueError(f"Enter animal and condition for {src.path.name}.")
         frame=int(values["Frame"])
-        if not 1<=frame<=src.frames:
+        if not isinstance(src,SavedSource) and not 1<=frame<=src.frames:
             raise ValueError(f"Choose a frame from 1 to {src.frames} for {src.path.name}.")
         side=values["Hemisphere"].upper()
         if side not in ("","LH","RH"):

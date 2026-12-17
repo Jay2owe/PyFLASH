@@ -1,11 +1,12 @@
 """Review images and animal identities before creating a portable FLASH project."""
 import csv
+from dataclasses import replace
 from pathlib import Path
 
 from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 from MacroBuilder.image_selection import CONTAINERS
 from .editor import button, heading, note, row
-from .project_inputs import HEADERS, infer, inspect_file, make_project, normal, read_roster, validate_axis
+from .project_inputs import HEADERS, SavedSource, infer, inspect_file, make_project, normal, read_roster, validate_axis
 from .recipes import check_destination
 
 FORMATS=(".tif",".tiff",*CONTAINERS,".ics",".ids")
@@ -22,7 +23,9 @@ class Builder(W.QDialog):
         self.name=W.QLineEdit()
         self.root=W.QLineEdit()
         box=W.QVBoxLayout(self)
-        box.addWidget(heading("New project"))
+        self.original=None
+        self.title=heading("New project")
+        box.addWidget(self.title)
         form=W.QFormLayout()
         box.addLayout(form)
         form.addRow("Project name",self.name)
@@ -51,6 +54,38 @@ class Builder(W.QDialog):
         box.addWidget(self.status)
         box.addWidget(row(button("Cancel",self.reject),button("Save && Open",self.save,True)))
         self.refresh()
+
+    def restore(self,project,path):
+        self.original=project
+        self.finished.connect(self.release_sources)
+        self.title.setText("EDIT PROJECT   /   Save a new copy")
+        self.name.setText(path.stem+" edited")
+        self.root.setText(str(path.parent))
+        with Q.QSignalBlocker(self.table):
+            for key in dict.fromkeys(k for f in project.fields for k in f.condition_axes):
+                self.insert_axis(key)
+            self.table.setRowCount(len(project.fields))
+            for i,f in enumerate(project.fields):
+                values=["",f.image,"Saved",str(f.frame),f.subject,f.hemisphere,f.region,f.condition,
+                        *(f.condition_axes.get(k,"") for k in self.axes),f.notes]
+                for j,value in enumerate(values):
+                    cell=W.QTableWidgetItem(value)
+                    if j<4:
+                        cell.setFlags(cell.flags() & ~Q.Qt.ItemIsEditable)
+                        cell.setToolTip(f"{f.image} (saved frame {f.frame}). Add the source file to choose another frame.")
+                    else:
+                        cell.setData(Q.Qt.UserRole,bool(value))
+                    if j==0:
+                        cell.setData(Q.Qt.UserRole,SavedSource(f))
+                        cell.setCheckState(Q.Qt.Checked)
+                    self.table.setItem(i,j,cell)
+        self.refresh()
+
+    def release_sources(self,*_):
+        # A hidden dialog must not keep all the embedded image arrays alive.
+        with Q.QSignalBlocker(self.table):
+            self.table.setRowCount(0)
+        self.original=None
 
     @property
     def headers(self):
@@ -121,7 +156,8 @@ class Builder(W.QDialog):
             for i in range(self.table.rowCount()):
                 animal=self.table.item(i,4).text().strip()
                 if animal in chosen:
-                    values[i]=chosen[animal]
+                    if cell(i).flags() & Q.Qt.ItemIsEditable:
+                        values[i]=chosen[animal]
         else:
             value=cell(indices[0]).text()
             for i in indices[1:]:
@@ -137,10 +173,13 @@ class Builder(W.QDialog):
 
     def menu(self,point):
         menu=W.QMenu(self)
-        options={menu.addAction("Set "+key+"..."):j for j,key in enumerate(self.headers) if j>=3}
+        saved=any(isinstance(self.table.item(idx.row(),0).data(Q.Qt.UserRole),SavedSource)
+                  for idx in self.table.selectionModel().selectedRows())
+        first=4 if saved else 3
+        options={menu.addAction("Set "+key+"..."):j for j,key in enumerate(self.headers) if j>=first}
         j=self.table.columnAt(point.x())
         fills={}
-        if j>=3:
+        if j>=first:
             menu.addSeparator()
             fills={menu.addAction(k):k for k in ("Fill down","Fill blanks (from above)","Apply cell to same animal")}
         action=menu.exec(self.table.viewport().mapToGlobal(point))
@@ -351,7 +390,30 @@ class Builder(W.QDialog):
             path=root/(name if name.lower().endswith(".pyflash") else name+".pyflash")
             if path.exists():
                 raise ValueError("That project already exists. Choose another name.")
-            project=make_project([(src,v) for _,src,v in self.rows()],self.axes)
+            rows=[(src,v) for _,src,v in self.rows()]
+            project=make_project(rows,self.axes)
+            if self.original is not None:
+                fields=self.original.fields
+                if len(rows)==len(fields) and all(isinstance(src,SavedSource) and src.original is f
+                                                  for (src,_),f in zip(rows,fields)):
+                    aggregation=self.original.aggregation
+                    if aggregation and aggregation.get("hemispheres"):
+                        sides=list(aggregation["hemispheres"])
+                        for i,(before,after) in enumerate(zip(fields,project.fields)):
+                            if before.hemisphere!=after.hemisphere:
+                                if not after.hemisphere and aggregation.get("granularity")=="hemisphere":
+                                    raise ValueError("Choose LH or RH for hemisphere aggregation.")
+                                sides[i]=after.hemisphere
+                        aggregation=dict(aggregation,hemispheres=sides)
+                    project=replace(self.original,fields=project.fields,aggregation=aggregation)
+                else:
+                    ok=W.QMessageBox.question(self,"Changed image selection",
+                        "Create a fresh project from the selected images and metadata? "
+                        "This copy will omit saved masks, reviewed labels, region sets, landmarks and analysis settings. "
+                        "Your original project will stay unchanged.",W.QMessageBox.Yes|W.QMessageBox.No,W.QMessageBox.No)
+                    if ok!=W.QMessageBox.Yes:
+                        return
+                    project.fields=[replace(f,labels=None,roi=None,reviewed_regions={}) for f in project.fields]
             project.save(path)
             self.home.enter(project,path)
             self.accept()
