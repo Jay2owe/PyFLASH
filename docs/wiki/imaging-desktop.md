@@ -185,6 +185,28 @@ Use **Settings...** beside an analysis to change its controls. The profile and s
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
 
+## Profile objects from an ImageJ selection or label image
+
+[Download the practice images and outlines](imaging-assets/profile-regions.zip). Extract the outer archive and keep `Cells.zip` intact. In **FLASH Home**, choose **Profile individual images...**.
+
+1. Set **Objects from** to **ROI set file**. Select `Cells.zip` for **Object ROI set**. Each region of interest (ROI) defines one object. The first outline becomes label 1. Later outlines take precedence wherever two overlap.
+2. Choose `Right.roi` for **Region ROI set (optional)**. This small rectangle surrounds the centre of the second cell on slice 3. It selects the whole cell for measurement. Leave this field blank to measure both cells.
+3. Select `Signal.tif` for **Raw 1** and `Nuclei.tif` for **Raw 2**. To write the tables immediately, tick **Auto-save** and choose a new output directory.
+
+![ImageJ object and region inputs with two raw channels](imaging-assets/profile-rois.png)
+
+4. Choose **Profile settings...**, keep the defaults and select **Measure**. In **Profiles**, check **Region** and **Label**. Only object 2 should appear. The first radial bin for Signal has a mean intensity of 32.
+
+![The selected object and its radial intensity measurements](imaging-assets/profile-selected.png)
+
+### Use an existing segmentation
+
+Repeat the exercise with **Objects from → Label image** and `Labels.tif`. Positive integers identify objects and zero marks the background. The same region selects object 2. Its profile changes because the label image follows the cell through depth, while each oval in `Cells.zip` extends through every slice.
+
+![A label image with the same region and channels](imaging-assets/profile-labels.png)
+
+Use matching single-channel TIFFs and plain rectangular, oval, polygon or freehand area selections. A numbered selection applies to its slice only. With multiple regions an object qualifies if its centre lies inside any one of them. **Save project** retains the selected labels. To change which objects qualify, reopen the original inputs.
+
 ## Profile a folder of labelled images
 
 [Download two synthetic samples](imaging-assets/profile-practice.zip) and extract all six TIFFs into one folder. Each sample has a label image defining the objects, a measurement image and a second channel called Blue.

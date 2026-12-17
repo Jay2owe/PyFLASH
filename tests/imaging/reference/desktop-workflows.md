@@ -25,7 +25,9 @@ The regression test `test_draft_and_repeat_export` in FigurePanelBuilder exercis
 
 ## Analysis and results
 
-Installed build d4b9b76 (20261217-133402-82a2f1ef) exercised FLASH Home through folder pairing, Back, profile settings, measurement and export. Compared defaults with Object_Intensity_Profiling.batchDialog and OipConfig. Checked missing and duplicate files, existing output protection, two channels and whole-valued float label maps on synthetic images. The batch uses PyFLASH tables and loads all fields into memory. Separate ImageJ ROI inputs and large folder runs remain outside this check.
+Installed build d4b9b76 (20261217-133402-82a2f1ef) exercised FLASH Home through folder pairing, Back, profile settings, measurement and export. Compared defaults with Object_Intensity_Profiling.batchDialog and OipConfig. Checked missing and duplicate files, existing output protection, two channels and whole-valued float label maps on synthetic images. The batch uses PyFLASH tables and loads all fields into memory. Large folder runs remain outside this check.
+
+Installed build 4991a18 (20261217-134329-9fb6bbeb) exercised both individual input routes using the downloadable practice files, with and without automatic export. Project reload retained the selected label and region name. The [live Java comparison](../test_profile_roi.py) checked all label pixels, retained IDs and raw and normalised radial profiles against Object Intensity Profiling 0.3.1 on a three-slice synthetic stack. Inputs included overlaps, a polygon, ovals, rectangles, positioned selections and a half-pixel centre. Composite and spline areas, Fiji's open-window picker and aggregate figure display remain outside this implementation.
 
 
 | State | User action and consequence | Reference to compare | Acceptance check |
