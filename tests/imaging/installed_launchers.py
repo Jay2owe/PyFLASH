@@ -100,6 +100,50 @@ def exercise(module):
                 click(next(b for b in w.findChildren(W.QPushButton) if b.text()=="Use practice images"))
                 assert w.workspace.fields
                 workspace=w.workspace
+                # Drive both modal windows, including the actual asynchronous preview.
+                steps=[]
+                def choose_operation():
+                    d=app.activeModalWidget()
+                    try:
+                        assert isinstance(d,W.QInputDialog)
+                        d.setTextValue("Restore detection channel")
+                        steps.append("operation")
+                        C.QTimer.singleShot(50,preview_restoration)
+                        d.accept()
+                    except BaseException as exc:
+                        error.append(exc)
+                        if d:
+                            d.reject()
+                def preview_restoration():
+                    d=app.activeModalWidget()
+                    try:
+                        d.channel.setCurrentText("Signal")
+                        d.model.setCurrentIndex(2)
+                        d.iterations.setValue(2)
+                        d.optical["width"].setValue(13)
+                        d.optical["depth"].setValue(7)
+                        capture(d,"installed-optics")
+                        click(d.preview)
+                        deadline=time.monotonic()+20
+                        while d.worker is not None:
+                            app.processEvents()
+                            time.sleep(.01)
+                            assert time.monotonic()<deadline
+                        assert d.pages.currentIndex()==1,d.status.text()
+                        assert not d.rendered.pixmap().isNull()
+                        capture(d,"installed-restoration")
+                        steps.append("preview")
+                    except BaseException as exc:
+                        error.append(exc)
+                    finally:
+                        if d:
+                            d.reject()
+                C.QTimer.singleShot(50,choose_operation)
+                workspace.prepare()
+                if error:
+                    raise error[0]
+                assert steps==["operation","preview"]
+                assert "Signal restored" not in workspace.fields[0].channels
                 workspace.show_pipeline(True)
                 capture(workspace,"installed-pipeline")
                 click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
