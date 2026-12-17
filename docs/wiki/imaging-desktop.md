@@ -317,7 +317,13 @@ For field F1 of subject 01, the mean falls from 5.67 to 4.06. The green overlay 
 Deconvolution uses a model of how a point of light spreads across pixels to estimate a restored image. The default method is Richardson–Lucy with reflected edges. The following example uses synthetic data to show how the settings affect the result. For real images use your acquisition metadata.
 
 1. Load the practice images. Choose **Orient, calibrate or prepare images** → **Set pixel spacing**. Enter `0.25 0.08 0.08` for this exercise only, in Z, Y, X order in micrometres.
-2. Open the same menu and select **Restore detection channel**. Choose **Signal**, two iterations, **Gibson & Lanni** and **Confocal**. Set the emission wavelength to 525 nm, numerical aperture to 1.2, immersion index to 1.515 and sample index to 1.33. Use an XY size of 13 and a Z size of 7. Odd dimensions centre the point spread function (PSF).
+2. Open the same menu and select **Restore detection channel**. Choose **Signal**, two iterations, **Gibson & Lanni** and **Confocal**. Set the emission wavelength to 525 nm, numerical aperture to 1.2, immersion index to 1.515 and sample index to 1.33. Set **Pinhole (Airy units)** to 1.25. The confocal model records this setting per channel. Like FLASH, it uses a fixed approximation of one Airy unit, so changing the recorded value leaves the preview unchanged.
+
+Leave **Match FLASH to image** selected and choose **Preview channel**. The point spread function (PSF) measures 95 × 79 × 5 here (X, Y, Z). For each image the software takes the largest odd size that fits each axis, up to 257 pixels in X and Y and 127 slices in Z. It centres the brightest voxel.
+
+![Image-sized optical model with the raw and restored Signal channel on slice three](imaging-assets/flash-kernel.png)
+
+To reproduce the smaller model used in the comparison below, clear **Match FLASH to image**. Set **XY size (pixels)** to 13 and **Z size (slices)** to 7.
 
 ![Optical model settings for the practice field](imaging-assets/restoration-settings.png)
 
