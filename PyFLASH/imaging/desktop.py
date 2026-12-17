@@ -181,6 +181,13 @@ class Workspace(Tasks,W.QMainWindow):
         self.canvas=Canvas()
         self.canvas.clicked.connect(self.draw_point)
         preview.addWidget(row(self.field,self.view,button("Fit",self.canvas.fit)))
+        self.region_view=combo([])
+        self.region_view.setAccessibleName("Measured region")
+        self.region_view.currentIndexChanged.connect(self.render)
+        self.region_row=row(W.QLabel("Measured region"),self.region_view)
+        preview.addWidget(self.region_row)
+        self.region_row.hide()
+        self.measured_regions={}
         preview.addWidget(self.canvas,1)
         self.slice=W.QSlider(Q.Qt.Horizontal)
         self.slice.valueChanged.connect(self.render)
@@ -472,7 +479,8 @@ class Workspace(Tasks,W.QMainWindow):
             raise ValueError("The saved channel selection is missing")
         if any(f.labels is not None for f in fields) and not all(f.labels is not None for f in fields):
             raise ValueError("Use saved labels for every field or raw channels throughout")
-        if cfg.get("method")=="labels" and not all(f.labels is not None for f in fields):
+        regional_labels=any(f.reviewed_regions for f in fields)
+        if cfg.get("method")=="labels" and not regional_labels and not all(f.labels is not None for f in fields):
             raise ValueError("This project is missing label maps")
         profile=(cfg.get("measurements") or {}).get("profiles") or {}
         raw=profile.get("channels")
@@ -496,6 +504,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.excluded={}
         self.run_result=None
         self.processed=None
+        self.measured_regions={}
+        self.region_row.hide()
         self.field.clear()
         for f in self.fields:
             self.field.addItem(f"{f.condition}  /  {f.subject}  /  {f.image}")
@@ -506,7 +516,7 @@ class Workspace(Tasks,W.QMainWindow):
             w.setCurrentText(cfg.get(k) or channels[idx])
         self.editor.set_channels(channels)
         self.editor.set_recipe(cfg.get("macro",Macro()),reset=True)
-        labelled=all(f.labels is not None for f in fields)
+        labelled=regional_labels or all(f.labels is not None for f in fields)
         self.method.model().item(6).setEnabled(labelled)
         self.method.setEnabled(not labelled)
         self.method.setCurrentIndex(6 if labelled else 1 if cfg.get("method")=="intensity" else self.methods.index(cfg.get("method",self.methods[0])))
@@ -530,9 +540,33 @@ class Workspace(Tasks,W.QMainWindow):
     def current(self):
         return self.fields[self.field.currentIndex()]
 
+    def refresh_regions(self):
+        self.measured_regions={}
+        if self.run_result is not None and self.run_result.settings.get("object_regions"):
+            fields,indices=self.project().object_scope()
+            for f,i in zip(fields,indices):
+                self.measured_regions.setdefault(i,{})[f.region]=f
+        self.select_region_view()
+
+    def select_region_view(self):
+        choices=self.measured_regions.get(self.field.currentIndex(),{})
+        with Q.QSignalBlocker(self.region_view):
+            previous=self.region_view.currentText()
+            self.region_view.clear()
+            self.region_view.addItems(list(choices) or ["No measured region on this image"])
+            if previous in choices:
+                self.region_view.setCurrentText(previous)
+        self.region_view.setEnabled(len(choices)>1)
+        self.region_row.setVisible(bool(self.measured_regions))
+
+    def displayed_field(self):
+        choices=self.measured_regions.get(self.field.currentIndex(),{})
+        return choices.get(self.region_view.currentText(),self.current())
+
     def select_field(self,*_):
         if self.busy or not self.fields:
             return
+        self.select_region_view()
         f=self.current()
         if self.editor.spacing!=f.spacing_um:
             self.editor.set_spacing(f.spacing_um)
@@ -555,6 +589,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.processed=None
         self.preview_result=None
         self.run_result=None
+        self.measured_regions={}
+        self.region_row.hide()
         self.latest_stats=None
         self.pipeline.update_status()
         self.next.setEnabled(bool(self.pipeline.selected()))
@@ -609,7 +645,7 @@ class Workspace(Tasks,W.QMainWindow):
     def render(self,*_):
         if self.busy or not self.fields:
             return
-        f=self.current()
+        f=self.displayed_field()
         z=self.slice.value()-1
         raw=f.channels[self.detection.currentText()]
         signal=f.channels[self.signal.currentText()]
@@ -639,7 +675,7 @@ class Workspace(Tasks,W.QMainWindow):
                 if mode=="Overlay" and primary!=secondary:
                     rgb=np.minimum(1,rgb+tinted(_plane(signal,z),palette[secondary]))
             if mode=="Overlay":
-                seg=self.run_result.segmentation[f.key] if self.run_result is not None and self.run_result.segmentation else self.preview_result
+                seg=self.run_result.segmentation.get(f.key) if self.run_result is not None and self.run_result.segmentation else self.preview_result
                 if seg is not None:
                     labels=_plane(seg.labels,z)
                     edges=(labels!=0)&(ndi.minimum_filter(labels,size=3,mode="constant")!=
@@ -666,7 +702,7 @@ class Workspace(Tasks,W.QMainWindow):
                     rejected=np.isin(labels,list(self.excluded.get(f.key,set())))
                     rgb[rejected]*=.3
                     rgb[rejected&edges]=[1.,.68,.21]
-                elif self.stage==2 and self.method.currentIndex() in (0,7):
+                elif self.run_result is None and self.stage==2 and self.method.currentIndex() in (0,7):
                     p=_plane(self.processed,z)
                     mask=(p>=self.threshold.value())&(p!=0)
                     if f.roi is not None and not self.centroid_roi:
@@ -688,11 +724,16 @@ class Workspace(Tasks,W.QMainWindow):
             self.overlay_geometry()
             self.info.setText(f"{a.shape[-1]} × {a.shape[-2]} px  ·  {a.dtype}  ·  {f.region}  ·  {len(self.editor.recipe.steps)} filter step{'s' if len(self.editor.recipe.steps)!=1 else ''}")
             if self.run_result is not None and self.run_result.segmentation:
+                if f.key not in self.run_result.segmentation:
+                    self.count.setText("Skipped for the selected regions")
+                    self.review_count.clear()
+                    self.review_info.setText("Select an image with a drawing in a measured region.")
+                    return
                 total=self.run_result.segmentation[f.key].count
                 removed=len(self.excluded.get(f.key,set()))
                 self.count.setText(f"{total} objects in this field")
                 self.review_count.setText(f"{total-removed} kept  ·  {removed} excluded")
-                self.review_info.setText("Use the field selector above the image to review each sample. Export preserves the edited labels.")
+                self.review_info.setText("Review each measured region separately. Excluding an object affects this region only." if self.measured_regions else "Use the field selector above the image to review each sample. Export preserves the edited labels.")
         except Exception as exc:
             self.canvas.scene().clear()
             self.info.setText("Preview unavailable")
@@ -701,7 +742,9 @@ class Workspace(Tasks,W.QMainWindow):
     def toggle_object(self,x,y):
         if self.stage!=3 or self.run_result is None or self.view.currentText()!="Overlay":
             return
-        key=self.current().key
+        key=self.displayed_field().key
+        if key not in self.run_result.segmentation:
+            return
         labels=_plane(self.run_result.segmentation[key].labels,self.slice.value()-1)
         if y<labels.shape[0] and x<labels.shape[1] and labels[y,x]:
             ids=self.excluded.setdefault(key,set())
@@ -719,6 +762,7 @@ class Workspace(Tasks,W.QMainWindow):
             return
         try:
             self.run_result=measure_project(self,self.project())
+            self.refresh_regions()
             self.latest_stats=None
             self.excluded.clear()
             self.nav[3].setEnabled(bool(self.run_result.segmentation))
@@ -729,7 +773,7 @@ class Workspace(Tasks,W.QMainWindow):
             self.nav[4].setEnabled(True)
             self.view.setCurrentText("Overlay")
             self.render()
-            self.message(f"Measured {len(self.run_result.objects)} objects across {len(self.fields)} fields." if self.run_result.segmentation else f"Measured intensity in {len(self.fields)} fields.")
+            self.message(f"Measured {len(self.run_result.objects)} object records across {len(self.run_result.fields)} image and region pairs." if self.run_result.segmentation else f"Measured intensity in {len(self.fields)} fields.")
         except Exception as exc:
             self.invalidate()
             self.fail(exc)

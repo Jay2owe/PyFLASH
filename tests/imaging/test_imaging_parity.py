@@ -24,6 +24,91 @@ def app():
     return app
 
 
+def test_separate_object_regions(app,tmp_path):
+    import pandas as pd
+    from PyFLASH.imaging.project import Project
+    from PyFLASH.imaging.workflow import run_pipeline
+    from dataclasses import replace
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    try:
+        fields=w.fields
+        area=[[5,5],[40,5],[40,38],[5,38]]
+        for key,indices in (("Left",[0,1,2]),("Overlap",[0,1])):
+            w.region_sets[key]=dict(channel="Nuclei",included=[i in indices for i in range(6)],
+                polygons=[[area] if i in indices else [] for i in range(6)],lines=[[] for f in fields])
+        target=next(b for b in w.pipeline.findChildren(W.QPushButton)
+                    if b.accessibleName()=="3D Object Analysis settings")
+        QTest.mouseClick(target,Q.Qt.LeftButton)
+        app.processEvents()
+        d=w.pipeline.dialog
+        d.scroll.ensureWidgetVisible(d.regions["Left"])
+        click(d,"Clear")
+        click(d,"Apply")
+        assert "at least one region" in d.status.text()
+        click(d,"Select all")
+        assert "at least one region" not in d.status.text()
+        d.scroll.verticalScrollBar().setValue(d.scroll.verticalScrollBar().maximum())
+        capture(d,"object-regions")
+        click(d,"Apply")
+        w.measure()
+        result=w.run_result
+        assert result is not None,w.status.text()
+        assert result.fields.Region.tolist()==["Left"]*3+["Overlap"]*2
+        assert result.fields.Count.iloc[0]==result.fields.Count.iloc[3]==1
+        assert result.summary.groupby("Region").Fields.sum().to_dict()=={"Left":3,"Overlap":2}
+        assert len(result.subject_data("Left"))==2
+        project=w.project()
+        project.aggregation=dict(granularity="animal",output="raw")
+        project.configuration=dict(windows=[[1,4]]*6)
+        project.settings["measurements"]["planes"]=True
+        regional=project.run()
+        assert set(regional.tables["combined"].Region)=={"Left","Overlap"}
+        assert regional.tables["planes"].z.max()==4
+        project.settings["measurements"]["object_regions"]=["Overlap"]
+        single=project.run()
+        assert len(single.fields)==2 and single.subject_data().Region.unique().tolist()==["Overlap"]
+        with pytest.raises(ValueError,match="region"):
+            result.group_summary("MeanCount")
+        w.show_pipeline(False)
+        w.goto(3)
+        w.region_view.setCurrentText("Overlap")
+        assert w.displayed_field().region=="Overlap"
+        capture(w,"review-region")
+        w.field.setCurrentIndex(4)
+        assert "Skipped" in w.count.text()
+        w.field.setCurrentIndex(0)
+        w.region_view.setCurrentText("Overlap")
+        key=w.displayed_field().key
+        lab=result.segmentation[key].labels
+        z,y,x=np.argwhere(lab)[0]
+        w.slice.setValue(int(z)+1)
+        w.toggle_object(int(x),int(y))
+        assert w.excluded[key]
+        edited=w.current_result()
+        assert edited.fields.Count.iloc[0]==1 and edited.fields.Count.iloc[3]==0
+        saved=Project.load(w.reviewed().save(tmp_path/"review.pyflash"))
+        reopened=saved.run(output=tmp_path/"out")
+        assert pd.read_csv(tmp_path/"out"/"fields.csv").Count.tolist()==edited.fields.Count.tolist()
+        assert len(list((tmp_path/"out").glob("labels-*.tif")))==5
+        w.load(saved,"Reopened")
+        w.measure()
+        assert w.run_result.fields.Count.tolist()==edited.fields.Count.tolist(),w.status.text()
+        w.statistics()
+        s=w.statistics_dialog
+        assert s.source.count()==2
+        s.source.setCurrentIndex(1)
+        assert set(s.summary.Region)=={"Overlap"}
+        click(s,"Close")
+        mixed=run_pipeline([replace(fields[i],region=name) for i,name in enumerate(("A","B"))],threshold=100)
+        assert list(mixed.summary.Region)==["A","B"]
+    finally:
+        w.close()
+
+
 def test_region_image_selection(app,tmp_path):
     from PyFLASH.imaging.project import Project
     w=Workspace()
@@ -197,7 +282,9 @@ def test_region_sets(app,tmp_path):
     click(d,"Next")
     click(d,"Apply")
     assert w.fields[0].region=="Imported" and len(w.region_sets)==2 and not w.lines
-    assert w.project().run().fields.Count.tolist()==[1,1]
+    measured=w.project().run().fields
+    assert measured.loc[measured.Region=="Imported","Count"].tolist()==[1,1]
+    assert measured.loc[measured.Region=="Left","Count"].tolist()==[2,1]
     w.close()
 
 

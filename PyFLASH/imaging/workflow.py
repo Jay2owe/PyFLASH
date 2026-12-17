@@ -63,26 +63,39 @@ class ImagingResult:
     def to_csv(self, path=None, *, table="summary"):
         return self.to_dataframe(table).to_csv(path,index=False,mode="x")
 
-    def to_experiment(self, **kwargs):
+    def subject_data(self,region=None):
+        if "Region" not in self.summary:
+            if region is not None and set(self.fields.Region)!={region}:
+                raise ValueError("Choose a measured region.")
+            return self.summary.copy()
+        if region is None and self.summary.Region.nunique()==1:
+            return self.summary.copy()
+        data=self.summary.loc[self.summary.Region==region]
+        if data.empty:
+            raise ValueError("Choose one measured region with region= before comparing animals.")
+        return data.copy()
+
+    def to_experiment(self, *, region=None, **kwargs):
         from PyFLASH import from_dataframe
-        return from_dataframe(self.summary.copy(), group_col="Condition",
+        return from_dataframe(self.subject_data(region), group_col="Condition",
                               subject_col="AnimalName", preserve_subject_text=True, **kwargs)
 
-    def group_summary(self, measurement):
+    def group_summary(self, measurement, *, region=None):
         from PyFLASH import run_group_summary_pipeline
-        return run_group_summary_pipeline(self.summary, measurement=measurement)
+        return run_group_summary_pipeline(self.subject_data(region), measurement=measurement)
 
     def compare_groups(self, measurement, **options):
         """Use the PyFLASH independent-groups pipeline on subject means, without plots by default."""
         from PyFLASH import group_comparison
-        if self.summary.AnimalName.duplicated().any():
+        region=options.pop('region',None)
+        if self.subject_data(region).AnimalName.duplicated().any():
             raise ValueError("Use a paired design for subjects measured across conditions")
         if measurement not in self.summary.select_dtypes(include="number"):
             raise ValueError("Choose a numeric subject measurement")
         defaults=dict(save=False,write_manifest=False,montage=False,plot_volcano=False,
                       plot_forest=False,plot_stats_matrix=False,plot_bars=False,plot_superplots=False)
         defaults.update(options)
-        return group_comparison(self.to_experiment(),data_cols=[measurement],**defaults)
+        return group_comparison(self.to_experiment(region=region),data_cols=[measurement],**defaults)
 
     def export(self, folder, *, excel=False):
         folder = Path(folder)
@@ -136,8 +149,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         raise ValueError("Provide one or more image fields")
     if len({f.key for f in fields})!=len(fields):
         raise ValueError("Duplicate condition, subject, image and region")
-    if len({f.region for f in fields})!=1:
-        raise ValueError("Analyse one region name at a time to keep subject summaries separate")
+    by_region=len({f.region for f in fields})>1
     if macro is None:
         macro=Macro()
     if not isinstance(macro,Macro):
@@ -206,7 +218,8 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
                          LabelFile=f"labels-{len(rows)+1:04}.tif"))
         records.append(dict(**identity,Frame=f.frame,shape=list(raw.shape),segmentation=result.settings))
     field_table=pd.DataFrame(rows)
-    summary=field_table.groupby(["Condition","AnimalName"],sort=False,as_index=False).agg(
+    subject_keys=["Condition","AnimalName"]+(["Region"] if by_region else [])
+    summary=field_table.groupby(subject_keys,sort=False,as_index=False).agg(
         Fields=("Image","size"),FieldsWithObjects=("ObjectMean","count"),
         MeanCount=("Count","mean"),MeanIntensity=("MeanIntensity","mean"),
         MeanObjectIntensity=("ObjectMean","mean"),MeanForegroundFraction=("ForegroundFraction","mean"))

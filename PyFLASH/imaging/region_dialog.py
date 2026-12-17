@@ -139,7 +139,7 @@ class Regions(W.QDialog):
         self.draw_line.toggled.connect(self.line_name.setEnabled)
         form.addRow(self.draw_line,self.line_name)
         options.addStretch()
-        options.addWidget(note("Apply activates the first region drawn on each image. Unchecked images keep their current masks. "
+        options.addWidget(note("Apply saves all regions. Choose which to count in 3D Object Analysis settings. "
                                "Use Prepare images to rotate or mirror the fields before drawing."))
         self.error=note("")
         box.addWidget(self.error)
@@ -277,7 +277,7 @@ class Regions(W.QDialog):
         self.pages.addWidget(picker)
         box=W.QVBoxLayout(picker)
         box.addWidget(note("Edit Region to save an anatomical label. Tick each image to draw on. "
-                           "The first checked region per image becomes active for object analysis. "
+                           "Object counts are separate for each selected region. "
                            "Unticked images keep their existing masks."))
         self.picker=W.QTableWidget()
         self.picker.setAlternatingRowColors(True)
@@ -532,6 +532,9 @@ class Regions(W.QDialog):
                               lines=[line if i in selected else [] for i,line in enumerate(self.lines)],
                               line_name=self.line_name.text().strip() if self.draw_line.isChecked() else "")
         self.select_group(0)
+        if not self.choices[1].isChecked():
+            prior=w.advanced.get("object_regions",list(w.region_sets))
+            w.advanced["object_regions"]=list(dict.fromkeys([*prior,*groups]))
         w.region_sets={**w.region_sets,**groups}
         w.fields=fields
         w.polygons={i:p for i,p in w.polygons.items() if i not in active}

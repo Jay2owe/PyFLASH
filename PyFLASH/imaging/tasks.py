@@ -315,6 +315,7 @@ class Tasks:
             return
         self.vertices().clear()
         if self.drawing==1:
+            self.advanced.pop("object_regions",None)
             self.fields[self.field.currentIndex()]=replace(self.current(),roi=None)
         self.invalidate()
 
@@ -325,6 +326,7 @@ class Tasks:
             points=self.vertices()
             if self.drawing==1:
                 self.fields[self.field.currentIndex()]=select_region(self.current(),self.current().region,points)
+                self.advanced.pop("object_regions",None)
             elif len(points)<2:
                 raise ValueError("Pick at least two points")
             if self.drawing==2 and self.selected_landmarks:
@@ -344,6 +346,7 @@ class Tasks:
                 name,ok=W.QInputDialog.getItem(self,"Select region","Region",list(choices),0,False)
                 if ok:
                     self.fields[self.field.currentIndex()]=choices[name]
+                    self.advanced.pop("object_regions",None)
                     self.polygons.pop(self.field.currentIndex(),None)
                     self.invalidate()
             except Exception as e:
@@ -509,12 +512,13 @@ class Tasks:
             raise ValueError("Measure fields before assigning conditions.")
         fields,result=relabel(self.run_result,self.fields,assignments)
         if cfg:
-            scoped=replace(self.project(),fields=fields).scoped_fields()
-            result=combine(result,scoped,cfg)
-        exclusions={new.key:self.excluded[old.key] for old,new in zip(self.fields,fields) if old.key in self.excluded}
+            result=replace(self.project(),fields=fields).aggregate(result,cfg)
+        mapping={old.key[:3]:new.key[:3] for old,new in zip(self.fields,fields)}
+        exclusions={(*mapping[k[:3]],k[3]):ids for k,ids in self.excluded.items()}
         self.run_result=result
         self.fields=fields
         self.aggregation=cfg
+        self.refresh_regions()
         self.latest_stats=None
         self.excluded=exclusions
         with QSignalBlocker(self.field):

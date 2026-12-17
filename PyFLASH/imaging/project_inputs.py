@@ -132,8 +132,6 @@ def make_project(rows,axes):
             raise ValueError(f"Duplicate image for {animal}: {f.image}. Check the animal and file names.")
         if fields and list(f.channels)!=list(fields[0].channels):
             raise ValueError(f"{f.image} has different channels. Select images with matching channels.")
-        if fields and fields[0].region!=f.region:
-            raise ValueError("Select one region at a time to keep subject means separate.")
         seen.add(f.key)
         fields.append(replace(f,condition_axes={k:values[k] for k in axes if values[k]},
                               hemisphere=side,notes=values["Notes"]))

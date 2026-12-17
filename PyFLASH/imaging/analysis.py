@@ -11,12 +11,11 @@ def intensity_only(fields,signal,z_range=None):
     from .fields import Field
     fields=[fields] if isinstance(fields,Field) else list(fields)
     planes=measure_intensity(fields,channels=signal,z_range=z_range)
-    if len({f.region for f in fields})>1:
-        raise ValueError("Use the same region name for each field")
+    groups=IDENTITY[:2]+(["Region"] if planes.Region.nunique()>1 else [])
     table=planes.groupby(IDENTITY,sort=False,as_index=False).agg(
         Pixels=("Pixels","sum"),RawSum=("RawSum","sum"),Integrated=("IntDen_Unfiltered","sum"))
     table["MeanIntensity"]=table.RawSum/table.Pixels.replace(0,np.nan)
-    summary=table.groupby(IDENTITY[:2],as_index=False,sort=False).agg(
+    summary=table.groupby(groups,as_index=False,sort=False).agg(
         Fields=("Image","size"),FieldsMeasured=("MeanIntensity","count"),MeanIntensity=("MeanIntensity","mean"))
     result=ImagingResult(pd.DataFrame(columns=IDENTITY+["Label"]),table,summary,{},
                          dict(task="intensity",signal=signal,z_range=z_range,aggregation="equal_field_means"))

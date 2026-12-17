@@ -126,6 +126,19 @@ class Objects(W.QDialog):
         for key,target in self.targets.items():
             target.setChecked(key in cfg.get("targets",self.rows))
             content.addWidget(target)
+        self.regions={}
+        if w.region_sets:
+            content.addWidget(heading("Regions"))
+            content.addWidget(note("Count objects separately for each checked region. Images without a drawing are skipped."))
+            included=w.advanced.get("object_regions",list(w.region_sets))
+            for key in w.region_sets:
+                toggle=_Switch(key)
+                toggle.setChecked(key in included)
+                toggle.toggled.connect(self.enable)
+                self.regions[key]=toggle
+                content.addWidget(toggle)
+            content.addWidget(row(button("Select all",lambda:self.select_regions(True)),
+                                  button("Clear",lambda:self.select_regions(False))))
         self.process=W.QCheckBox("Extract Process Length")
         self.process.setChecked(bool(cfg.get("process")))
         content.addWidget(self.process)
@@ -186,7 +199,14 @@ class Objects(W.QDialog):
         self.reject()
         self.w.goto(2)
 
+    def select_regions(self,state):
+        for toggle in self.regions.values():
+            toggle.setChecked(state)
+
     def apply(self):
+        if self.regions and not any(t.isChecked() for t in self.regions.values()):
+            self.status.setText("Select at least one region for object analysis.")
+            return
         partners={k:r[1].value() for k,r in self.rows.items() if k!=self.primary and r[0].isChecked()}
         methods=[k for k,t in self.methods.items() if t.isChecked()]
         if "intensity" in methods and not partners:
@@ -218,6 +238,8 @@ class Objects(W.QDialog):
 
     def commit(self,partners,methods,marker,targets,process):
         w=self.w
+        if self.regions:
+            w.advanced["object_regions"]=[k for k,t in self.regions.items() if t.isChecked()]
         w.centroid_roi=self.centroid.isChecked()
         w.advanced["object_input"]=dict(self.inputs,deconvolved=self.deconvolved.isChecked())
         if partners:

@@ -441,6 +441,16 @@ def exercise(module):
                         click(dialog.next)
                 assert workspace.region_sets["Right"]["channel"]=="Signal"
                 assert not dialog.isVisible(),dialog.error.text()
+                measured=workspace.project().run()
+                assert measured.fields.groupby("Region").size().to_dict()=={"Left":6,"Right":6}
+                assert measured.fields.loc[measured.fields.Region=="Left","Count"].tolist()==[1]*6
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
+                           if b.accessibleName()=="3D Object Analysis settings"))
+                settings=workspace.pipeline.dialog
+                settings.scroll.verticalScrollBar().setValue(settings.scroll.verticalScrollBar().maximum())
+                settings.regions["Right"].click()
+                capture(settings,"installed-object-regions")
+                click(next(b for b in settings.findChildren(W.QPushButton) if b.text()=="Apply"))
                 assert workspace.project().run().fields.Count.tolist()==[1]*6
                 workspace.pipeline.run()
                 workspace.goto(0)

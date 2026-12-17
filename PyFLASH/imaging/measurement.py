@@ -26,7 +26,8 @@ def orient(field, *, turns=0, flip_x=False, flip_y=False):
     if turns%2 and pitch:
         pitch=(*pitch[:-2],pitch[-1],pitch[-2])
     return replace(field,channels={k:transform(v) for k,v in field.channels.items()},
-                   labels=transform(field.labels),roi=transform(field.roi),spacing_um=pitch)
+                   labels=transform(field.labels),roi=transform(field.roi),spacing_um=pitch,
+                   reviewed_regions={key:transform(a) for key,a in field.reviewed_regions.items()})
 
 
 def _vertices(xy,n):

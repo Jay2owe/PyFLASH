@@ -32,6 +32,7 @@ class Field:
     hemisphere: str = ""
     notes: str = ""
     anatomy: str | None = None
+    reviewed_regions: dict = field(default_factory=dict,repr=False)
 
     def __post_init__(self):
         if type(self.frame)!=int or self.frame<1:

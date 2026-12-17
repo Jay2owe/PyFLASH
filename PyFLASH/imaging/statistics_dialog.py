@@ -69,14 +69,22 @@ class Statistics(W.QDialog):
         self.apply(self.preset.currentText())
 
     def load_sources(self,result):
-        self.sources=[result.summary]
-        self.source.addItems(["Object analysis" if result.segmentation else "Primary summary"])
+        label="Object analysis" if result.segmentation else "Primary summary"
+        self.sources=[]
+        if "Region" in result.summary:
+            for name,frame in result.summary.groupby("Region",sort=False):
+                self.source.addItem(f"{label} / {name}")
+                self.sources.append(frame)
+        else:
+            self.source.addItem(label)
+            self.sources.append(result.summary)
         if "combined" in result.tables:
             combined=result.tables["combined"]
             if "Image" not in combined:
                 axis=next((k for k in ("Hemisphere","Region") if k in combined),None)
                 if axis:
-                    for value,frame in combined.groupby(axis,sort=False):
+                    keys=["Hemisphere","Region"] if {"Hemisphere","Region"}<=set(combined) else axis
+                    for value,frame in combined.groupby(keys,sort=False):
                         self.source.addItem(f"Combined / {value}")
                         self.sources.append(frame)
                 else:

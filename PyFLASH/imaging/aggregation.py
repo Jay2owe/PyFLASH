@@ -26,6 +26,8 @@ def combine(result,fields,settings):
         raise ValueError("Choose raw values, densities or both.")
     groups=["Condition","AnimalName"]
     groups+=dict(animal=[],hemisphere=["Hemisphere"],region=["Region"],section=["Image","Region"])[granularity]
+    if (result.fields.Region.nunique()>1 or result.settings.get("object_regions")) and "Region" not in groups:
+        groups.append("Region")
     source=result.fields.copy()
     keys=[f.key for f in fields]
     if len(keys)!=len(source) or set(keys)!=set(source[IDENTITY].itertuples(index=False,name=None)):
