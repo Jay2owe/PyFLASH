@@ -10,8 +10,13 @@ Work from the top. Close each item with a reproducible action and evidence from 
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Partially calibrated figures | Java Step5Export lists missing and oversized scale bars by source. Python currently requires every requested bar to fit. Compare mixed calibration, rotation, preview and exported records. |
+| 1 | Partially calibrated figures | Java Step5Export lists missing and oversized scale bars by source. Python lists widths and problems in Layout → Calibration, and still requires every requested bar to fit. Partial export and its records remain open. |
 | 2 | Move FigurePanelBuilder between physical monitors | Windows reported one display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
+
+## Repeated Windows checks
+
+- FigurePanelBuilder 145b32f, Windows run 20261217-210100-8162e9f9. Replay nine 2448 × 2048 fields with four channels, two groups and original colour assignments through the in-memory desktop window. Switch Images and Channels twice with Inspect images on, hide it, visit all five pages, change groups, then switch row tabs and return from Export. Native clicks, painted controls and left-side captures changed as expected. All nine captures matched the previous installed run. Keep private inputs and screenshots outside the repository.
+- Calibration run 20261217-210015-fc342026. A rotated source with embedded pixel sizes of 0.4 × 0.8 µm and a second source with manual sizes of 0.25 × 0.75 µm showed 17 and 55 overview pixels respectively. Missing and oversized cases have separate messages. The four-pixel minimum and available width follow Java ScaleBar.draw. Export remains strict.
 
 ## First fixes
 
