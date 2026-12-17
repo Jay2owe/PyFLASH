@@ -56,7 +56,7 @@ Right-click a value in **Condition** or an extra grouping column such as **Treat
 
 Choose **Open project...** or drop one `.pyflash` file onto the builder. For a project you have used before, choose **Open recent...**, select its name and press **Open**. Hover over a shortened path to see the full filename.
 
-If the entry says **Missing**, select it and choose **Open**. From Home you can also double-click the entry. PyFLASH checks the same relative path under your current Windows profile, Dropbox and OneDrive folders. If it finds one match, check the full path before choosing **Yes**. If several copies match or none is found, choose the file yourself. **Locate...** on Home opens the file picker directly. The recent list updates only after the project opens successfully.
+If the entry says **Missing**, select it and choose **Open**. From Home you can also double-click the entry. PyFLASH checks the same relative path under your current Windows profile, Dropbox and OneDrive folders. If it finds one match, check the full path before choosing **Open**. If several copies match or none is found, choose the file yourself. **Locate...** on Home opens the file picker directly. The recent list updates only after the project opens successfully.
 
 If you have a draft open, choose **No** to keep editing it. **Yes** discards unsaved edits and opens the selected project. Check the project name and rows before saving a new copy.
 

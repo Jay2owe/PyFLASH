@@ -56,15 +56,15 @@ def test_reconnect_project(tmp_path,monkeypatch,app):
     def respond(answer):
         def choose():
             box=app.activeModalWidget()
-            prompts.append(box.text())
+            prompts.extend(label.text() for label in box.findChildren(W.QLabel))
             if os.getenv("IMAGING_CAPTURE"):
                 box.grab().save(str(Path(os.environ["IMAGING_CAPTURE"])/"reconnect-project.png"))
-            box.button(answer).click()
+            box.findChild(W.QDialogButtonBox).button(answer).click()
         Q.QTimer.singleShot(75,choose)
         h.list.setCurrentRow(0)
         QTest.keyClick(h.list,Q.Qt.Key_Return)
         app.processEvents()
-    respond(W.QMessageBox.No)
+    respond(W.QDialogButtonBox.Cancel)
     assert str(moved) in prompts[-1] and h.isVisible()
     assert home.recent()[0]["path"]==str(old)
     invalid=tmp_path/"bad.pyflash"
@@ -73,14 +73,14 @@ def test_reconnect_project(tmp_path,monkeypatch,app):
     click(h.list.itemWidget(h.list.item(0)),"Locate...")
     assert h.isVisible() and "not loaded" in h.status.text()
     assert home.recent()[0]["path"]==str(old)
-    respond(W.QMessageBox.Yes)
+    respond(W.QDialogButtonBox.Open)
     assert h.workspace.isVisible() and len(h.workspace.fields)==6
     assert [r["path"] for r in home.recent()]==[str(moved)]
     h.workspace.close()
     h.show()
     home.remember(old)
     h.refresh()
-    monkeypatch.setattr(W.QMessageBox,"question",lambda *a:W.QMessageBox.Yes)
+    monkeypatch.setattr("PyFLASH.imaging.reconnect.confirm_match",lambda *a:True)
     h.action(h.list.item(0),"Edit project")
     app.processEvents()
     assert h.builder.isVisible() and h.builder.table.rowCount()==6
@@ -97,10 +97,12 @@ def test_multiple_project_matches_require_selection(tmp_path,monkeypatch):
         root.mkdir(parents=True)
         (root/stored.name).touch()
         monkeypatch.setenv(variable,str(root))
-    prompts=[]
-    monkeypatch.setattr(W.QMessageBox,"question",lambda *a:prompts.append(a[2]) or W.QMessageBox.No)
+    choices=[]
+    monkeypatch.setattr(W.QInputDialog,"getItem",lambda *a:choices.extend(a[3]) or ("",False))
     assert locate_project(None,stored) is None
-    assert "Several copies" in prompts[0]
+    assert len(choices)==2
+    monkeypatch.setattr(W.QInputDialog,"getItem",lambda *a:(a[3][1],True))
+    assert locate_project(None,stored)==root/stored.name
 
 
 def test_home(tmp_path,monkeypatch,app):
