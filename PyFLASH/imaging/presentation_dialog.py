@@ -222,6 +222,9 @@ class Presentation(W.QDialog):
                                            "Folders (*)",options=W.QFileDialog.DontConfirmOverwrite)[0]
         if path:
             try:
+                from pathlib import Path
+                from .recipes import check_destination
+                check_destination(Path(path).parent)
                 self.path=export(self.fields,self.options(),path)
             except (ValueError,OSError,KeyError,ImportError) as exc:
                 self.status.setText(str(exc))

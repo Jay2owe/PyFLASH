@@ -1,6 +1,7 @@
 """Main FLASH analysis chooser. Reuse the workspace settings and pipeline."""
 from qtpy import QtWidgets as W, QtCore as Q, QtGui as G
 from .editor import button, heading, note, row
+from .recipe_controls import Recipes
 
 
 class Toggle(W.QCheckBox):
@@ -29,7 +30,7 @@ class Toggle(W.QCheckBox):
         p.end()
 
 
-class Pipeline(W.QFrame):
+class Pipeline(Recipes,W.QFrame):
     analyses=("3D Object Analysis","Fluorescence Intensity Analysis","Object Intensity Profiling",
               "Spatial Analysis","Line Distance Analysis")
     keys={2:"profiles",3:"spatial",4:"lines"}
@@ -42,23 +43,29 @@ class Pipeline(W.QFrame):
         outer=W.QVBoxLayout(self)
         self.summary=note("")
         outer.addWidget(row(self.summary,button("Edit setup...",self.setup)))
+        outer.addWidget(self.build_recipes())
+        outer.addWidget(self.recipe_help)
         scroll=W.QScrollArea()
         scroll.setWidgetResizable(True)
         body=W.QWidget()
         body.setObjectName("section")
         content=W.QVBoxLayout(body)
+        content.setSpacing(4)
         scroll.setWidget(body)
         outer.addWidget(scroll,1)
         content.addWidget(heading("Setup"))
-        content.addWidget(row(button("Set Up Configuration",self.setup),
-                              button("Draw ROIs",self.regions)))
+        content.addWidget(row(self.stage_button("CreateBin",button("Set Up Configuration",self.setup)),
+                              self.stage_button("DrawROIs",button("Draw ROIs",self.regions))))
         content.addWidget(heading("Image Preparation"))
         content.addWidget(row(button("Macro Builder",lambda:workspace.goto(1)),
                               button("Prepare images...",workspace.prepare)))
+        content.addWidget(row(
+            self.stage_button("Deconvolution",button("Deconvolution",lambda:workspace.prepare_stage("Restore detection channel"))),
+            self.stage_button("Spectral",button("Spectral Decontamination",lambda:workspace.prepare_stage("Spectral Decontamination (Experimental)")))))
         content.addWidget(heading("Display"))
         self.display=button("Make Presentation Images",self.presentation)
-        content.addWidget(row(self.display,
-                              button("FigurePanelBuilder",workspace.panel_editor)))
+        content.addWidget(row(self.stage_button("SplitMerge",self.display),
+                              self.stage_button("RepresentativeFigure",button("FigurePanelBuilder",workspace.panel_editor))))
         content.addWidget(heading("Image Analysis"))
         for i,name in enumerate(self.analyses):
             toggle=Toggle(name)
@@ -71,12 +78,12 @@ class Pipeline(W.QFrame):
         content.addWidget(heading("Results and Validation"))
         self.results=button("Combine results per condition / animal",self.combine)
         self.stats=button("Statistical Analysis",workspace.statistics)
-        content.addWidget(self.results)
-        content.addWidget(self.stats)
+        content.addWidget(self.stage_button("Aggregation",self.results))
+        content.addWidget(self.stage_button("Statistics",self.stats))
         self.excel=button("Excel Summary Export",self.export_excel)
-        content.addWidget(self.excel)
+        content.addWidget(self.stage_button("Excel",self.excel))
         content.addStretch()
-        outer.addWidget(row(button("Clear selection",self.clear),button("Run",self.run,True)))
+        outer.addWidget(row(button("Clear selection",self.clear),button("Check my data",self.check_inputs),button("Run",self.run,True)))
 
     def presentation(self):
         from .presentation_dialog import Presentation
@@ -139,12 +146,19 @@ class Pipeline(W.QFrame):
         self.set_selection(indices)
 
     def clear(self):
+        if any(self.workspace.excluded.values()):
+            self.workspace.fail("Save your reviewed labels before changing recipes.")
+            return
+        for check in self.extra_stages.values():
+            check.setChecked(False)
+        self.custom_selection()
         self.set_selection(set())
         self.change_focus(0)
         self.workspace.invalidate()
         self.workspace.message("Choose an analysis to run.")
 
     def toggle(self,index,checked):
+        self.custom_selection()
         active=self.selected()
         if checked and index>=2:
             active.add(0)
@@ -205,13 +219,7 @@ class Pipeline(W.QFrame):
 
     def run(self):
         w=self.workspace
-        if not self.selected():
-            w.fail("Choose an analysis to run.")
-            return
-        if w.drawing:
-            w.fail("Finish drawing before running the pipeline.")
-            return
-        if w.run_result is None:
-            w.measure()
-        if w.run_result is not None:
-            w.goto(3 if w.run_result.segmentation else 4)
+        try:
+            self.run_stages()
+        except (ValueError,TypeError,KeyError,OSError,RuntimeError) as exc:
+            w.fail(exc)

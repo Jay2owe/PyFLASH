@@ -460,6 +460,7 @@ class Workspace(Tasks,W.QMainWindow):
                                 raw[0]!=(cfg.get("signal") or channels[min(1,len(channels)-1)])):
             raise ValueError("Select up to four distinct raw channels, starting with the signal channel")
         self.busy=True
+        self.pipeline.reset_recipes()
         self.fields=fields
         self.configuration=project.configuration
         self.region_sets=project.region_sets or {}
@@ -846,6 +847,8 @@ class Workspace(Tasks,W.QMainWindow):
             try:
                 if not name.strip() or Path(name).name!=name or name in (".",".."):
                     raise ValueError("Supply a new folder name")
+                from .recipes import check_destination
+                check_destination(folder)
                 self.current_result().export(Path(folder)/name,excel=True)
                 self.message(f"Saved tables, settings and labelled images in {name}")
             except Exception as exc:

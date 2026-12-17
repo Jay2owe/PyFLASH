@@ -77,6 +77,10 @@ def read_tiff(path, *, subject, condition, channels=None, axes=None, frame=None,
         if (len(dims)!=len(series.shape) or len(set(dims))!=len(dims) or
                 not set("YX")<=set(dims)<=set("TCZYX")):
             raise ValueError(f"Check axes {dims!r} and give explicit T, C, Z, Y, X order")
+        for page in series.pages:
+            if page is None or any(start+length>page.parent.filehandle.size
+                                   for start,length in zip(page.dataoffsets,page.databytecounts)):
+                raise ValueError(f"Incomplete TIFF data in {path.name}. Check the original file.")
         data = series.asarray()
         meta = tif.imagej_metadata or {}
         if spacing_um is None and tif.ome_metadata:

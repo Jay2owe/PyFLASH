@@ -456,6 +456,8 @@ class ExcelDialog(W.QDialog):
         if not Path(path).suffix:
             path += ".xlsx"
         try:
+            from .recipes import check_destination
+            check_destination(Path(path).parent)
             self.path = export_summary(path, self.data, self.stats, self.options())
         except (OSError, ValueError, ImportError) as exc:
             self.fail(exc)

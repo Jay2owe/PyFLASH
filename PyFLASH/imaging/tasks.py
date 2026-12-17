@@ -129,6 +129,7 @@ class Tasks:
         if self.busy:
             return
         self.advanced={}
+        self.pipeline.custom_selection()
         self.pipeline.restore(idx,{})
         self.invalidate()
         self.goto(0)
@@ -355,8 +356,10 @@ class Tasks:
         choice,ok=W.QInputDialog.getItem(self,"Prepare all fields","Operation",
               ["Set pixel spacing","Rotate left","Mirror horizontally","Restore detection channel",
                "Unmix two channels (experimental)","Spectral Decontamination (Experimental)"],0,False)
-        if not ok:
-            return
+        if ok:
+            return self.prepare_stage(choice)
+
+    def prepare_stage(self,choice):
         try:
             detection=self.detection.currentText()
             signal=self.signal.currentText()
@@ -439,6 +442,7 @@ class Tasks:
                              "Measure all fields to see the spectral tables in Results.")
             else:
                 self.message("Inspect the channels and choose which to measure.")
+            return True
         except Exception as e:
             self.fail(e)
 
