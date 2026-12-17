@@ -158,6 +158,21 @@ def exercise(module):
                         assert time.monotonic()<deadline
                     np.testing.assert_array_equal(editor.output,editor.editor.recipe.run(editor.input))
                     capture(editor,"installed-width")
+                    from MacroBuilder import Macro
+                    e=editor.editor
+                    e.set_recipe(Macro().to_8bit(),reset=True)
+                    e.search.setText("Auto Local Threshold")
+                    e.inputs["method"].setCurrentText("Phansalkar")
+                    e.inputs["radius"].setValue(2.5)
+                    e.inputs["white"].setChecked(False)
+                    click(next(b for b in editor.findChildren(W.QPushButton) if b.text()=="Add step"))
+                    deadline=time.monotonic()+5
+                    while editor.timer.isActive():
+                        QTest.qWait(15)
+                        assert time.monotonic()<deadline
+                    assert e.recipe.steps[-1].params["radius"]==5
+                    np.testing.assert_array_equal(editor.output,Macro.from_imagej(e.recipe.to_imagej()).run(editor.input))
+                    capture(editor,"installed-threshold")
                 finally:
                     W.QFileDialog.getOpenFileName=original_file
                     W.QInputDialog.getItem=original_item

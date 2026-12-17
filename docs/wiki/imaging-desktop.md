@@ -446,6 +446,26 @@ Double-click the step to edit its width and choose **Replace selected**. A whole
 
 Batch runs repeat the saved pixel widths. Check the calibration before reusing a recipe on images with different pixel sizes.
 
+### Choose a local threshold
+
+Use **Auto Local Threshold** to compare each pixel with its neighbourhood when the background varies across an image. Each slice is processed separately.
+
+1. Open **Practice** and start with an empty chain. Add **8-bit**.
+2. Add **Auto Local Threshold** with **Phansalkar**, radius **5 pixels**, **k** set to **0.35** and **R** set to **0.6**. Clear **White objects on black** to reproduce the black objects below.
+3. Inspect the lower preview. The small black specks are also foreground. Change the radius or method and choose **Replace selected** to compare the result on the same slice.
+
+![Phansalkar threshold on the practice image with black objects selected](imaging-assets/filter-method.png)
+
+| Method | Controls besides radius and foreground colour |
+| --- | --- |
+| Bernsen | Contrast sets the minimum local intensity range. |
+| Contrast, Otsu | No additional parameters. |
+| Mean, Median, MidGrey | Offset is subtracted from the local threshold. |
+| Niblack | k weights local variation. Offset shifts the cutoff. |
+| Phansalkar, Sauvola | k weights local variation. R sets the reference range for the standard deviation. |
+
+Zero selects the method default for each optional parameter. Save as **.ijm** to edit the filter in Fiji Macro Builder or **.json** to keep the Python recipe.
+
 ### Record a filter
 
 1. Select **Macro Recorder**. If a previous macro is loaded, choose **Start over** for a fresh recording.
