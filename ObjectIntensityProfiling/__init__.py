@@ -59,15 +59,38 @@ def _texture(mask,image,levels,limits):
     return np.sum(p*(i-j)**2),np.sum(p/(1+(i-j)**2)),np.sqrt(np.sum(p**2))
 
 
+def _association(reference,partner,reference_threshold,partner_threshold):
+    """Match the Fiji within-box calculations on the chosen sampling mask."""
+    def cosine(a,b):
+        denom=np.linalg.norm(a)*np.linalg.norm(b)
+        return a.dot(b)/denom if denom>0 else np.nan
+    def fraction(a,above):
+        positive=np.maximum(a,0)
+        total=positive.sum()
+        return positive[above].sum()/total if total>0 else np.nan
+    return (cosine(reference-reference.mean(),partner-partner.mean()),
+            cosine(reference,partner),fraction(reference,partner>partner_threshold),
+            fraction(partner,reference>reference_threshold))
+
+
 def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
-            region="object",margin=0,ring_percent=50,texture_levels=16):
+            region="object",margin=0,ring_percent=50,texture_levels=16,
+            reference=None,reference_threshold=0.,partner_threshold=0.,
+            correlation=True,curve_bins=None,radial_profile=True,marginal=True,
+            principal=True,angular=True,concentric=True):
     """Measure radial, shell, angular, marginal and principal-axis bin means.
 
     Each object's centroid is the origin. Radius is divided by the largest
     sampled radius. Angles increase clockwise on a Y-down image from positive X.
     A box includes background and neighbours. Margin is in pixels per axis.
+
+    Reference defaults to the first channel. Pearson and overlap use signed
+    intensities. Manders fractions sum positive intensities where the opposite
+    channel exceeds its threshold. Curve bins default to the radial bin count.
     """
-    for n in (bins,angular_bins,shells,texture_levels):
+    if curve_bins is None:
+        curve_bins=bins
+    for n in (bins,angular_bins,shells,texture_levels,curve_bins):
         if type(n)!=int or not 1<=n<=512:
             raise ValueError("Use 1 to 512 whole bins")
     if region not in ("object","box") or type(margin)!=int or margin<0 or (margin and region=="object"):
@@ -81,6 +104,13 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     channels={key:_image(a) for key,a in channels.items()}
     if not channels or any(a.shape!=lab.shape for a in channels.values()):
         raise ValueError("Provide aligned intensity channels")
+    reference=next(iter(channels)) if reference is None else reference
+    if reference not in channels:
+        raise ValueError("Choose a correlation reference from the selected raw channels")
+    if not all(np.isfinite(v) for v in (reference_threshold,partner_threshold)):
+        raise ValueError("Use finite reference and partner thresholds")
+    enabled={"radial":radial_profile,"shell":concentric,"angle":angular}
+    axes_columns=["Label","Channel","Axis","Bin","Position","Samples","Mean"]
     limits={k:(float(a.min()),float(a.max())) for k,a in channels.items()}
     rows=[]
     summary=[]
@@ -102,7 +132,7 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
         axes={"radial":(radial,bins),"shell":(radial,shells),"angle":(angles,angular_bins)}
         def signed(v):
             span=np.where(v<0,-v.min(),v.max())
-            return (.5+.5*v/np.maximum(span,1e-12),bins)
+            return (.5+.5*v/np.maximum(span,1e-12),curve_bins)
         covariance=(inside-center)*pitch
         vectors=np.linalg.eigh(covariance.T@covariance)[1][:,::-1]
         for i in range(lab.ndim):
@@ -111,6 +141,7 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             if direction[np.argmax(abs(direction))]<0:
                 direction=-direction
             axes[f"PC{i+1}"]=signed(coords@direction)
+        ref=channels[reference][box][mask].astype(float) if correlation else None
         for name,a in channels.items():
             patch=a[box]
             values=patch[mask].astype(float)
@@ -120,22 +151,37 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
                 count=np.bincount(index,minlength=n)
                 total=np.bincount(index,weights=values,minlength=n)
                 means[axis]=np.divide(total,count,out=np.full(n,np.nan),where=count>0)
+                if not enabled.get(axis,principal if axis.startswith("PC") else marginal):
+                    continue
                 rows.extend((label,name,axis,j,(j+.5)/n,count[j],means[axis][j]) for j in range(n))
             m=means["radial"]
             inner=_mean(m[:max(1,bins//3)])
             outer=_mean(m[min(bins-1,2*bins//3):])
             peak=(np.nanargmax(m)+.5)/bins
-            angular=means["angle"]
-            maximum=np.nanmax(angular)
-            ring=(angular>=ring_percent*maximum/100).mean() if maximum>0 else np.nan
+            sectors=means["angle"]
+            maximum=np.nanmax(sectors)
+            ring=(sectors>=ring_percent*maximum/100).mean() if maximum>0 else np.nan
+            coloc=(_association(ref,values,reference_threshold,partner_threshold) if correlation else ())
             summary.append((label,name,len(values),values.mean(),rmax,inner/outer if outer>0 else np.nan,
-                            peak,ring,*_texture(mask,patch,texture_levels,limits[name])))
-    return ProfileResult(pd.DataFrame(rows,columns=["Label","Channel","Axis","Bin","Position","Samples","Mean"]),
-                         pd.DataFrame(summary,columns=["Label","Channel","Samples","Mean","Radius","CoreEdge",
-                                                      "PeakRadius","RingCompleteness","Contrast","Homogeneity","Energy"]),
+                            peak,ring,*_texture(mask,patch,texture_levels,limits[name]),*coloc))
+    columns=["Label","Channel","Samples","Mean","Radius","CoreEdge","PeakRadius","RingCompleteness",
+             "Contrast","Homogeneity","Energy"]
+    if correlation:
+        columns.extend(["Pearson","Overlap","MandersM1","MandersM2"])
+    metrics=pd.DataFrame(summary,columns=columns)
+    if not radial_profile:
+        metrics=metrics.drop(columns=["CoreEdge","PeakRadius"])
+    if not angular:
+        metrics=metrics.drop(columns=["RingCompleteness"])
+    if correlation:
+        metrics["Reference"]=reference
+    return ProfileResult(pd.DataFrame(rows,columns=axes_columns),metrics,
                          dict(spacing_um=result.calibration,bins=bins,angular_bins=angular_bins,shells=shells,
                               region=region,margin=margin,ring_percent=ring_percent,texture_levels=texture_levels,
-                              ranges=limits))
+                              reference=reference,reference_threshold=reference_threshold,
+                              partner_threshold=partner_threshold,correlation=correlation,
+                              curve_bins=curve_bins,radial_profile=radial_profile,marginal=marginal,
+                              principal=principal,angular=angular,concentric=concentric,ranges=limits))
 
 
 def demo_data():

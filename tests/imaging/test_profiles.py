@@ -27,6 +27,26 @@ def test_2d_singleton_and_box():
         oip.profile(lab,lab[:1])
 
 
+def test_profile_reference_thresholds_and_curve_switches():
+    labels=np.ones((2,2),int)
+    a=np.array([[0.,1.],[2.,4.]])
+    b=np.array([[2.,-1.],[0.,3.]])
+    p=oip.profile(labels,{"A":a,"B":b},reference="B",reference_threshold=2,
+                  partner_threshold=1,radial_profile=False,angular=False,principal=False,
+                  concentric=False,curve_bins=7)
+    row=p.objects.iloc[0]
+    assert row.Reference=="B"
+    assert row.Pearson==pytest.approx(np.corrcoef(a.ravel(),b.ravel())[0,1])
+    assert row.Overlap==pytest.approx(11/np.sqrt(21*14))
+    assert row.MandersM1==pytest.approx(3/5) and row.MandersM2==pytest.approx(4/7)
+    assert set(p.profiles.Axis)=={"X","Y"} and len(p.profiles)==28
+    assert "RingCompleteness" not in p.objects and "CoreEdge" not in p.objects
+    q=oip.profile(labels,a,correlation=False)
+    assert "Pearson" not in q.objects
+    with pytest.raises(ValueError,match="reference"):
+        oip.profile(labels,a,reference="missing")
+
+
 def test_java_profiles():
     from pathlib import Path
     import pandas as pd

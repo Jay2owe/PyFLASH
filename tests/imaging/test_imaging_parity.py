@@ -742,12 +742,21 @@ def test_counter_and_measurements(app,tmp_path,monkeypatch):
         dialog=MeasurementSettings(w,2)
         dialog.show()
         dialog.raw[0].setCurrentText("Nuclei")
+        dialog.reference.setCurrentIndex(1)
+        dialog.outputs["angular"].setChecked(False)
+        dialog.cuts["reference_threshold"].setValue(7)
         capture(dialog,"profile-settings")
         click(dialog,"Cancel")
         assert w.raw_channels[0].currentIndex()==0
+        assert not (w.advanced.get("profiles") or {}).get("reference")
         dialog=MeasurementSettings(w,2)
         dialog.show()
+        dialog.reference.setCurrentIndex(1)
+        click(dialog,"OK")
+        assert dialog.isVisible() and "reference" in dialog.message.text()
         dialog.raw[0].setCurrentText("Nuclei")
+        dialog.outputs["angular"].setChecked(False)
+        dialog.cuts["reference_threshold"].setValue(7)
         click(dialog,"OK")
         assert w.raw_channels[0].currentText()=="Nuclei"
         w.region_mode.setCurrentIndex(1)
@@ -757,11 +766,18 @@ def test_counter_and_measurements(app,tmp_path,monkeypatch):
         w.goto(2)
         click(w,"Measure all fields")
         assert len(w.run_result.tables["profile_metrics"])==34,w.status.text()
+        assert set(w.run_result.tables["profile_metrics"].Reference)=={"Nuclei"}
+        assert "angle" not in set(w.run_result.tables["profiles"].Axis)
         saved=w.project().save(tmp_path/"profiles.zip")
         from PyFLASH.imaging import Project
         w.load(Project.load(saved),"Profiles")
         assert w.raw_channels[0].currentText()=="Nuclei"
         assert w.extra["shells"].value()==4
+        restored=MeasurementSettings(w,2)
+        assert restored.reference.currentIndex()==1
+        assert not restored.outputs["angular"].isChecked()
+        assert restored.cuts["reference_threshold"].value()==7
+        restored.reject()
         w.goto(0)
         w.task.setCurrentIndex(3)
         dialog=MeasurementSettings(w,3)

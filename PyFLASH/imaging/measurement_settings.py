@@ -34,7 +34,13 @@ class MeasurementSettings(W.QDialog):
                 widget=self.copy(box)
                 inputs.addRow(f"Raw {i}",widget)
                 self.raw.append(widget)
-            profiles=section("Profiles",0,1)
+            previous=workspace.advanced.get("profiles") or {}
+            self.reference=combo([f"Raw {i}" for i in range(1,5)])
+            for i,widget in enumerate([self.signal,*self.raw]):
+                if previous.get("reference")==widget.currentText():
+                    self.reference.setCurrentIndex(i)
+            inputs.addRow("Correlation reference",self.reference)
+            profiles=section("Sampling",0,1)
             region=self.copy(workspace.region_mode)
             profiles.addRow("Sampling area",region)
             margin=self.copy(workspace.extra["margin"])
@@ -44,7 +50,31 @@ class MeasurementSettings(W.QDialog):
             profiles.addRow("Radial bins",self.copy(workspace.bins))
             for key,title in (("angular_bins","Angular bins"),("shells","Shells"),("ring_percent","Ring threshold (%)")):
                 profiles.addRow(title,self.copy(workspace.extra[key]))
-            texture=section("Texture",1,0)
+            self.curves=W.QSpinBox()
+            self.curves.setRange(1,512)
+            self.curves.setValue(previous.get("curve_bins") or (workspace.bins.value() if previous else 50))
+            profiles.addRow("Curve bins",self.curves)
+            outputs=section("Profiles",1,0)
+            self.outputs={}
+            for key,title in (("radial_profile","Radial"),("marginal","Marginal X/Y/Z"),
+                              ("principal","Principal axis"),("angular","Angular / ring completeness"),
+                              ("concentric","Concentric shells"),("correlation","Pearson, overlap and Manders")):
+                box=W.QCheckBox(title)
+                box.setChecked(previous.get(key,True))
+                outputs.addRow(box)
+                self.outputs[key]=box
+            texture=section("Thresholds and texture",1,1)
+            self.cuts={}
+            for key,title in (("reference_threshold","Reference threshold"),("partner_threshold","Partner threshold")):
+                cut=W.QDoubleSpinBox()
+                cut.setDecimals(5)
+                cut.setRange(-1e12,1e12)
+                cut.setValue(previous.get(key,0))
+                texture.addRow(title,cut)
+                self.cuts[key]=cut
+            for widget in [self.reference,*self.cuts.values()]:
+                widget.setEnabled(self.outputs["correlation"].isChecked())
+                self.outputs["correlation"].toggled.connect(widget.setEnabled)
             texture.addRow("Grey levels",self.copy(workspace.extra["texture_levels"]))
             self.message.setText("The object labels define the sampling area. Select up to four raw images.")
         else:
@@ -114,6 +144,19 @@ class MeasurementSettings(W.QDialog):
             if len(channels)!=len(set(channels)):
                 self.message.setText("Choose distinct raw images.")
                 return
+            selected=[self.signal,*self.raw][self.reference.currentIndex()]
+            settings=dict(self.source.advanced.get("profiles") or {})
+            settings.update({key:box.isChecked() for key,box in self.outputs.items()})
+            if not any(box.isChecked() for box in self.outputs.values()):
+                self.message.setText("Choose at least one profile.")
+                return
+            if settings["correlation"] and selected.currentText() not in channels:
+                self.message.setText("Select a raw image for the correlation reference.")
+                return
+            settings["reference"]=selected.currentText() if settings["correlation"] else None
+            settings.update({key:cut.value() for key,cut in self.cuts.items()})
+            settings["curve_bins"]=self.curves.value()
+            self.source.advanced["profiles"]=settings
         elif self.detection.currentText()==self.signal.currentText():
             self.message.setText("Choose two different object channels.")
             return

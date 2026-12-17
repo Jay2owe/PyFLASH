@@ -57,6 +57,26 @@ print(profiles.values(3))  # 150 in every occupied bin
 print(profiles.aggregate)
 ```
 
+### Compare signals inside each object
+
+```python
+import numpy as np
+import ObjectIntensityProfiling as oip
+
+labels, raw = oip.demo_data()
+x = np.indices(raw.shape)[-1]
+fit = oip.profile(labels, {"A": raw + x, "B": raw - x},
+                  reference="A", partner_threshold=140, curve_bins=50)
+print(fit.objects.query("Label == 3 and Channel == 'B'")[
+    ["Reference", "Pearson", "Overlap", "MandersM1", "MandersM2"]
+])
+print(fit.values(3, "B", "X"))
+```
+
+The two gradients run in opposite directions, so Pearson is −1. Overlap compares uncentred intensity vectors. Manders M1 is the fraction of positive A intensity where B exceeds 140. M2 is the fraction of positive B intensity where A exceeds `reference_threshold` (zero by default). A zero denominator gives a missing value.
+
+Use `curve_bins` for marginal and principal-axis curves. It defaults to `bins` in Python. Set any of `radial_profile`, `marginal`, `principal`, `angular`, `concentric` or `correlation` to `False` to omit that output.
+
 ## Compare two channels
 
 ```python
