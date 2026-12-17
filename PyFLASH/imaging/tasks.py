@@ -186,6 +186,8 @@ class Tasks:
     def measurement_options(self):
         active=self.pipeline.selected()
         opts=self.advanced.copy()
+        if 0 not in active:
+            opts.pop('object_comparison',None)
         for index,key in self.pipeline.keys.items():
             if index not in active:
                 opts.pop(key,None)

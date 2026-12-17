@@ -202,6 +202,15 @@ def exercise(module):
                 assert not display.preview.pixmap().isNull()
                 capture(display,"installed-presentation")
                 display.close()
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
+                           if b.accessibleName()=="3D Object Analysis settings"))
+                objects=workspace.pipeline.dialog
+                objects.rows["Signal"][0].click()
+                objects.methods["box"].click()
+                capture(objects,"installed-object-settings")
+                click(next(b for b in objects.findChildren(W.QPushButton) if b.text()=="Apply"))
+                workspace.pipeline.run()
+                assert len(workspace.run_result.tables["colocalization_1"])==6
                 w.workspace.close()
             w.close()
             checked.append(True)

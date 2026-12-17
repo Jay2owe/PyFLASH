@@ -169,6 +169,11 @@ class Pipeline(W.QFrame):
         w.params.setFixedHeight(w.params.currentWidget().sizeHint().height()+10)
 
     def focus(self,index):
+        if index==0:
+            from .objects_dialog import Objects
+            self.dialog=Objects(self.workspace)
+            self.dialog.open()
+            return
         if index==4:
             from .line_dialog import LineDialog
             self.dialog=LineDialog(self.workspace)
@@ -194,8 +199,6 @@ class Pipeline(W.QFrame):
             self.checks[index].setChecked(True)
         if index in (2,3):
             self.change_focus(index)
-        elif index==0:
-            self.workspace.goto(2)
         else:
             self.change_focus(index)
             self.workspace.show_pipeline(False)

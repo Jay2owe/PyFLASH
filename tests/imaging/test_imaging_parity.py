@@ -933,6 +933,113 @@ for kind,dtype,scalar in [("Float",np.float32,jpype.JFloat),("Byte",np.uint8,jpy
     assert proc.returncode==0,proc.stderr.decode(errors="replace")
 
 
+def test_object_dialog(app,tmp_path):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    target=next(b for b in w.pipeline.findChildren(W.QPushButton)
+                if b.accessibleName()=="3D Object Analysis settings")
+    QTest.mouseClick(target,Q.Qt.LeftButton)
+    app.processEvents()
+    d=w.pipeline.dialog
+    assert not d.rows["Signal"][3].isEnabled()
+    d.rows["Signal"][0].click()
+    for key in ["inside","fill","box"]:
+        d.methods[key].click()
+    assert d.rows["Signal"][3].isEnabled()
+    d.rows["Signal"][3].setValue(65)
+    capture(d,"object-settings")
+    click(d,"Apply")
+    click(w.pipeline,"Run")
+    assert w.run_result is not None,w.status.text()
+    first=w.run_result.tables["colocalization_1"]
+    second=w.run_result.tables["colocalization_2"]
+    assert len(first)==len(w.run_result.objects)==17
+    assert "Signal_BBColoc65_Nuclei" in second
+    assert first.Nuclei_BBCPCColoc_Signal.sum()==17
+    project=w.project()
+    path=tmp_path/"objects.pyflash"
+    project.save(path)
+    result=Project.load(path).run()
+    assert result.tables["colocalization_1"].equals(first)
+    assert project.review(result).run().tables["colocalization_1"].equals(first)
+    w.goto(4)
+    w.table_name.setCurrentText("Colocalization_1")
+    assert w.table.rowCount()==17
+    w.close()
+
+
+@pytest.mark.skipif(not os.environ.get("FLASH_JAR"),reason="Needs FLASH")
+def test_java_boxes():
+    import sys
+    import subprocess
+    code="""
+import os, jpype, numpy as np
+from pathlib import Path
+from PyFLASH.imaging.object_comparison import directional
+jpype.startJVM("-Djava.awt.headless=true","-Xmx240m","-XX:ActiveProcessorCount=1",
+               classpath=[os.environ["FLASH_JAR"],str(Path(os.environ["FIJI_HOME"])/"jars"/"*")])
+J=jpype.JClass
+C=J("flash.pipeline.objects.CpcUtils")
+B=J("flash.pipeline.objects.BoundingBoxColoc")
+def image(a):
+    d,h,w=a.shape
+    stack=J("ij.ImageStack")(w,h)
+    for plane in a:
+        stack.addSlice(J("ij.process.FloatProcessor")(w,h,jpype.JArray(jpype.JFloat)(plane.ravel())))
+    return J("ij.ImagePlus")("objects",stack)
+a=np.zeros((4,14,20),int)
+a[:,1:6,1:5]=7
+a[1:,7:11,5:15]=9
+b=np.zeros_like(a)
+b[0,1,1:8]=4
+b[0,3,1:8]=4
+b[2,2,2]=11
+b[1:3,8:11,8:18]=38
+cfg=dict(methods=["volume","centroid","box","inside","fill"],thresholds={"A":[40,50]})
+for first,second in ((a,b),(b,a),(a,b*0)):
+    src=C.extractObjects(image(first))
+    target=image(second)
+    partners=C.extractObjects(target)
+    df=directional(first,second,"A","B",cfg).set_index("Label")
+    C.testBoundingBoxCoincidence(src,partners)
+    contained=C.countCentroidsInBoxes(src,partners)
+    for obj in src:
+        row=df.loc[obj.label]
+        best,total=B.fillPercent(target,obj)
+        overlap=max([obj.bbIntersectionVolume(p) for p in partners],default=0)
+        np.testing.assert_allclose([row.A_BBColoc_B,row.A_BBVolColoc_B,row.A_BBVolColocTotal_B],
+                                   [100*overlap/obj.bbVolume(),best,total],rtol=1e-6)
+        assert row.A_BBCPCColoc_B==int(obj.isColocalized())
+        assert row.A_BBCPCContains_B==int(contained.get(jpype.JInt(obj.label)) or 0)
+"""
+    proc=subprocess.run([sys.executable,"-c",code],capture_output=True,timeout=45,
+                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    assert proc.returncode==0,proc.stderr.decode(errors="replace")
+
+
+def test_box_geometry():
+    from PyFLASH.imaging.object_comparison import directional
+    a=np.zeros((2,5,5),int)
+    b=a.copy()
+    a[:,1:4,1:4]=7
+    b[0,1,1:4]=4
+    b[0,3,1:4]=4
+    b[1,2,2]=11
+    cfg=dict(methods=["volume","centroid","box","inside","fill"],thresholds={"A":[40,50]})
+    row=directional(a,b,"A","B",cfg).iloc[0]
+    assert row.Label==7 and row.A_BBColoc_B==50 and row.A_BBColoc50_B==1
+    assert row.A_BBCPCContains_B==2 and row.A_CPCColoc_B==1
+    assert row.A_BBVolColoc_B==pytest.approx(100/3)
+    assert row.A_BBVolColocTotal_B==pytest.approx(700/18)
+    assert row.A_BBVolColoc50_B==0
+    assert row.A_VolColoc40_B==0
+    assert directional(a,b*0,"A","B",cfg).iloc[0,1:].sum()==0
+
+
 def test_presentation(app,tmp_path,monkeypatch):
     import tifffile
     from PIL import Image

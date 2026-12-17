@@ -24,7 +24,7 @@ def intensity_only(fields,signal,z_range=None):
     return result
 
 
-def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
+def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,object_comparison=None):
     """Attach independent outputs without modifying the original result."""
     from collections import defaultdict
     from ObjectIntensityProfiling import profile
@@ -33,6 +33,8 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
     extra=defaultdict(list)
     settings=dict(result.settings)
     settings["measurements"]=dict(profiles=profiles,spatial=spatial,lines=lines,planes=planes)
+    if object_comparison:
+        settings["measurements"]["object_comparison"]=object_comparison
     signal=result.settings["signal"]
     from .fields import Field
     fields=[fields] if isinstance(fields,Field) else list(fields)
@@ -56,6 +58,12 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
                 table.insert(0,key,value)
             extra[name].append(table)
         seg=result.segmentation[f.key]
+        if object_comparison:
+            from .object_comparison import compare_objects
+            primary=result.settings.get("detection") or object_comparison["primary"]
+            for number,(source,table) in enumerate(compare_objects(f,seg,primary,object_comparison),1):
+                table.insert(0,"Channel",source)
+                add(f"colocalization_{number}",table)
         if profiles is not None:
             config=dict(profiles)
             channels=config.pop("channels",[signal])

@@ -62,6 +62,25 @@ Use **Settings...** beside an analysis to change its controls. The profile and s
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
 
+## Measure overlap between objects
+
+In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the primary channel and select **Signal** as a partner. Use **10** for the Signal detection threshold. Select the three bounding-box options and set **BB Coloc %** to **65** for Signal. Choose **Apply**, then **Run**.
+
+![Object and bounding-box cutoffs for two practice channels](imaging-assets/object-settings.png)
+
+**Results → Colocalization_1** has one row for each primary object, 17 with the full practice fields. **Colocalization_2** reverses the comparison. Read **Channel** to identify the source. Match **Label** within the same condition, animal, field, region and channel.
+
+| Column in the primary table | Meaning |
+| --- | --- |
+| `Colocalisation with Signal` | Percentage of this object's voxels shared with its best overlapping Signal object |
+| `Nuclei_CPCColoc_Signal` | 1 if the centre of this object lies in a Signal object |
+| `Nuclei_BBColoc_Signal` | Largest share of the enclosing box occupied by a single partner box |
+| `Nuclei_BBCPCContains_Signal` | Number of Signal object centres inside this box |
+| `Nuclei_BBVolColoc_Signal` | Percentage of the box filled by voxels from the best single Signal object |
+| `Nuclei_BBVolColocTotal_Signal` | Percentage filled by all Signal objects together |
+
+Columns such as `Signal_BBColoc65_Nuclei` in the reverse table are 1 when overlap reaches the chosen cutoff and 0 otherwise. Bounding boxes include empty space, so overlapping boxes can contain objects that never touch.
+
 ## Measure distances to landmarks
 
 In **Pipeline**, open **Settings...** beside **Line Distance Analysis**. Choose a landmark or **Custom**, then name your line. If you already drew a line while selecting a region, tick its name to reuse it. You can also tick **Draw New Line Set** to compare several landmarks.
