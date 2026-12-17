@@ -24,6 +24,94 @@ def app():
     return app
 
 
+def test_region_sets(app,tmp_path):
+    from PyFLASH.imaging.project import Project
+    from PyFLASH.imaging.region_dialog import transform_sets
+    from roifile import ImagejRoi, ROI_TYPE, roiwrite
+    w=Workspace()
+    w.load_demo()
+    w.fields=w.fields[:2]
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+
+    def open_regions():
+        click(w,"Draw ROIs")
+        return w.pipeline.dialog
+
+    def draw(d,points):
+        app.processEvents()
+        for x,y in points:
+            pos=d.canvas.mapFromScene(x+.5,y+.5)
+            QTest.mouseClick(d.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+            app.processEvents()
+        assert d.points()==points
+
+    points=[[5,5],[40,5],[40,38],[5,38]]
+    d=open_regions()
+    d.name.setText("Left")
+    d.draw_line.setChecked(True)
+    capture(d,"regions-start")
+    click(d,"Next")
+    for i in range(2):
+        draw(d,points)
+        d.tool.setCurrentIndex(1)
+        draw(d,[[45,1],[45,76]])
+        if not i:
+            capture(d,"regions-drawn")
+            click(d,"Next")
+    click(d,"Apply")
+    assert w.region_sets["Left"]["line_name"]=="Ventricle",d.error.text()
+    assert len(w.lines)==2
+    assert w.project().run().fields.Count.tolist()==[1,1]
+    path=w.project().save(tmp_path/"left.pyflash")
+    w.load(Project.load(path),"Imported")
+    w.show_pipeline(True)
+    assert w.lines[1]==[[45,1],[45,76]]
+    original=w.fields
+    d=open_regions()
+    d.choices[1].setChecked(True)
+    click(d,"Next")
+    draw(d,[[50,5],[85,5],[85,38],[50,38]])
+    click(d,"Back")
+    click(d,"Next")
+    assert d.points()[0]==[50,5]
+    click(d,"Cancel")
+    assert w.fields is original and len(w.region_sets["Left"]["polygons"][0])==1
+    d=open_regions()
+    d.choices[1].setChecked(True)
+    click(d,"Next")
+    draw(d,[[50,5],[85,5],[85,38],[50,38]])
+    click(d,"Next")
+    click(d,"Apply")
+    assert w.project().run().fields.Count.tolist()==[2,1],d.error.text()
+    assert transform_sets(w.region_sets,w.fields,True)["Left"]["lines"][0][0]==[1,50]
+    d=open_regions()
+    d.choices[2].setChecked(True)
+    d.name.setText("Imported")
+    def archive(name,polys):
+        path=tmp_path/name
+        shapes=[]
+        for j,p in enumerate(polys):
+            r=ImagejRoi.frompoints(np.array(p),name=str(j))
+            r.roitype=ROI_TYPE.POLYGON
+            shapes.append(r)
+        roiwrite(path,shapes)
+        d.path.setText(str(path))
+        click(d,"Next")
+    archive("short.zip",[points])
+    assert "Expected 2" in d.error.text(),d.error.text()
+    archive("outside.zip",[points,[[1,1],[5,1],[5,200]]])
+    assert "outside" in d.error.text(),d.error.text()
+    archive("ok.zip",[points,points])
+    assert d.pages.currentIndex()==1,d.error.text()
+    click(d,"Next")
+    click(d,"Apply")
+    assert w.fields[0].region=="Imported" and len(w.region_sets)==2 and not w.lines
+    assert w.project().run().fields.Count.tolist()==[1,1]
+    w.close()
+
+
 def test_setup_score():
     from PyFLASH.imaging.setup_dialog import brightness
     a=np.zeros((11,10,15))

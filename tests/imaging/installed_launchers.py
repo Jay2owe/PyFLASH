@@ -101,6 +101,24 @@ def exercise(module):
                 workspace.pipeline.run()
                 assert workspace.run_result is not None,workspace.status.text()
                 assert all(not seg.labels[[0,3,4]].any() for seg in workspace.run_result.segmentation.values())
+                workspace.goto(0)
+                workspace.show_pipeline(True)
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
+                           if b.text()=="Draw ROIs"))
+                dialog=workspace.pipeline.dialog
+                dialog.name.setText("Left")
+                dialog.subset.setCurrentIndex(1)
+                click(dialog.next)
+                assert dialog.slice.minimum()==2 and dialog.slice.maximum()==3
+                for i in range(len(workspace.fields)):
+                    for x,y in ((4,4),(41,4),(41,40),(4,40)):
+                        QTest.mouseClick(dialog.canvas.viewport(),C.Qt.LeftButton,
+                                         pos=dialog.canvas.mapFromScene(x+.5,y+.5))
+                    if i==0:
+                        capture(dialog,"installed-regions")
+                    click(dialog.next)
+                assert not dialog.isVisible(),dialog.error.text()
+                assert workspace.project().run().fields.Count.tolist()==[1]*6
                 w.workspace.close()
             w.close()
             checked.append(True)

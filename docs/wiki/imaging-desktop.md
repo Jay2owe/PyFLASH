@@ -33,6 +33,20 @@ Choose **Pipeline → Set Up Configuration**. Both **Edit setup...** and **Set U
 
 The selected slices intersect any region you drew. Image preparation still uses the full stack. Reopen setup and clear the slice restriction to measure every slice again.
 
+## Draw a region on each image
+
+In **Pipeline**, choose **Draw ROIs**. A region of interest (ROI) limits which pixels contribute to measurements.
+
+1. Choose **Create new**, name the set **Left** and select the detection channel. **Image Adjustment** controls the display only. If you restricted slices, choose **Selected z-slices** to draw on those planes.
+2. To measure distances as well, select **Draw Line Set** and name your reference line. Choose **Next**.
+3. Click around the top left object in each practice image. **Undo point** removes the last vertex. **Add region** lets you outline a second area. The yellow areas count as a single combined region for that image. If you enabled a line set, switch to **Reference line** and click at least two points.
+
+![A yellow polygon encloses one object and the blue line marks the reference](imaging-assets/regions-drawn.png)
+
+4. Choose **Next** for each image and **Apply** on the last. With the default counter settings, expect one object per image if you enclosed only the top left object. Select **Line Distance Analysis** to include distances. **Save project** keeps the named sets.
+
+Choose **Append to existing** to add areas or to reactivate a saved set. One set is active at a time. **Import ROI zip** accepts one unpositioned ImageJ polygon, freehand region or rectangle per image in field order. Keep **Preview ROIs before saving** selected to check the alignment.
+
 ## Run a selection
 
 The **Pipeline** lists setup, preparation, display, image analysis and results. Tick multiple analyses and choose **Run** to use the same fields and object identifiers. Object analysis is required for profiles, spatial measurements and line distances. Adding intensity analysis records raw planes for all channels. Selecting intensity alone measures the selected signal channel.

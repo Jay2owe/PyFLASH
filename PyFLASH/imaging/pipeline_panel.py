@@ -51,7 +51,7 @@ class Pipeline(W.QFrame):
         outer.addWidget(scroll,1)
         content.addWidget(heading("Setup"))
         content.addWidget(row(button("Set Up Configuration",self.setup),
-                              button("Draw ROIs",lambda:workspace.show_pipeline(False))))
+                              button("Draw ROIs",self.regions)))
         content.addWidget(heading("Image Preparation"))
         content.addWidget(row(button("Macro Builder",lambda:workspace.goto(1)),
                               button("Prepare images...",workspace.prepare)))
@@ -74,6 +74,15 @@ class Pipeline(W.QFrame):
         content.addWidget(self.stats)
         content.addStretch()
         outer.addWidget(row(button("Clear selection",self.clear),button("Run",self.run,True)))
+
+    def regions(self):
+        from .region_dialog import Regions
+        w=self.workspace
+        if not w.fields or w.drawing or any(w.excluded.values()):
+            w.fail("Load images, finish drawing and save any reviewed labels before drawing regions.")
+            return
+        self.dialog=Regions(w)
+        self.dialog.open()
 
     def setup(self):
         from .setup_dialog import Setup

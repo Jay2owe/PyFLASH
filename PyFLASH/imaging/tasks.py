@@ -137,8 +137,11 @@ class Tasks:
               2 if opts.get("profiles") is not None else 4 if opts.get("lines") is not None else 0)
         self.advanced=opts.copy()
         self.z_range=settings.get("z_range")
-        self.lines=dict(enumerate(opts.get("lines") or []))
-        self.polygons={}
+        from copy import deepcopy
+        active=self.region_sets.get(self.fields[0].region,{})
+        saved=active.get("lines") if active.get("line_name") else []
+        self.lines=deepcopy(dict(enumerate(opts.get("lines") or saved)))
+        self.polygons={i:deepcopy(p[0]) for i,p in enumerate(active.get("polygons",[])) if len(p)==1}
         self.draw.setCurrentIndex(0)
         self.task.setCurrentIndex(kind)
         self.task_changed()
@@ -350,7 +353,11 @@ class Tasks:
             prepared=[apply(f) for f in self.fields]
             history=dict(previous=self.provenance,operation=choice,detection=detection,signal=signal,**options)
             cfg=self.project().settings
-            self.load(Project(prepared,cfg,history,self.configuration),"Prepared fields")
+            sets=self.region_sets
+            if sets and choice.startswith(("Rotate","Mirror")):
+                from .region_dialog import transform_sets
+                sets=transform_sets(sets,self.fields,choice.startswith("Rotate"))
+            self.load(Project(prepared,cfg,history,self.configuration,sets),"Prepared fields")
             self.message("Inspect the channels and choose which to measure.")
         except Exception as e:
             self.fail(e)

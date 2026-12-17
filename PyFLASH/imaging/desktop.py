@@ -127,6 +127,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.stage=0
         self.fields=[]
         self.configuration=None
+        self.region_sets={}
         self.run_result=None
         self.processed=None
         self.excluded={}
@@ -445,6 +446,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.busy=True
         self.fields=fields
         self.configuration=project.configuration
+        self.region_sets=project.region_sets or {}
         self.restore_task(cfg)
         self.provenance=project.provenance
         self.origin.setText(origin)
@@ -530,10 +532,10 @@ class Workspace(Tasks,W.QMainWindow):
     def project(self):
         if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
-                                            z_range=self.z_range),self.provenance,self.configuration)
+                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets)
         measurements=self.measurement_options()
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration)
+            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       **self.filters.options(),connectivity=self.connectivity)
@@ -541,7 +543,7 @@ class Workspace(Tasks,W.QMainWindow):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
             settings["model_options"]=self.model_settings.options()
-        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration)
+        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration,self.region_sets)
 
     def reviewed(self):
         project=self.project()
