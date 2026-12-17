@@ -4,6 +4,9 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage as ndi
 
+from .classes import FAMILIES, assign, principal_axes
+from .texture import texture
+
 from ObjectSegmentation import measure_objects
 from ObjectSegmentation import _image, _spacing
 
@@ -18,6 +21,9 @@ class ProfileResult:
 
     @property
     def aggregate(self):
+        if self.profiles.empty:
+            return pd.DataFrame(columns=["Channel","Axis","Bin","Mean","SD","Objects","Normalized",
+                                         "NormalizedSD","NormalizedObjects"])
         return self.profiles.groupby(["Channel","Axis","Bin"],as_index=False).agg(
             Mean=("Mean","mean"),SD=("Mean","std"),Objects=("Mean","count"),
             Normalized=("Normalized","mean"),NormalizedSD=("Normalized","std"),
@@ -79,7 +85,10 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             region="object",margin=0,ring_percent=50,texture_levels=16,
             reference=None,reference_threshold=0.,partner_threshold=0.,
             correlation=True,curve_bins=None,radial_profile=True,marginal=True,
-            principal=True,angular=True,concentric=True,normalization="minmax",padding_percent=0.):
+            principal=True,angular=True,concentric=True,normalization="minmax",padding_percent=0.,
+            profile_classes=False,profile_class_type="radial",profile_classes_k=4,
+            glcm=None,glcm_distance=1,quantization_ranges=None,texture_classes=False,texture_classes_k=4,
+            minimum_texture_voxels=64,zernike=False,zernike_degree=9):
     """Measure radial, shell, angular, marginal and principal-axis bin means.
 
     Each object's centroid is the origin. Radius is divided by the largest
@@ -89,7 +98,27 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     Reference defaults to the first channel. Pearson and overlap use signed
     intensities. Manders fractions sum positive intensities where the opposite
     channel exceeds its threshold. Curve bins default to the radial bin count.
+    Principal axes use the reference channel to orient all measured channels.
+    Set glcm=True for Fiji slice textures or False to omit them. Omitting glcm
+    retains the original adjacent-voxel measurements for existing Python calls.
     """
+    options=dict(profile_classes=profile_classes,profile_class_type=profile_class_type,
+                 profile_classes_k=profile_classes_k,glcm=glcm,glcm_distance=glcm_distance,
+                 texture_classes=texture_classes,texture_classes_k=texture_classes_k,
+                 minimum_texture_voxels=minimum_texture_voxels,zernike=zernike,zernike_degree=zernike_degree)
+    for key,limit in (("profile_classes_k",255),("texture_classes_k",255),("zernike_degree",20),
+                      ("glcm_distance",2**31-1),("minimum_texture_voxels",2**31-1)):
+        if type(options[key])!=int or not 1<=options[key]<=limit:
+            raise ValueError(f"Use 1 to {limit} for {key}")
+    if glcm and not 2<=texture_levels<=256:
+        raise ValueError("Use 2 to 256 GLCM grey levels")
+    if profile_classes:
+        if profile_class_type not in FAMILIES:
+            raise ValueError("Choose a supported profile class curve")
+        available=dict(radial_profile=radial_profile,concentric=concentric,angular=angular,
+                       principal=principal,marginal=marginal)
+        if not available[FAMILIES[profile_class_type][1]]:
+            raise ValueError(f"Enable the {profile_class_type} profile before classifying it")
     if normalization not in ("minmax","mean","zscore"):
         raise ValueError("Choose minmax, mean or zscore for profile normalization")
     if not np.isfinite(padding_percent) or padding_percent<0 or (padding_percent and (region!="box" or margin)):
@@ -118,12 +147,18 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
     enabled={"radial":radial_profile,"shell":concentric,"angle":angular}
     axes_columns=["Label","Channel","Axis","Bin","Position","Samples","Mean","Normalized"]
     limits={k:(float(a.min()),float(a.max())) for k,a in channels.items()}
+    for name,bounds in (quantization_ranges or {}).items():
+        if name not in channels or len(bounds)!=2 or not np.isfinite(bounds).all() or bounds[0]>bounds[1]:
+            raise ValueError("Choose a finite quantization range for each selected channel")
+        limits[name]=tuple(map(float,bounds))
     rows=[]
     summary=[]
+    details=[]
     ids=result.measurements.Label.to_numpy()
     dense=np.searchsorted(ids,lab)+1
     dense[lab==0]=0
     for label,box in zip(ids,ndi.find_objects(dense,max_label=len(ids))):
+        tight=box
         pads=[margin or int(min(n,padding_percent/100*(b.stop-b.start))+.5)
               for b,n in zip(box,lab.shape)]
         box=tuple(slice(max(0,b.start-pad),min(n,b.stop+pad)) for b,n,pad in zip(box,lab.shape,pads))
@@ -141,15 +176,24 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
         def signed(v):
             span=np.where(v<0,-v.min(),v.max())
             return (.5+.5*v/np.maximum(span,1e-12),curve_bins)
-        covariance=(inside-center)*pitch
-        vectors=np.linalg.eigh(covariance.T@covariance)[1][:,::-1]
+        ref=channels[reference][box][mask].astype(float)
         for i in range(lab.ndim):
             axes["XYZ"[i]]=signed(coords[:,-1-i])
-            direction=vectors[:,i]
-            if direction[np.argmax(abs(direction))]<0:
-                direction=-direction
-            axes[f"PC{i+1}"]=signed(coords@direction)
-        ref=channels[reference][box][mask].astype(float) if correlation else None
+        flips=set()
+        shape={}
+        if principal:
+            eigen,vectors=principal_axes((inside-center)*pitch)
+            shape["Elongation"]=np.sqrt(eigen[0]/eigen[1]) if eigen[1]>1e-12 else np.nan
+            shape["Flatness"]=np.sqrt(eigen[1]/eigen[2]) if eigen[2]>1e-12 else np.nan
+            for i,direction in enumerate(vectors.T):
+                axis=f"PC{i+1}"
+                projection=coords@direction
+                normalized=projection/max(1e-9,np.abs(projection).max())
+                axes[axis]=(.5+.5*normalized,curve_bins)
+                if np.cumsum(ref*projection)[-1]<0:
+                    flips.add(axis)
+                if i==0:
+                    major=-normalized if axis in flips else normalized
         for name,a in channels.items():
             patch=a[box]
             values=patch[mask].astype(float)
@@ -166,6 +210,8 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
                 index=np.clip(np.floor(v*n).astype(int),0,n-1)
                 count=np.bincount(index,minlength=n)
                 total=np.bincount(index,weights=values,minlength=n)
+                if axis in flips:
+                    total,count=total[::-1],count[::-1]
                 means[axis]=np.divide(total,count,out=np.full(n,np.nan),where=count>0)
                 if not enabled.get(axis,principal if axis.startswith("PC") else marginal):
                     continue
@@ -179,10 +225,19 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             maximum=np.nanmax(sectors)
             ring=(sectors>=ring_percent*maximum/100).mean() if maximum>0 else np.nan
             coloc=(_association(ref,values,reference_threshold,partner_threshold) if correlation else ())
+            legacy=_texture(mask,patch,texture_levels,limits[name]) if glcm is None else ()
             summary.append((label,name,len(values),values.mean(),rmax,inner/outer if outer>0 else np.nan,
-                            peak,ring,*_texture(mask,patch,texture_levels,limits[name]),*coloc))
-    columns=["Label","Channel","Samples","Mean","Radius","CoreEdge","PeakRadius","RingCompleteness",
-             "Contrast","Homogeneity","Energy"]
+                            peak,ring,*legacy,*coloc))
+            detail=dict(shape)
+            if principal:
+                detail["PCMajorPolarity"]=values@major/values.sum() if values.sum()>0 else np.nan
+            if glcm or texture_classes or zernike:
+                detail.update(texture(lab[tight]==label,a[tight],limits[name],
+                                      dict(options,texture_levels=texture_levels)))
+            details.append(detail)
+    columns=["Label","Channel","Samples","Mean","Radius","CoreEdge","PeakRadius","RingCompleteness"]
+    if glcm is None:
+        columns.extend(["Contrast","Homogeneity","Energy"])
     if correlation:
         columns.extend(["Pearson","Overlap","MandersM1","MandersM2"])
     metrics=pd.DataFrame(summary,columns=columns)
@@ -192,14 +247,17 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
         metrics=metrics.drop(columns=["RingCompleteness"])
     if correlation:
         metrics["Reference"]=reference
-    return ProfileResult(pd.DataFrame(rows,columns=axes_columns),metrics,
+    metrics=pd.concat([metrics,pd.DataFrame(details)],axis=1)
+    profiles=pd.DataFrame(rows,columns=axes_columns)
+    assign(metrics,profiles,options)
+    return ProfileResult(profiles,metrics,
                          dict(spacing_um=result.calibration,bins=bins,angular_bins=angular_bins,shells=shells,
                               region=region,margin=margin,ring_percent=ring_percent,texture_levels=texture_levels,
                               reference=reference,reference_threshold=reference_threshold,
                               partner_threshold=partner_threshold,correlation=correlation,
                               normalization=normalization,padding_percent=padding_percent,
                               curve_bins=curve_bins,radial_profile=radial_profile,marginal=marginal,
-                              principal=principal,angular=angular,concentric=concentric,ranges=limits))
+                              principal=principal,angular=angular,concentric=concentric,ranges=limits,**options))
 
 
 def demo_data():

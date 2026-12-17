@@ -49,6 +49,22 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,o
     if planes:
         extra["planes"].append(measure_intensity(fields))
     partners={}
+    overlays=dict(result.overlays)
+    if profiles is not None:
+        config=dict(profiles)
+        channels=config.pop("channels",[signal])
+        save_maps=config.pop("save_texture_maps",True)
+        if (not isinstance(channels,(tuple,list)) or not channels or len(set(channels))!=len(channels)
+                or any(k not in f.channels for k in channels for f in fields)):
+            raise ValueError("Choose distinct raw profile channels present in every field")
+        if config.get("glcm"):
+            ranges=dict(config.get("quantization_ranges") or {})
+            for k in channels:
+                if k not in ranges:
+                    ranges[k]=[min(float(f.channels[k].min()) for f in fields),
+                               max(float(f.channels[k].max()) for f in fields)]
+            config["quantization_ranges"]=ranges
+            settings["profile_ranges"]=ranges
     for index,f in enumerate(fields):
         def add(name,table):
             if not len(table.columns):
@@ -66,10 +82,6 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,o
                 table.insert(0,"Channel",source)
                 add(f"colocalization_{number}",table)
         if profiles is not None:
-            config=dict(profiles)
-            channels=config.pop("channels",[signal])
-            if not isinstance(channels,(tuple,list)) or not channels or len(set(channels))!=len(channels) or any(k not in f.channels for k in channels):
-                raise ValueError("Choose distinct raw profile channels present in every field")
             p=profile(seg,{k:f.channels[k] for k in channels},**config)
             add("profiles",p.profiles)
             add("profile_metrics",p.objects)
@@ -122,4 +134,25 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,o
                         settings=comparison.settings,segmentation=other.settings,
                         partner_file=f"partner-{index+1:04}.tif",key=f.key))
     tables={**result.tables,**{k:pd.concat(v,ignore_index=True) for k,v in extra.items()}}
-    return replace(result,settings=settings,tables=tables,partners=partners)
+    if profiles and (profiles.get("profile_classes") or profiles.get("texture_classes")):
+        from ObjectIntensityProfiling.classes import assign, class_means
+        metrics=tables["profile_metrics"]
+        assign(metrics,tables["profiles"],profiles,IDENTITY)
+        columns=[*IDENTITY,"Label","Channel"]
+        if profiles.get("profile_classes"):
+            family=profiles.get("profile_class_type","radial")
+            tables["profile_class_means"]=class_means(metrics,tables["profiles"],family,IDENTITY)
+            columns.extend(["ProfileClass","ProfileDistance"])
+        if profiles.get("texture_classes"):
+            columns.extend(["TextureClass","TextureDistance"])
+            if save_maps and not metrics.empty:
+                from ObjectIntensityProfiling.texture import class_map
+                for number,(key,seg) in enumerate(result.segmentation.items(),1):
+                    subset=metrics[(metrics[IDENTITY]==list(key)).all(axis=1)]
+                    for slot,channel in enumerate(channels,1):
+                        group=subset[subset.Channel==channel]
+                        if group.TextureClass.notna().any():
+                            name=f"texture-classes/field-{number:04}-raw-{slot}.tif"
+                            overlays[name]=class_map(seg.labels,group,seg.calibration)
+        tables["profile_classes"]=metrics[columns].copy()
+    return replace(result,settings=settings,tables=tables,partners=partners,overlays=overlays)

@@ -33,7 +33,7 @@ class Tasks:
             box=W.QGroupBox(group)
             form=W.QFormLayout(box)
             for key,label,low,high in fields:
-                default=signature(action).parameters[key].default
+                default=32 if key=="texture_levels" else signature(action).parameters[key].default
                 self.defaults[key]=default
                 spin=W.QDoubleSpinBox() if low==0 else W.QSpinBox()
                 if low==0:
@@ -213,6 +213,8 @@ class Tasks:
         if 2 in active:
             opts["profiles"]={**(opts.get("profiles") or {}),"bins":self.bins.value()}
             group=opts["profiles"]
+            group.setdefault("glcm",False)
+            group.setdefault("curve_bins",50)
             channels=[self.signal.currentText()]+[w.currentText() for w in self.raw_channels if w.currentIndex()>0]
             if len(set(channels))!=len(channels):
                 raise ValueError("Choose each raw channel once")

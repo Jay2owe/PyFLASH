@@ -12,9 +12,9 @@ print(result.objects, result.aggregate)
 result.to_csv("bins.csv")
 ```
 
-For label 3, occupied bins have mean intensity 150. Empty bins have no measurement. The `profiles` table gives counts and means by object, channel, axis and bin. Radius runs from centroid to furthest sampled voxel. Angular positions run clockwise from positive X on a displayed image. Principal-axis signs use the largest coordinate component. Directions can be unstable in round objects.
+For label 3, occupied bins have mean intensity 150. Empty bins have no measurement. The `profiles` table gives counts and means by object, channel, axis and bin. Radius runs from centroid to furthest sampled voxel. Angular positions run clockwise from positive X on a displayed image. Principal-axis curves use the same physical extent on either side of the centroid. When the reference channel has more intensity-weighted displacement on the negative side, all channels reverse together. The reference still sets direction with correlation switched off. Directions can be unstable in round objects.
 
-Use `region="box", margin=2` to include surrounding pixels. Supply a dictionary of aligned signals for several channels. Texture uses symmetric co-occurrence counts of directly adjacent samples along the image axes and a shared range per channel. The aggregate weights each contributing object equally.
+Use `region="box", margin=2` to include surrounding pixels. Supply a dictionary of aligned signals for several channels. For compatibility, calls that omit `glcm` retain the original adjacent-voxel texture measurements. The aggregate weights each contributing object equally.
 
 ### Compare signals inside each object
 
@@ -46,6 +46,23 @@ print(curves.aggregate.query("Axis == 'radial'")[["Bin", "Normalized", "Normaliz
 ```
 
 Percentage padding adds a fraction of the box extent on each side of each axis, rounded to the nearest pixel and clipped to the image. Choose either `margin` or `padding_percent`.
+
+### Classify profiles and measure texture
+
+In PyFLASH select **Object Intensity Profiling** and open **Settings**. Choose **Profile-shape classes**, the curve to compare and the number of classes. Keep the corresponding profile enabled. PyFLASH pools objects across fields separately for each channel. The **Profile_metrics** table gives one-based class numbers and distances. A missing bin excludes the object from that curve's classification. **Profile_classes** lists assignments and distances together. **Profile_class_means** gives the mean normalized curve per class.
+
+```python
+fit = oip.profile(labels, raw, profile_classes=True, profile_class_type="shell",
+                  glcm=True, texture_levels=32, texture_classes=True, zernike=True)
+print(fit.objects[["Label", "ProfileClass", "Contrast", "FeatureReliable", "TextureClass"]])
+```
+
+The six curves are `radial`, `shell`, `angular`, `pc_major`, `marginal_x` and `marginal_y`. Set `profile_classes_k` and `texture_classes_k` independently. Both default to four. The desktop starts with classification and texture off.
+
+- **GLCM texture** measures grey-level co-occurrence in four directions per slice. Each valid slice contributes equally. Set the pixel offset with `glcm_distance`. The desktop starts with 32 grey levels and an offset of one pixel. Leave Min and Max blank to share an automatic range per raw channel across fields. Supply both to fix a range, or pass `quantization_ranges={"Signal": [0, 255]}` in Python.
+- **Texture classes** use four Gabor orientations and four wavelet scales on the labelled maximum-intensity projection. The projected object must span at least 13 pixels in each dimension and contain at least 16 pixels to qualify for classification. **Save texture class maps** includes indexed TIFFs in the exported overlays. Zero marks background and unassigned objects.
+- **Minimum texture voxels** defaults to 64. Smaller objects retain missing texture and class measurements. **Zernike moments** still measure their projected intensity patterns. Each moment has a magnitude and a phase in radians. Degree 9 is the default.
+- These measurements always use the object label, including when the profile sampling area includes the surrounding box. Set `glcm=False` to omit co-occurrence measurements.
 
 ## Run without a viewer
 
