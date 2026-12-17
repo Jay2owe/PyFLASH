@@ -29,6 +29,24 @@ For a filename such as `Control_02_LH.tif`, choose **Infer... → Nth filename t
 
 ![Filename preview preserving a corrected identifier and proposing two changes](imaging-assets/project-inference.png)
 
+### Apply several filename rules together
+
+Choose **Edit grammar...** in **New project**. A grammar is a named set of rules. For example, with `M01_Left_Ctrl.tif` and `M02_Right_Drug.tif`, set **Condition** to your main grouping and add these rules to read a separate Treatment column.
+
+| Field | Axis label | Mode | Pattern / Values |
+|---|---|---|---|
+| Animal | | capture | `(M\d+)` |
+| Hemisphere | | alias | `LH=Left; RH=Right` |
+| Condition | Treatment | alias | `Control=Ctrl; Drug=Drug` |
+
+1. Enter the Animal rule. **capture** takes the text inside the first pair of parentheses, such as `M02`.
+2. Choose **Add rule** for Hemisphere. **alias** replaces a match with the label before the equals sign.
+3. Choose **+ add condition axis** and enter `Treatment`. Leave the axis blank instead if the rule should fill the main Condition column.
+4. Check the preview. The second filename gives `M02`, `RH` and `Drug`. A confirmed animal name stays as entered. Unticked images stay unchanged. If the preview reports an ambiguous match, narrow the pattern before applying.
+5. Choose **OK** to update the table or **Cancel** to discard the suggestions. **Save...** writes a new FLASH grammar file. **Load...** previews a saved grammar before applying it. Use simple capture and alias patterns when moving between Fiji and Python, as the two pattern languages differ.
+
+![Three filename rules and the preview for two checked images](imaging-assets/project-grammar.png)
+
 ### Compare the same animals by another grouping
 
 A roster is a spreadsheet with one row per animal. **Export roster...** makes a template. Add a column for each grouping you need, then use **Import roster...** to read a comma-separated or tab-separated file. Here is the roster used for the six fields above.
