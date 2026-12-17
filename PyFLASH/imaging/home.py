@@ -1,5 +1,6 @@
 """FLASH project chooser for desktop launches."""
 import json
+import time
 from pathlib import Path
 
 from qtpy import QtCore as Q, QtWidgets as W
@@ -23,10 +24,22 @@ def recent():
         return []
 
 
+def last_opened(timestamp, now):
+    """Use the elapsed time intervals shown in FLASH RecentProjectCard."""
+    if type(timestamp) is not int or timestamp <= 0:
+        return "unknown"
+    elapsed = max(0, now - timestamp)
+    for seconds, unit in ((2592000, "mo"), (604800, "w"), (86400, "d"), (3600, "h"), (60, "m")):
+        if elapsed >= seconds:
+            return f"{elapsed // seconds}{unit} ago"
+    return "now"
+
+
 def remember(path):
     path=Path(path).resolve()
     rows=recent()
     match=next((r for r in rows if Path(r["path"])==path),dict(path=str(path),label=path.stem))
+    match['opened_at']=int(time.time())
     rows=[match]+[r for r in rows if Path(r["path"])!=path]
     settings().setValue("recent",json.dumps(rows[:20]))
 
@@ -115,10 +128,13 @@ class Home(W.QWidget):
 
     def refresh(self):
         self.list.clear()
-        for r in recent():
+        now=int(time.time())
+        for index,r in enumerate(recent()):
             path=Path(r["path"])
             status="Available" if path.is_file() else "Missing"
-            item=W.QListWidgetItem(f"{r['label']}   ·   {status}\n{path.name}\n{path.parent.name}")
+            title=("> Continue  " if index==0 else "") + r["label"]
+            when=last_opened(r.get("opened_at"),now)
+            item=W.QListWidgetItem(f"{title}\n{status}   ·   Last opened {when}\n{path.parent.name}/{path.name}")
             item.setToolTip(str(path))
             item.setData(Q.Qt.UserRole,str(path))
             self.list.addItem(item)

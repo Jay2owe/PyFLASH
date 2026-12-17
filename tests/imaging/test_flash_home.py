@@ -20,6 +20,15 @@ def click(w,text):
     W.QApplication.processEvents()
 
 
+def test_recent_times():
+    now=10_000_000
+    for delta,label in [(-5,"now"),(59,"now"),(60,"1m ago"),(3599,"59m ago"),(3600,"1h ago"),
+                        (86400,"1d ago"),(604800,"1w ago"),(2591999,"4w ago"),(2592000,"1mo ago")]:
+        assert home.last_opened(now-delta,now)==label
+    for timestamp in [None,0,"invalid"]:
+        assert home.last_opened(timestamp,now)=="unknown"
+
+
 def test_home(tmp_path,monkeypatch):
     app=W.QApplication.instance() or W.QApplication([])
     if os.name=="nt":
@@ -41,7 +50,15 @@ def test_home(tmp_path,monkeypatch):
     w.close()
     h=imaging.launch(home=True)
     app.processEvents()
-    assert h.isVisible() and "Practice fields" in h.list.item(0).text()
+    assert h.isVisible() and h.list.item(0).text().startswith("> Continue  Practice fields")
+    assert "Last opened now" in h.list.item(0).text()
+    import json
+    old={"label":"Old project","path":str(tmp_path/"Old.pyflash")}
+    home.settings().setValue("recent",json.dumps(home.recent()+[old]))
+    h.refresh()
+    assert "Continue" not in h.list.item(1).text()
+    assert "Missing" in h.list.item(1).text() and "unknown" in h.list.item(1).text()
+    h.action(h.list.item(1),"Remove from list")
     monkeypatch.setattr(W.QInputDialog,"getText",lambda *a,**kw:("Practice fields",True))
     h.action(h.list.item(0),"Edit name")
     h.action(h.list.item(0),"Remove from list")
