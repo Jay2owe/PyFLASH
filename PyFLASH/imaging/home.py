@@ -207,7 +207,7 @@ class Home(W.QWidget):
         window=Workspace()
         if project is not None:
             try:
-                window.load(project,path.name)
+                window.load(project,path.name,root=path.resolve().parent)
                 remember(path)
             except Exception:
                 window.deleteLater()

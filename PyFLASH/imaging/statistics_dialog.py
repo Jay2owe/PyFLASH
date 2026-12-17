@@ -11,21 +11,34 @@ class Statistics(W.QDialog):
         super().__init__(w)
         self.setWindowTitle("Statistical Analysis")
         self.resize(850,610)
+        self.workspace=w
         result=w.current_result()
         self.summary=result.summary
         box=W.QVBoxLayout(self)
         box.addWidget(heading("Statistical Analysis"))
         self.sources=[self.summary]
         self.source=combo(["Object analysis" if result.segmentation else "Primary summary"])
+        if "combined" in result.tables:
+            combined=result.tables["combined"]
+            if "Image" not in combined:
+                axis=next((k for k in ("Hemisphere","Region") if k in combined),None)
+                if axis:
+                    for value,frame in combined.groupby(axis,sort=False):
+                        self.source.addItem(f"Combined / {value}")
+                        self.sources.append(frame)
+                else:
+                    self.source.addItem("Combined / animal")
+                    self.sources.append(combined)
         if "intensity_subjects" in result.tables:
             values=result.tables["intensity_subjects"]
             for (region,channel),frame in values.groupby(["Region","ChannelName"],sort=False):
                 self.source.addItem(f"{region} / {channel}")
                 self.sources.append(frame)
-            box.addWidget(row(W.QLabel("Region and channel"),self.source))
             if not result.segmentation:
                 self.source.setCurrentIndex(self.source.findText(
                     f"{result.settings['region']} / {result.settings['signal']}"))
+        if len(self.sources)>1:
+            box.addWidget(row(W.QLabel("Region and channel"),self.source))
         self.measurement=combo([])
         self.measurement.setMinimumContentsLength(23)
         self.source.currentIndexChanged.connect(self.select_source)
@@ -65,7 +78,7 @@ class Statistics(W.QDialog):
         self.summary=self.sources[self.source.currentIndex()]
         self.measurement.clear()
         for name in self.summary.select_dtypes(include="number"):
-            if name.startswith("Mean") and self.summary[name].notna().any():
+            if (name.startswith("Mean") or name in ("Count_permm3","Count")) and self.summary[name].notna().any():
                 self.measurement.addItem(name)
         self.measurement.setCurrentText("MeanIntensity")
 
@@ -100,7 +113,8 @@ class Statistics(W.QDialog):
             self.info.setText(str(exc))
             return
         self.data=result
-        for name in ("Region","ChannelName"):
+        result["Source"]=self.source.currentText()
+        for name in ("Region","ChannelName","Hemisphere"):
             if name in self.summary:
                 result[name]=self.summary[name].iloc[0]
         self.table.setColumnCount(6)
@@ -116,6 +130,7 @@ class Statistics(W.QDialog):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.info.setText(f"{result.Subjects.iloc[0]}    {result.Distribution.iloc[0]}\n"
                           "Mean difference is second minus first. Tukey probabilities already include adjustment.")
+        self.workspace.latest_stats=result.copy()
         self.export.setEnabled(True)
 
     def save(self):

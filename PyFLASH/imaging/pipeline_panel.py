@@ -56,7 +56,8 @@ class Pipeline(W.QFrame):
         content.addWidget(row(button("Macro Builder",lambda:workspace.goto(1)),
                               button("Prepare images...",workspace.prepare)))
         content.addWidget(heading("Display"))
-        content.addWidget(row(button("Make Presentation Images",workspace.panels),
+        self.display=button("Make Presentation Images",self.presentation)
+        content.addWidget(row(self.display,
                               button("FigurePanelBuilder",workspace.panel_editor)))
         content.addWidget(heading("Image Analysis"))
         for i,name in enumerate(self.analyses):
@@ -68,12 +69,29 @@ class Pipeline(W.QFrame):
             detail.setFixedWidth(85)
             content.addWidget(row(toggle,detail))
         content.addWidget(heading("Results and Validation"))
-        self.results=button("Combine results per condition / animal",lambda:workspace.goto(4))
+        self.results=button("Combine results per condition / animal",self.combine)
         self.stats=button("Statistical Analysis",workspace.statistics)
         content.addWidget(self.results)
         content.addWidget(self.stats)
+        self.excel=button("Excel Summary Export",self.export_excel)
+        content.addWidget(self.excel)
         content.addStretch()
         outer.addWidget(row(button("Clear selection",self.clear),button("Run",self.run,True)))
+
+    def presentation(self):
+        from .presentation_dialog import Presentation
+        self.dialog=Presentation(self.workspace)
+        self.dialog.open()
+
+    def combine(self):
+        from .aggregation_dialog import AggregationDialog
+        self.dialog=AggregationDialog(self.workspace)
+        self.dialog.open()
+
+    def export_excel(self):
+        from .excel_dialog import ExcelDialog
+        self.dialog=ExcelDialog(self.workspace)
+        self.dialog.open()
 
     def regions(self):
         from .region_dialog import Regions
@@ -96,8 +114,10 @@ class Pipeline(W.QFrame):
     def update_status(self):
         w=self.workspace
         self.summary.setText(f"{len(w.fields)} images  /  {len({f.subject for f in w.fields})} subjects")
+        self.display.setEnabled(bool(w.fields))
         self.results.setEnabled(w.run_result is not None)
         self.stats.setEnabled(w.run_result is not None)
+        self.excel.setEnabled(w.run_result is not None)
         self.results.setToolTip("Measure fields to see the subject tables.")
 
     def selected(self):

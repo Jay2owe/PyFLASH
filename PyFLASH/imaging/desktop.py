@@ -130,6 +130,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.region_sets={}
         self.intensity_settings=None
         self.landmarks={}
+        self.aggregation=None
+        self.latest_stats=None
         self.selected_landmarks=[]
         self.run_result=None
         self.processed=None
@@ -142,6 +144,7 @@ class Workspace(Tasks,W.QMainWindow):
         outer.setSpacing(10)
         brand=W.QLabel("PyFLASH")
         brand.setObjectName("brand")
+        self.project_root=None
         self.origin=note("")
         bar=W.QHBoxLayout()
         for w in (brand,self.origin):
@@ -425,7 +428,7 @@ class Workspace(Tasks,W.QMainWindow):
     def load_demo(self):
         self.load(Project(demo_data(),dict(threshold=100)),"Synthetic practice data")
 
-    def load(self,project,origin):
+    def load(self,project,origin,*,root=None):
         if not project.fields:
             raise ValueError("No fields were loaded")
         fields=project.fields
@@ -453,8 +456,10 @@ class Workspace(Tasks,W.QMainWindow):
         self.region_sets=project.region_sets or {}
         self.intensity_settings=project.intensity
         self.landmarks=dict(project.landmarks or {})
+        self.aggregation=project.aggregation
         self.restore_task(cfg)
         self.provenance=project.provenance
+        self.project_root=root
         self.origin.setText(origin)
         self.excluded={}
         self.run_result=None
@@ -516,6 +521,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.processed=None
         self.preview_result=None
         self.run_result=None
+        self.latest_stats=None
         self.pipeline.update_status()
         self.next.setEnabled(bool(self.pipeline.selected()))
         self.detection.setEnabled(not self.intensity_only() and (self.method.currentIndex()!=6 or 3 in self.pipeline.selected()))
@@ -536,13 +542,16 @@ class Workspace(Tasks,W.QMainWindow):
         self.render()
 
     def project(self):
+        aggregation=self.aggregation
+        if self.intensity_only() and aggregation:
+            aggregation=dict(aggregation,output="raw")
         intensity=self.intensity_settings if 1 in self.pipeline.selected() else None
         if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
-                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks)
+                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
         measurements=self.measurement_options()
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks)
+            return Project(self.fields,dict(method="labels",measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       **self.filters.options(),connectivity=self.connectivity)
@@ -550,7 +559,7 @@ class Workspace(Tasks,W.QMainWindow):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
             settings["model_options"]=self.model_settings.options()
-        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks)
+        return Project(self.fields,dict(settings,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
 
     def reviewed(self):
         project=self.project()
@@ -661,9 +670,11 @@ class Workspace(Tasks,W.QMainWindow):
         if y<labels.shape[0] and x<labels.shape[1] and labels[y,x]:
             ids=self.excluded.setdefault(key,set())
             ids.symmetric_difference_update({int(labels[y,x])})
+            self.latest_stats=None
             self.render()
 
     def restore(self):
+        self.latest_stats=None
         self.excluded.clear()
         self.render()
 
@@ -672,6 +683,7 @@ class Workspace(Tasks,W.QMainWindow):
             return
         try:
             self.run_result=measure_project(self,self.project())
+            self.latest_stats=None
             self.excluded.clear()
             self.nav[3].setEnabled(bool(self.run_result.segmentation))
             self.table_name.blockSignals(True)
@@ -770,7 +782,7 @@ class Workspace(Tasks,W.QMainWindow):
             condition,ok=W.QInputDialog.getText(self,"Condition","Condition",text="Single field")
             if ok:
                 self.load(Project([read_tiff(path,subject=subject,condition=condition)],
-                                  {"method":"otsu"}),Path(path).name)
+                                  {"method":"otsu"}),Path(path).name,root=Path(path).resolve().parent)
         except Exception as exc:
             self.fail(f"Image not loaded. Previous project retained. {exc}")
 
@@ -780,7 +792,7 @@ class Workspace(Tasks,W.QMainWindow):
             return
         try:
             fields=read_manifest(path,channels=None)
-            self.load(Project(fields,{"method":"otsu"}),Path(path).name)
+            self.load(Project(fields,{"method":"otsu"}),Path(path).name,root=Path(path).resolve().parent)
         except Exception as exc:
             self.fail(f"Sample table not loaded. Previous project retained. {exc}")
 
@@ -788,7 +800,7 @@ class Workspace(Tasks,W.QMainWindow):
         path=W.QFileDialog.getOpenFileName(self,"Open saved project","","Project (*.pyflash)")[0]
         if path:
             try:
-                self.load(Project.load(path),Path(path).name)
+                self.load(Project.load(path),Path(path).name,root=Path(path).resolve().parent)
                 from .home import remember
                 remember(path)
             except Exception as exc:
@@ -800,6 +812,7 @@ class Workspace(Tasks,W.QMainWindow):
             try:
                 project=self.reviewed()
                 project.save(path)
+                self.project_root=Path(path).resolve().parent
                 from .home import remember
                 remember(path)
                 if with_script:

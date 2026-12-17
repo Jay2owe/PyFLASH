@@ -395,7 +395,7 @@ class Tasks:
                     intensity["channels"].append(default_channel())
             if intensity and choice.startswith("Restore"):
                 intensity["restored"][str(self.detection.currentIndex())]=len(prepared[0].channels)-1
-            self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks),"Prepared fields")
+            self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks,self.aggregation),"Prepared fields",root=self.project_root)
             self.lines=lines
             self.render()
             self.message("Inspect the channels and choose which to measure.")
@@ -437,6 +437,33 @@ class Tasks:
                 self.message("Saved whole-field panels in PyFLASH panels.")
             except Exception as e:
                 self.fail(e)
+
+    def apply_conditions(self,assignments,*,aggregation=None):
+        """Refresh identities and grouped tables while retaining original segmentations."""
+        from qtpy.QtCore import QSignalBlocker
+        from .aggregation import combine,relabel
+        cfg=self.aggregation if aggregation is None else aggregation
+        if self.run_result is None:
+            raise ValueError("Measure fields before assigning conditions.")
+        fields,result=relabel(self.run_result,self.fields,assignments)
+        if cfg:
+            scoped=replace(self.project(),fields=fields).scoped_fields()
+            result=combine(result,scoped,cfg)
+        exclusions={new.key:self.excluded[old.key] for old,new in zip(self.fields,fields) if old.key in self.excluded}
+        self.run_result=result
+        self.fields=fields
+        self.aggregation=cfg
+        self.latest_stats=None
+        self.excluded=exclusions
+        with QSignalBlocker(self.field):
+            for i,f in enumerate(fields):
+                self.field.setItemText(i,f"{f.condition}  /  {f.subject}  /  {f.image}")
+        with QSignalBlocker(self.table_name):
+            self.table_name.clear()
+            self.table_name.addItems([k.capitalize() for k in result.table_names])
+            self.table_name.setCurrentText("Combined" if cfg else "Summary")
+        if self.stage==4:
+            self.show_table()
 
     def statistics(self):
         from .statistics_dialog import Statistics

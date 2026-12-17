@@ -32,6 +32,7 @@ class Project:
     region_sets: dict | None = None
     intensity: dict | None = None
     landmarks: dict | None = None
+    aggregation: dict | None = None
 
     def scoped_fields(self):
         """Intersect each region with its selected planes, retaining source coordinates."""
@@ -90,6 +91,9 @@ class Project:
                     return start<=row[-1]<=end
                 keep=[included(row) for row in table[[*IDENTITY,"z"]].itertuples(index=False,name=None)]
                 result.tables["planes"]=table.loc[keep].reset_index(drop=True)
+        if self.aggregation:
+            from .aggregation import combine
+            result=combine(result,self.scoped_fields(),self.aggregation)
         if self.provenance is not None:
             result.settings["before_review"]=self.provenance
         if output is not None:
@@ -105,7 +109,7 @@ class Project:
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
                         detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
-                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity,self.landmarks)
+                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity,self.landmarks,self.aggregation)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -118,7 +122,7 @@ class Project:
         settings=self.settings.copy()
         macro=settings.pop("macro",None)
         records=[]
-        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets, intensity=self.intensity, landmarks=self.landmarks,
+        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets, intensity=self.intensity, landmarks=self.landmarks, aggregation=self.aggregation,
                   macro=(macro if macro is not None else Macro()).to_dict(resolved=True))
         dest.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -167,7 +171,7 @@ class Project:
                 channels={name:read(ref) for name,ref in record.pop("channels").items()}
                 fields.append(Field(channels=channels,labels=read(record.pop("labels")),
                                     roi=read(record.pop("roi")),**record))
-            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"),meta.get("landmarks"))
+            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"),meta.get("landmarks"),meta.get("aggregation"))
 
     @staticmethod
     def replay_script(path):

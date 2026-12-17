@@ -164,6 +164,44 @@ def exercise(module):
                 assert workspace.selected_landmarks==["Ventricle wall"]
                 data=workspace.project().run().tables["line_distance"]
                 assert len(data)==6 and (data.Distance==9).all()
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton) if b.text()=="Run"))
+                workspace.goto(0)
+                workspace.show_pipeline(True)
+                click(workspace.pipeline.results)
+                combine=workspace.pipeline.dialog
+                capture(combine,"installed-combine")
+                click(next(b for b in combine.findChildren(W.QPushButton) if b.text()=="Combine"))
+                assert workspace.table_name.currentText()=="Combined"
+                assert workspace.table.rowCount()==4
+                assert workspace.run_result.tables["combined"].Count.sum()==6
+                workspace.goto(0)
+                workspace.show_pipeline(True)
+                click(workspace.pipeline.stats)
+                stats=workspace.statistics_dialog
+                click(next(b for b in stats.findChildren(W.QPushButton) if b.text()=="Run"))
+                assert workspace.latest_stats is not None,stats.info.text()
+                stats.close()
+                click(workspace.pipeline.excel)
+                excel=workspace.pipeline.dialog
+                capture(excel,"installed-excel")
+                target=Path(tmp)/"summary.xlsx"
+                save=W.QFileDialog.getSaveFileName
+                try:
+                    W.QFileDialog.getSaveFileName=lambda *a,**k:(str(target),"")
+                    click(excel.export)
+                finally:
+                    W.QFileDialog.getSaveFileName=save
+                assert excel.path==target
+                from zipfile import ZipFile
+                with ZipFile(target) as book:
+                    xml=book.read("xl/workbook.xml")
+                    assert b"Statistics" in xml and b"Data Summary" in xml
+                click(workspace.pipeline.display)
+                display=workspace.pipeline.dialog
+                click(next(b for b in display.findChildren(W.QPushButton) if b.text()=="Preview"))
+                assert not display.preview.pixmap().isNull()
+                capture(display,"installed-presentation")
+                display.close()
                 w.workspace.close()
             w.close()
             checked.append(True)

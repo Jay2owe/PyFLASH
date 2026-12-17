@@ -105,7 +105,19 @@ Choose **Intensity_fields** for totals across slices or **Intensity_subjects** f
 
 Enable **Intensity-spatial analysis** before choosing **Next**. Select measurements independently for individual slices, the maximum intensity projection (MIP) or the full 3D volume. Projections need two or more slices and the volume tab needs five. Cross-channel comparisons need two channels. Distance shells also need a binarised partner.
 
+![Choosing spatial measurements for the practice fields](imaging-assets/intensity-spatial.png)
+
 Choose **Apply**, then **Run**. Select **Intensity_spatial**. The `Mode` column distinguishes slices from projections and volumes. A slice number of zero marks an aggregate. With **Write verification overlays** selected, exported results include an **overlays** folder grouped by field and region.
+
+## Make presentation images
+
+In **Pipeline → Make Presentation Images**, select a field at the bottom and choose **Preview**. Each pixel shows the brightest plane at that location. For the practice fields, set **Nuclei** to **Custom**, enter **90** and **160** and choose **Magenta**. Choose **Preview** again. Each channel has its own colour and display limits. **Automatic** clips the specified percentage across the two ends of the intensity range.
+
+![Practice field with custom nuclear display limits](imaging-assets/presentation.png)
+
+**Make images...** creates a new folder with a subfolder per field. Each contains separate colour images and, by default, a merge. **Save OME-TIFF composites** also keeps the projected channels separately in one file. These display changes leave the original measurements untouched.
+
+Under **Advanced**, enter channel numbers such as `1-2 1-3` for two extra merges of a three-channel image. Background subtraction operates on corresponding planes before projection. For an overview, tick **Create overview tile**, drag channels into order and group by animal or condition. Choose a scale bar shorter than the field width, or turn it off for uncalibrated images.
 
 ## Prepare and count
 
@@ -137,6 +149,16 @@ Choose **Results**. The practice data use four distinct subject names, `01`, `1`
 
 [Read the field definitions](image-results.md) · [Edit labels in napari](napari.md)
 
+## Combine results per condition or animal
+
+Measure the practice images. Return to **Pipeline** and click **Combine results per condition / animal**. Edit the condition beside an animal to update all its images. **Apply conditions without re-running** changes the current tables while keeping your measured objects.
+
+Select **Per-animal average** to summarise six fields as four animals. Choose **Per-animal per-hemisphere** to keep sides separate. Specify **LH** (left hemisphere) or **RH** (right hemisphere) for every field. The example below assigns sides for practice. Use **Per-animal per-region** for region labels or **Per-section raw** to retain individual images.
+
+![Assigning a hemisphere to each practice image](imaging-assets/combine.png)
+
+Choose **Combine**. In **Combined**, `Count` is the total number of objects. `MeanCount` is the mean per field. `Count_permm3` divides the total count by the total calibrated volume of the measured regions in cubic millimetres. Without calibrated 3D object measurements the dialog offers **Raw only**. Re-run statistics after editing assignments or grouping.
+
 ## Compare subject means
 
 After measuring the images, return to **Pipeline → Statistical Analysis**. On the unmodified practice images choose **2-group automatic**, **MeanIntensity** and **Run**. Each condition has two subjects. The automatic setting uses the Mann–Whitney U test and the mean difference is about 0.653 intensity units.
@@ -147,6 +169,14 @@ After measuring the images, return to **Pipeline → Statistical Analysis**. On 
 - **Auto** uses rank tests if any condition has fewer than eight subjects or fails the normality check. **Parametric** and **Non-parametric** override this choice.
 - With three or more groups, the first row compares all conditions. **Bonferroni** adjusts for the number of pairs. Independent groups also support **Tukey HSD** and **Dunn's**. **None** leaves pairwise probabilities unadjusted.
 - **Mean difference** subtracts the first group's mean from the second. **Save CSV** also records group means, the 95% confidence limits for each difference and the test settings. Choose a new filename to keep earlier results.
+
+## Export a workbook
+
+After measuring, choose **Excel Summary Export**. Select **Exploratory** for individual values and a data summary. Use **Review conditions** to check the group for each animal. If you change a group, run **Statistical Analysis** again before exporting to include the updated comparisons.
+
+![Excel export options and preview of the sheets for the practice measurements](imaging-assets/excel.png)
+
+Open **Advanced** to change the sheets, summary columns or significance highlighting. Check the preview and choose **Export workbook...** with a new filename.
 
 ## Use the standalone MacroBuilder
 

@@ -408,6 +408,94 @@ def test_landmark_dialog(app,tmp_path,monkeypatch):
     w.close()
 
 
+def test_aggregation_volume_and_pairing():
+    from dataclasses import replace
+    from PyFLASH.imaging import Project,demo_data
+    from PyFLASH.imaging.aggregation import combine,relabel
+    fields=demo_data()[1:3]
+    shape=fields[0].channels["Nuclei"].shape
+    mask=np.zeros(shape,bool)
+    mask[:,:,:48]=True
+    fields[0]=replace(fields[0],roi=mask)
+    p=Project(fields,dict(threshold=100))
+    r=p.run()
+    table=combine(r,fields,dict(granularity="animal",output="normalized")).tables["combined"]
+    assert "Count" not in table
+    assert table.Count_permm3[0]==pytest.approx(r.fields.Count.sum()/(mask.sum()*3*.5e-9))
+    paired=[fields[0],replace(fields[1],condition="B")]
+    with pytest.raises(ValueError,match="merge"):
+        relabel(r,paired,{("A","1"):"B"})
+    split=combine(r,fields,dict(granularity="hemisphere",output="both",hemispheres=["LH","RH"]))
+    assert split.tables["combined"].Hemisphere.tolist()==["LH","RH"]
+
+
+def test_aggregation_ui(app,tmp_path,monkeypatch):
+    from PyFLASH.imaging.project import Project
+    from dataclasses import replace
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.measure()
+    w.show_pipeline(True)
+    app.processEvents()
+    first=next(iter(w.run_result.segmentation.values()))
+
+    def setup():
+        click(w,"Combine results per condition / animal")
+        return w.pipeline.dialog
+
+    d=setup()
+    assert d.calibrated and d.output[0].isChecked()
+    d.choose(1)
+    click(d,"Combine")
+    assert "LH or RH" in d.error.text()
+    for i,item in enumerate(d.sides):
+        item.setCurrentText("LH" if i%2==0 else "RH")
+    assert not d.error.text() and "hemisphere" in d.preset.currentText()
+    capture(d,"combine")
+    click(d,"Cancel")
+    assert "combined" not in w.run_result.tables
+    d=setup()
+    for key,boxes in d.assignments.items():
+        box=boxes[0]
+        box.selectAll()
+        QTest.keyClicks(box,"Control" if key[0]=="A" else "Treated")
+        assert all(peer.text()==box.text() for peer in boxes)
+    click(d,"Combine")
+    assert not d.isVisible(),d.error.text()
+    assert w.table_name.currentText()=="Combined"
+    assert next(iter(w.run_result.segmentation.values())) is first
+    data=w.run_result.tables["combined"]
+    assert len(data)==4 and data.Count.sum()==17
+    assert set(data.Condition)=={"Control","Treated"}
+    assert np.allclose(data.Count_permm3,data.Count/(data.Sections*80*96*5*.5e-9))
+    assert set(w.run_result.objects.Condition)==set(data.Condition)
+    replay=Project.load(w.project().save(tmp_path/"combined.pyflash"))
+    assert replay.run().tables["combined"].equals(data)
+    w.goto(0)
+    w.show_pipeline(True)
+    click(w,"Statistical Analysis")
+    stats=w.statistics_dialog
+    stats.source.setCurrentText("Combined / animal")
+    stats.measurement.setCurrentText("Count_permm3")
+    click(stats,"Run")
+    assert w.latest_stats.Metric.iloc[0]=="Count_permm3"
+    click(stats,"Close")
+    d=setup()
+    d.choose(3)
+    click(d,"Combine")
+    assert w.latest_stats is None and len(w.run_result.tables["combined"])==6
+    assert "Volume_mm3" not in w.run_result.tables["combined"]
+    w.load(Project([replace(f,spacing_um=None) for f in w.fields],dict(threshold=100)),"pixels")
+    w.measure()
+    w.show_pipeline(True)
+    d=setup()
+    assert not d.output[0].isEnabled() and d.output[1].isChecked()
+    click(d,"Combine")
+    assert len(w.run_result.tables["combined"])==4
+    w.close()
+
+
 def test_setup_score():
     from PyFLASH.imaging.setup_dialog import brightness
     a=np.zeros((11,10,15))
@@ -816,3 +904,91 @@ def test_diagnostic_presets(app,monkeypatch):
         assert w.project().settings["measurements"]["spatial"]["checks"]==dialog.checks
     finally:
         w.close()
+
+
+@pytest.mark.skipif(not os.environ.get("FIJI_HOME"),reason="Needs ImageJ")
+def test_presentation_contrast():
+    import sys
+    import subprocess
+    code="""
+import os, jpype, numpy as np
+from pathlib import Path
+from PyFLASH.imaging.display_export import automatic_limits
+jpype.startJVM("-Djava.awt.headless=true","-Xmx192m","-XX:ActiveProcessorCount=1",
+               classpath=[str(Path(os.environ["FIJI_HOME"])/"jars"/"*")])
+J=jpype.JClass
+for kind,dtype,scalar in [("Float",np.float32,jpype.JFloat),("Byte",np.uint8,jpype.JByte),
+                          ("Short",np.uint16,jpype.JShort)]:
+    data=np.linspace(0,201 if kind=="Byte" else 60001,4096,dtype=dtype)
+    pixels=jpype.JArray(scalar)(data)
+    proc=J("ij.process."+kind+"Processor")(64,64,pixels,None)
+    image=J("ij.ImagePlus")("data",proc)
+    for percent in (0,.35,5,25):
+        J("ij.plugin.ContrastEnhancer")().stretchHistogram(image,percent)
+        np.testing.assert_allclose(automatic_limits(data,percent),
+                                   [image.getDisplayRangeMin(),image.getDisplayRangeMax()],rtol=1e-6)
+"""
+    proc=subprocess.run([sys.executable,"-c",code],capture_output=True,timeout=45,
+                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    assert proc.returncode==0,proc.stderr.decode(errors="replace")
+
+
+def test_presentation(app,tmp_path,monkeypatch):
+    import tifffile
+    from PIL import Image
+    from PyFLASH.imaging.display_export import export,projections
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    click(w,"Make Presentation Images")
+    d=w.pipeline.dialog
+    assert len(d.controls)==2
+    a,b=d.names
+    f=w.fields[0]
+    before=f.channels[a].copy()
+    method,sat,low,high,color=d.controls[a]
+    method.setCurrentIndex(1)
+    assert not sat.isEnabled() and high.isEnabled()
+    low.setValue(90)
+    high.setValue(160)
+    color.setCurrentText("Magenta")
+    click(d,"Preview")
+    assert not d.preview.pixmap().isNull(),d.status.text()
+    capture(d,"presentation")
+    d.advanced.click()
+    d.extra.setText("2-3")
+    click(d,"Preview")
+    assert "channel numbers" in d.status.text()
+    d.extra.setText("2-1")
+    assert not d.status.text()
+    d.background.setCurrentIndex(2)
+    d.ome.click()
+    d.tile.click()
+    d.bar.click()
+    d.label.setCurrentIndex(1)
+    cfg=d.options()
+    images,planes,spacing=projections(f,cfg)
+    assert np.array_equal(planes[0],np.maximum(before.astype(float)-f.channels[b],0).max(axis=0))
+    assert np.array_equal(images["Merge"],images["Merge_2-1"])
+    assert np.array_equal(images[a][...,0],images[a][...,2])
+    app.processEvents()
+    d.scroll.verticalScrollBar().setValue(d.scroll.verticalScrollBar().maximum())
+    capture(d,"presentation-controls")
+    path=tmp_path/"Slides"
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *a,**k:(str(path),""))
+    click(d,"Make images...")
+    assert d.path==path,d.status.text()
+    assert len(list(path.rglob("Merge.png")))==6
+    sheet=Image.open(path/"Presentation_Overview_Animal.png")
+    assert sheet.size==(1040,1716)
+    if os.getenv("IMAGING_CAPTURE"):
+        sheet.save(Path(os.environ["IMAGING_CAPTURE"])/"presentation-output.png")
+    with tifffile.TiffFile(path/"Field-001"/"Composite.ome.tif") as tif:
+        assert "PhysicalSizeX" in tif.ome_metadata
+        np.testing.assert_allclose(tif.asarray(),planes)
+    with pytest.raises(FileExistsError):
+        export(w.fields,cfg,path)
+    assert np.array_equal(f.channels[a],before)
+    w.close()
