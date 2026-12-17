@@ -4,7 +4,7 @@
 
 ## Start with practice data
 
-Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to rename it, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to review a folder of images, add individual files or open a CSV sample sheet.
+Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. **Continue** marks the most recent entry. Check the filename and last-opened time to distinguish similar projects. Older entries show **unknown** until you open them again. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to rename it, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to review a folder of images, add individual files or open a CSV sample sheet.
 
 ![FLASH Home with a saved practice project](imaging-assets/flash-home.png)
 
