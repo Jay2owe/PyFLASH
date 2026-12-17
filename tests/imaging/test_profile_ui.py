@@ -25,15 +25,29 @@ def click(window,widget):
 
 def capture(window,name):
     W.QApplication.processEvents()
+    assert window.fontMetrics().inFont("M")
+    if name in ("folder-complete","profile-hidden"):
+        label=window.summary.title
+        image=label.grab().toImage()
+        assert label.isVisible() and any(image.pixelColor(x,y).lightness()<150
+            for x in range(image.width()) for y in range(image.height())), "Blank completion title"
     if os.getenv("IMAGING_CAPTURE"):
         assert window.grab().save(str(Path(os.environ["IMAGING_CAPTURE"])/(name+".png")))
 
 
-def test_profile_controls(tmp_path):
+@pytest.fixture(scope="module",autouse=True)
+def profile_app():
+    # Keep the application and its registered fonts alive across Qt 5 dialog tests.
     app=W.QApplication.instance() or W.QApplication([])
     if os.name=="nt":
         for face in ("segoeui.ttf","segoeuib.ttf","seguisb.ttf"):
-            G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))
+            assert G.QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/face))>=0
+        app.setFont(G.QFont("Segoe UI",10))
+    return app
+
+
+def test_profile_controls(tmp_path,profile_app):
+    app=profile_app
     w=Workspace()
     try:
         w.show()

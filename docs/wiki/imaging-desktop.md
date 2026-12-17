@@ -242,7 +242,7 @@ To restrict measurement, select **Draw region**, click the polygon vertices and 
 
 1. Set **Objects from** to **ROI set file**. Select `Cells.zip` for **Object ROI set**. Each region of interest (ROI) defines one object. The first outline becomes label 1. Later outlines take precedence wherever two overlap.
 2. Choose `Right.roi` for **Region ROI set (optional)**. This small rectangle surrounds the centre of the second cell on slice 3. It selects the whole cell for measurement. Leave this field blank to measure both cells.
-3. Select `Signal.tif` for **Raw 1** and `Nuclei.tif` for **Raw 2**. To write the tables immediately, tick **Auto-save** and choose a new output directory.
+3. Select `Signal.tif` for **Raw 1** and `Nuclei.tif` for **Raw 2**. To write the tables immediately, tick **Auto-save** and choose a new output directory. If you leave it blank, **Profile settings...** asks you to choose a parent folder.
 
 ![ImageJ object and region inputs with two raw channels](imaging-assets/profile-rois.png)
 
@@ -257,6 +257,14 @@ To restrict measurement, select **Draw region**, click the polygon vertices and 
 ![Comparing the two channels across three shells](imaging-assets/profile-figure-overlap.png)
 
 [Explore all ten figures with the practice data and plotted values](profile-figures.md).
+
+### Measure without opening tables or figures
+
+Select **Hide result tables** on the image input screen, then choose **Profile settings... → Measure**. The summary shows how many objects were measured. With **Auto-save** on, it also shows where the files were saved.
+
+Choose **View results** to inspect or export the measurements without repeating the run. **Back to inputs** keeps your file selections. If you did not save, **Back to inputs** and **Close** discard the measurements.
+
+![One selected object measured without saving or opening tables](imaging-assets/profile-hidden.png)
 
 ### Use an existing segmentation
 
@@ -293,7 +301,7 @@ Each outline becomes one object in manager order. To use a numbered image instea
 
 ![Saved labels and Blue selected as the reference](imaging-assets/folder-analysis.png)
 
-5. Read **Profiles** or open `profiles.csv` in the results folder. For sample A, object 1, Raw1, the first radial bin has a mean of 31. The next bin contains no samples, so its mean is undefined (`nan`).
+5. Check the sample count, object count and output folder in **Batch complete**. Choose **View results** to read **Profiles**, or open `profiles.csv` in the results folder. For sample A, object 1, Raw1, the first radial bin has a mean of 31. The next bin contains no samples, so its mean is undefined (`nan`).
 
 ![Radial intensity measurements for the first practice object](imaging-assets/folder-results.png)
 
