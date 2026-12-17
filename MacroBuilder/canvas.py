@@ -184,7 +184,8 @@ class _Diagram(W.QWidget):
                     detail = "Primary excluded"
             else:
                 title = COMMANDS[step.name].title
-                detail = ", ".join(f"{k}={v:g}" for k, v in step.params.items()) or "No parameters"
+                from .units import detail as parameter_text
+                detail = parameter_text(step.params,self.canvas.editor.spacing) or "No parameters"
             if recipe.steps[i].node:
                 detail = f"#{recipe.steps[i].node}   " + detail
             key = location+(i,)
@@ -297,7 +298,7 @@ class ChainCanvas(W.QScrollArea):
             location = self.key[:-1]
         try:
             step = Macro().then(self.editor.command.currentData(),
-                                **{k: w.value() for k, w in self.editor.inputs.items()})
+                                **self.editor.pixel_values())
         except (ValueError, TypeError) as exc:
             self.editor.error.emit(str(exc))
             return
@@ -408,6 +409,10 @@ class ChainCanvas(W.QScrollArea):
         if "merge" in step:
             self.edit_merge(document, self.key, step)
         else:
-            step.update(command=self.editor.command.currentData(),
-                        parameters={k: w.value() for k, w in self.editor.inputs.items()})
+            try:
+                values=self.editor.pixel_values()
+            except ValueError as exc:
+                self.editor.error.emit(str(exc))
+                return
+            step.update(command=self.editor.command.currentData(),parameters=values)
             self.commit(document, self.key)

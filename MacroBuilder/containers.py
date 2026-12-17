@@ -28,6 +28,9 @@ def _read(path,folder,series,frame):
     reader=jpype.JClass("loci.formats.ImageReader")()
     tools=jpype.JClass("loci.formats.FormatTools")
     try:
+        if series>=0:
+            metadata=jpype.JClass("loci.formats.MetadataTools").createOMEXMLMetadata()
+            reader.setMetadataStore(metadata)
         reader.setId(str(path))
         if series<0:
             shapes=[]
@@ -38,6 +41,14 @@ def _read(path,folder,series,frame):
             (folder/"series.json").write_text(json.dumps(shapes),encoding="utf8")
             return
         reader.setSeries(series)
+        unit=jpype.JClass("ome.units.UNITS").MICROMETER
+        spacing=[]
+        for axis in "ZYX":
+            length=getattr(metadata,"getPixelsPhysicalSize"+axis)(series)
+            number=length.value(unit) if length is not None else None
+            size=float(number.doubleValue()) if number is not None else 0
+            spacing.append(size if np.isfinite(size) and size>0 else None)
+        (folder/"spacing.json").write_text(json.dumps(spacing),encoding="utf8")
         if reader.isRGB():
             raise ValueError("Select separate grayscale channels instead of packed RGB.")
         if not 0<=frame<reader.getSizeT():
@@ -57,7 +68,7 @@ def _read(path,folder,series,frame):
         reader.close()
 
 
-def read_container(path,series=-1,frame=0):
+def read_container(path,series=-1,frame=0,*,with_spacing=False):
     """List series shapes as TZCYX, or load a selected CZYX array. Indices start at zero."""
     with TemporaryDirectory(prefix="macro-reader-") as tmp:
         folder=Path(tmp)
@@ -69,7 +80,10 @@ def read_container(path,series=-1,frame=0):
             raise ValueError(error.read_text(encoding="utf8") if error.exists() else "Bio-Formats failed to open the image.")
         if series<0:
             return json.loads((folder/"series.json").read_text(encoding="utf8"))
-        return np.load(folder/"stack.npy",allow_pickle=False)
+        stack=np.load(folder/"stack.npy",allow_pickle=False)
+        if with_spacing:
+            return stack,tuple(json.loads((folder/"spacing.json").read_text(encoding="utf8")))
+        return stack
 
 
 if __name__=="__main__":

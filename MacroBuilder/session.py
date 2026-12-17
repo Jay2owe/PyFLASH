@@ -229,6 +229,7 @@ class Session(W.QWidget,ImageSelection):
         from .display import read_luts
         self.palettes=read_luts(path) if isinstance(image,(str,Path)) else []
         self.practice=image is None
+        self.spacing=self.source_spacing if isinstance(image,(str,Path)) else None
         self.image=array
         self.channels=channels
         preferred=self.settings.value("primary","C1")
@@ -266,6 +267,8 @@ class Session(W.QWidget,ImageSelection):
             window=Studio(self.image,managed=True)
             if self.recipe.steps or not self.practice:
                 window.editor.set_recipe(self.recipe,reset=True)
+        window.spacing=self.spacing
+        window.editor.set_spacing(self.spacing)
         window.practice=self.practice
         window.name.setText(self.name.text())
         window.channels=dict(self.channels)
@@ -297,6 +300,7 @@ class Session(W.QWidget,ImageSelection):
             if not recorder:
                 self.practice=window.practice
                 self.image=window.original
+                self.spacing=window.spacing
                 self.name.setText(window.name.text())
                 self.channels=dict(window.channels)
                 self.palettes=window.palettes

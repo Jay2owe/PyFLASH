@@ -16,6 +16,7 @@ FILTER="Images ("+" ".join("*"+ext for ext in EXTENSIONS)+")"
 
 class ImageSelection:
     def select_image(self,path):
+        self.source_spacing=None
         path=Path(path)
         suffix=path.suffix.lower()
         if suffix in RASTER:
@@ -45,7 +46,7 @@ class ImageSelection:
             frame,ok=W.QInputDialog.getInt(self,"Select time point","Frame",1,1,shapes[ix][0])
             if not ok:
                 return
-        stack=read_container(path,ix,frame-1)
+        stack,self.source_spacing=read_container(path,ix,frame-1,with_spacing=True)
         channels={f"C{i}":read_image(a[0] if len(a)==1 else a) for i,a in enumerate(stack,1)}
         return channels,f"{path.name}   Series {ix+1}   T {frame}"
 
@@ -53,13 +54,15 @@ class ImageSelection:
         name=path.name
         channels={}
         with tifffile.TiffFile(path) as tif:
+            index=0
             series=tif.series[0]
             if len(tif.series)>1:
                 items=[f"{i+1}   {s.name}   {s.shape}" for i,s in enumerate(tif.series)]
                 choice,ok=W.QInputDialog.getItem(self,"Select image","Series",items,0,False)
                 if not ok:
                     return
-                series=tif.series[items.index(choice)]
+                index=items.index(choice)
+                series=tif.series[index]
                 name+=f" / {items.index(choice)+1}"
             axes=series.axes
             if "T" in axes:
@@ -80,4 +83,6 @@ class ImageSelection:
                 array=read_image(pixels)
             else:
                 raise ValueError(f"Choose a grayscale TIFF or channel stack. Found {axes}.")
+        from .units import pixel_sizes
+        self.source_spacing=pixel_sizes(path,index)
         return array,channels,name

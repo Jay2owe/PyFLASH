@@ -50,10 +50,12 @@ def test_container(session,tmp_path,monkeypatch):
     pytest.importorskip("jpype")
     data=np.arange(2*2*3*32*40,dtype=np.uint16).reshape(2,2,3,32,40)
     path=tmp_path/"stack.ome.tif"
-    tifffile.imwrite(path,data,ome=True,metadata={"axes":"TCZYX"},photometric="minisblack")
+    tifffile.imwrite(path,data,ome=True,metadata={"axes":"TCZYX","PhysicalSizeX":500,"PhysicalSizeXUnit":"nm",
+                     "PhysicalSizeY":.5,"PhysicalSizeZ":2},photometric="minisblack")
     monkeypatch.setattr(W.QInputDialog,"getInt",lambda *_:(2,True))
     channels,name=session.read_series(path)
     assert "T 2" in name
+    assert session.source_spacing==pytest.approx((2,.5,.5))
     np.testing.assert_array_equal(channels["C2"],data[1,1])
     session.select(path)
     np.testing.assert_array_equal(session.channels["C2"],data[1,1])
@@ -370,3 +372,60 @@ def test_editor_image_picker(session,tmp_path,monkeypatch):
         capture(w,"editor-series")
     finally:
         w.close()
+
+
+def test_filter_units(session,tmp_path,monkeypatch):
+    from MacroBuilder.units import pixel_sizes
+    path=tmp_path/"calibrated.ome.tif"
+    data=np.zeros((3,38,62),np.uint16)
+    data[:,10:25,16:30]=255
+    tifffile.imwrite(path,data,ome=True,photometric="minisblack",
+                     metadata={"axes":"ZYX","PhysicalSizeX":500,"PhysicalSizeXUnit":"nm",
+                               "PhysicalSizeY":.5,"PhysicalSizeZ":2})
+    assert pixel_sizes(path)==(2.,.5,.5)
+    session.select(path)
+    click(session,session.tiles[0])
+    w=session.child
+    e=w.editor
+    e.search.setText("Gaussian Blur")
+    assert e.spacing==(2,.5,.5)
+    spin=e.inputs["sigma"]
+    assert "µm" in e.form.labelForField(spin).text()
+    spin.setValue(2)
+    assert spin.text()=="2"
+    click(w,"Add step")
+    assert e.recipe.steps[-1].params["sigma"]==4
+    e.canvas.edit(e.canvas.key)
+    assert e.inputs["sigma"].value()==2
+    capture(w,"filter-width")
+    e.inputs["sigma"].setValue(1.5)
+    click(w,"Replace selected")
+    assert e.recipe.steps[-1].params["sigma"]==3
+    recipe=tmp_path/"calibrated.json"
+    e.recipe.save(recipe)
+    np.testing.assert_allclose(MacroBuilder.Macro.load(recipe).run(data),
+                               MacroBuilder.Macro().gaussian(sigma=3).run(data))
+    e.show_parameters("median",{"radius":3})
+    assert e.inputs["radius"].value()==1.5
+    e.inputs["radius"].setValue(.8)
+    old=e.recipe
+    click(w,"Add step")
+    assert e.recipe is old and "multiples" in w.status.text()
+    e.set_spacing((2,.5,.25))
+    e.show_parameters("gaussian_3d",{"x":4,"y":4,"z":2})
+    assert [e.inputs[k].value() for k in "xyz"]==[1.,2.,4.]
+    assert e.pixel_values()==dict(x=4,y=4,z=2)
+    e.show_parameters("gaussian",{"sigma":3})
+    assert "pixels" in e.form.labelForField(e.inputs["sigma"]).text()
+    assert e.inputs["sigma"].value()==3
+    e.set_spacing(None)
+    e.show_parameters("gaussian_3d",{"x":4,"y":4,"z":2})
+    assert [e.inputs[k].value() for k in "xyz"]==[4,4,2]
+    click(w,"Cancel")
+    click(session,session.tiles[1])
+    recorder=session.child
+    recorder.editor.search.setText("Gaussian Blur")
+    recorder.editor.inputs["sigma"].setValue(2)
+    click(recorder,"Apply and record")
+    assert recorder.editor.recipe.steps[-1].params["sigma"]==4
+    click(recorder,"Cancel")

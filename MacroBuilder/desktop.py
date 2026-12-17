@@ -147,6 +147,9 @@ class Studio(W.QWidget,ImageSelection):
     def load(self,image):
         a=demo_data() if image is None else read_image(image)
         self.palettes=read_luts(image) if isinstance(image,(str,Path)) else []
+        from .units import pixel_sizes
+        self.spacing=pixel_sizes(image)
+        self.editor.set_spacing(self.spacing)
         self.grey=False
         self.channels={}
         self.variation_log.clear()
@@ -175,6 +178,8 @@ class Studio(W.QWidget,ImageSelection):
                 array,channels,name=selected
                 palettes=read_luts(p)
                 self.load(array)
+                self.spacing=self.source_spacing
+                self.editor.set_spacing(self.spacing)
                 self.palettes=palettes
                 self.name.setText(name)
                 self.channels=channels

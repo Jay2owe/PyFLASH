@@ -327,6 +327,7 @@ class Workspace(Tasks,W.QMainWindow):
         builder.setWindowModality(Q.Qt.WindowModal)
         builder.name.setText(name)
         builder.channels=dict(channels)
+        builder.editor.set_spacing(self.current().spacing_um)
         builder.editor.set_channels(channels)
         builder.editor.set_recipe(self.editor.recipe,reset=True)
         builder.process()
@@ -513,6 +514,8 @@ class Workspace(Tasks,W.QMainWindow):
         if self.busy or not self.fields:
             return
         f=self.current()
+        if self.editor.spacing!=f.spacing_um:
+            self.editor.set_spacing(f.spacing_um)
         self.preview_result=None
         self.count.clear()
         self.processed=None

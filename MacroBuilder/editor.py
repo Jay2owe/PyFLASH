@@ -1,7 +1,14 @@
 """Reusable Qt command editor for the desktop and napari."""
 from qtpy import QtCore, QtWidgets as W
 from .commands import COMMANDS
+from .units import detail,scale
 from .macro import Macro, MERGES
+
+
+class DistanceSpin(W.QDoubleSpinBox):
+    def textFromValue(self,value):
+        text=super().textFromValue(value)
+        return text.rstrip("0").removesuffix(self.locale().decimalPoint()) if self.decimals() else text
 
 
 def button(text, slot, primary=False):
@@ -74,6 +81,7 @@ class MacroEditor(W.QWidget):
     def __init__(self, *, split=False):
         super().__init__()
         self.recipe=Macro()
+        self.spacing=None
         self.history=[]
         self.future=[]
         layout=W.QVBoxLayout(self)
@@ -273,6 +281,25 @@ class MacroEditor(W.QWidget):
                 item.setToolTip(item.text())
             self.changed.emit()
 
+    def set_spacing(self,spacing):
+        self.spacing=tuple(spacing) if spacing else None
+        self.parameters()
+        self.refresh()
+
+    def pixel_values(self):
+        values={}
+        for key,w in self.inputs.items():
+            value=w.value()
+            factor=scale(key,self.spacing)
+            if factor:
+                value=round(value/factor,6)
+                if key=="radius" and self.command.currentData()!="unsharp_mask":
+                    if abs(value-round(value))>1e-6:
+                        raise ValueError(f"Choose a radius in multiples of {factor:g} µm (one pixel).")
+                    value=round(value)
+            values[key]=value
+        return values
+
     def parameters(self):
         while self.form.rowCount():
             self.form.removeRow(0)
@@ -281,24 +308,33 @@ class MacroEditor(W.QWidget):
         if not cmd:
             self.description.setText("No matching operation")
             return
-        self.description.setText(cmd.help)
+        calibrated=any(scale(k,self.spacing) for k in cmd.defaults())
+        self.description.setText("Enter calibrated distances in µm. Recipes store pixels." if calibrated else cmd.help)
         for key,value in cmd.defaults().items():
             integer=key in ("dx","dy","size","iterations") or (key=="radius" and cmd.name!="unsharp_mask")
-            w=W.QSpinBox() if integer else W.QDoubleSpinBox()
+            factor=scale(key,self.spacing)
+            integer=integer and not factor
+            w=W.QSpinBox() if integer else DistanceSpin() if factor else W.QDoubleSpinBox()
             if not integer:
-                w.setDecimals(4)
-                w.setSingleStep(.1)
+                w.setDecimals(9 if factor else 4)
+                w.setSingleStep(factor or .1)
             w.setRange(-100000 if key in ("dx","dy") else 1 if integer else -1e9,100000 if integer else 1e9)
             w.setValue(value)
             self.inputs[key]=w
-            self.form.addRow(key,w)
+            spatial=key in ("x","y","z","sigma","radius","outer","rolling")
+            unit=" (µm)" if factor else " (pixels)" if spatial else ""
+            if factor:
+                w.setToolTip(f"One pixel = {factor:g} µm. The recipe stores this distance in pixels.")
+            elif spatial:
+                w.setToolTip("No single calibrated pixel size is available for this parameter.")
+            self.form.addRow(key+unit,w)
 
     def refresh(self):
         self.steps.clear()
         for i,s in enumerate(self.recipe.steps,1):
             if s.branch is None:
                 label=COMMANDS[s.name].title
-                args=", ".join(f"{k}={v:g}" for k,v in s.params.items())
+                args=detail(s.params,self.spacing)
             else:
                 label=s.name.title() if s.included else "Excluded from merge"
                 args=f"{source_label(s.channel)} ({len(s.branch.steps)} steps)"
@@ -348,7 +384,7 @@ class MacroEditor(W.QWidget):
         self.category.setCurrentText(cmd.category)
         self.command.setCurrentIndex(self.command.findData(cmd.name))
         for key,value in {**cmd.defaults(),**params}.items():
-            self.inputs[key].setValue(value)
+            self.inputs[key].setValue(value*(scale(key,self.spacing) or 1))
 
     def replace_step(self):
         if self.canvas is not None:
@@ -364,7 +400,7 @@ class MacroEditor(W.QWidget):
                     operation=self.merge.currentText(),branch=self.branch,branch_name=old.branch_name,
                     included=old.included,primary_position=old.primary_position)
             else:
-                step=Macro().then(self.command.currentData(),**{k:w.value() for k,w in self.inputs.items()})
+                step=Macro().then(self.command.currentData(),**self.pixel_values())
             if self.recipe.steps[i].node:
                 step=step.share(self.recipe.steps[i].node)
             recipe["steps"][i]=step.to_dict()["steps"][0]
@@ -378,7 +414,7 @@ class MacroEditor(W.QWidget):
             return self.canvas.add()
         try:
             self.set_recipe(self.recipe.then(self.command.currentData(),
-                                              **{k:w.value() for k,w in self.inputs.items()}))
+                                              **self.pixel_values()))
         except (ValueError,TypeError) as exc:
             self.error.emit(str(exc))
 
@@ -442,6 +478,7 @@ class MacroEditor(W.QWidget):
         dialog.setWindowTitle("Edit parallel branch")
         layout=W.QVBoxLayout(dialog)
         editor=MacroEditor()
+        editor.set_spacing(self.spacing)
         editor.set_channels([self.channel.itemText(i) for i in range(1,self.channel.count())])
         editor.set_recipe(self.branch,reset=True)
         scroll=W.QScrollArea()

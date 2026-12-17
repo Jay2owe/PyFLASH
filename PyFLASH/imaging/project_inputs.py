@@ -72,9 +72,11 @@ class Source:
             return read_tiff(self.path,subject=animal,condition=condition,region=region,image=name,
                              frame=frame,series_index=self.index,axes=axes)
         from MacroBuilder.containers import read_container
-        stack=read_container(self.path,self.index,frame-1)
+        stack,spacing=read_container(self.path,self.index,frame-1,with_spacing=True)
+        if stack.shape[1]==1:
+            spacing=spacing[1:]
         channels={f"Channel {i}":a[0] if len(a)==1 else a for i,a in enumerate(stack,1)}
-        return Field(name,animal,condition,channels,region,frame=frame)
+        return Field(name,animal,condition,channels,region,spacing if all(spacing) else None,frame=frame)
 
 
 def inspect_file(path):
