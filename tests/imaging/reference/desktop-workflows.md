@@ -10,9 +10,12 @@ Work from the top. Close each item with a reproducible action and evidence from 
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
+| 1 | Default subject and section labels in Layout | Same 12-image dataset and picks. Java shows the subject and section on separate lines, Python shows both on one line. Compare PanelWriter and the Python label editor for custom and rotated labels before changing this. |
+| 2 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
 
 ## Repeated Windows checks
+
+- Installed FigurePanelBuilder `de95406` on SLICE-Analysis, run a93d2602fcb14a49a0713f334b944c5b. Fifteen checks passed. Compared all five guide pages and inspected the installed Layout with the Java guide images and Export with oversized captions. The Java regression input in PanelWriterTest (20261217-232512-0875b22e) now gives the same raster as disabling bars. Checked the SVG, both omission records and physical pixel sizes in ImageJ and Python for the two TIFF stacks.
 
 - Installed FigurePanelBuilder `1a886e4`, run 20261217-232041-bb4f41a1. New desktop projects follow Java PanelConfig and Step5Export for per-image scale bar omissions. Inspected Export with one calibrated OME-TIFF and one uncalibrated TIFF. Only the first had a 10 µm bar. Checked both Calibration choices across save and reopen. The desktop suggests a fitting length from known pixel sizes and starts at 100 µm when none are known. Scripted exports are unchanged. Fifteen focused checks passed.
 
