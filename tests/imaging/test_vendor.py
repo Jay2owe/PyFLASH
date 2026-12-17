@@ -43,7 +43,7 @@ def test_zeiss(session,monkeypatch,file,digest,index,frame):
             title=str(ref.getTitle())
             print(title,src.series_name,src.shape)
             assert src.series_name and src.series_name in title
-            assert src.series_name in builder.table.item(i,2).text()
+            assert src.series_name in builder.table.item(rows[i][0],2).text()
             assert src.shape==(ref.getNFrames(),ref.getNSlices(),ref.getNChannels(),ref.getHeight(),ref.getWidth())
         capture(builder,f"vendor-project-{index}")
         source=rows[index][1]

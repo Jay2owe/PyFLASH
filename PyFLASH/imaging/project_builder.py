@@ -8,6 +8,7 @@ from MacroBuilder.image_selection import CONTAINERS
 from .editor import button, heading, note, row
 from .project_inputs import HEADERS, SavedSource, infer, inspect_file, make_project, normal, read_roster, similar_conditions, validate_axis
 from .recipes import check_destination
+from .series_table import SeriesTable
 
 FORMATS=(".tif",".tiff",*CONTAINERS,".ics",".ids")
 
@@ -37,7 +38,10 @@ class Builder(W.QDialog):
                           button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
         box.addWidget(note("Drop files or folders here. Check the suggested animal and condition for each image. "
                            "Untick rows to exclude them. Select rows and right-click to edit them together."))
-        self.table=W.QTableWidget(0,len(self.headers))
+        self.series_hint=note("Click a file arrow to show its series. Untick the file to clear all series. Shift-click to select a range within a file.")
+        self.series_hint.hide()
+        box.addWidget(self.series_hint)
+        self.table=SeriesTable(len(self.headers))
         self.table.setHorizontalHeaderLabels(self.headers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
@@ -94,7 +98,7 @@ class Builder(W.QDialog):
     def rows(self):
         for i in range(self.table.rowCount()):
             item=self.table.item(i,0)
-            if item.checkState()==Q.Qt.Checked:
+            if not self.table.group(i) and item.checkState()==Q.Qt.Checked:
                 yield i,item.data(Q.Qt.UserRole),{key:self.table.item(i,j).text().strip()
                                                   for j,key in enumerate(self.headers) if j>=3}
 
@@ -102,6 +106,8 @@ class Builder(W.QDialog):
         self.pending=[]
         total=0
         with Q.QSignalBlocker(self.table):
+            groups=self.table.sync_groups()
+            self.series_hint.setVisible(bool(groups))
             for i,src,v in self.rows():
                 total+=1
                 for j in (4,7):
@@ -110,7 +116,7 @@ class Builder(W.QDialog):
                     cell.setBackground(G.QColor("#ffe9be") if missing else G.QBrush())
                     if missing:
                         self.pending.append(cell)
-        self.summary.setText(f"{total} of {self.table.rowCount()} selected    /    "
+        self.summary.setText(f"{total} of {self.table.rowCount()-groups} selected    /    "
                              f"{len(self.pending)} missing animal or condition values")
         if self.axes:
             self.summary.setText(self.summary.text()+"    /    Extra groups: "+", ".join(self.axes))
@@ -121,6 +127,7 @@ class Builder(W.QDialog):
             self.status.setText("All selected images have an animal and condition. Check the suggested names before saving.")
             return
         item=next((c for c in self.pending if c.row()>self.table.currentRow()),self.pending[0])
+        self.table.reveal(item.row())
         self.table.setCurrentItem(item)
         self.table.editItem(item)
 
@@ -135,13 +142,15 @@ class Builder(W.QDialog):
         self.dialog.open()
 
     def confirm(self,cell):
+        if cell.column()==0:
+            self.table.cascade(cell)
         if cell.column()>=3:
             with Q.QSignalBlocker(self.table):
                 cell.setData(Q.Qt.UserRole,bool(cell.text().strip()))
         self.refresh()
 
     def fill(self,column,mode):
-        indices=sorted(idx.row() for idx in self.table.selectionModel().selectedRows())
+        indices=self.selected_images()
         if not indices:
             return
         def cell(i):
@@ -213,6 +222,15 @@ class Builder(W.QDialog):
                 changed+=self.replace_values(column,set(group),target)
         self.status.setText(f"Changed {changed} rows in {axis}.")
 
+    def selected_images(self):
+        rows=set()
+        for idx in self.table.selectionModel().selectedRows():
+            if self.table.group(idx.row()):
+                rows.update(self.table.children_of(idx.row()))
+            else:
+                rows.add(idx.row())
+        return sorted(rows)
+
     def menu(self,point):
         index=self.table.rowAt(point.y())
         if index<0:
@@ -226,7 +244,10 @@ class Builder(W.QDialog):
         options={menu.addAction("Set "+key+"..."):j for j,key in enumerate(self.headers) if j>=first}
         j=self.table.columnAt(point.x())
         cleanup={}
-        if 7<=j<len(self.headers)-1:
+        if self.table.group(index):
+            collapsed=self.table.isRowHidden(index+1)
+            cleanup[menu.addAction("Expand series" if collapsed else "Collapse series")]=lambda:self.table.toggle_group(index)
+        if 7<=j<len(self.headers)-1 and not self.table.group(index):
             menu.addSeparator()
             cleanup[menu.addAction("Rename condition value...")]=lambda:self.rename_value(j,index)
             cleanup[menu.addAction("Merge similar values...")]=lambda:self.merge_values(j)
@@ -250,8 +271,8 @@ class Builder(W.QDialog):
             value,ok=W.QInputDialog.getText(self,"Edit selected rows",self.headers[j])
             if ok:
                 with Q.QSignalBlocker(self.table):
-                    for idx in self.table.selectionModel().selectedRows():
-                        cell=self.table.item(idx.row(),j)
+                    for i in self.selected_images():
+                        cell=self.table.item(i,j)
                         cell.setText(value.strip())
                         cell.setData(Q.Qt.UserRole,bool(value.strip()))
                 self.refresh()
@@ -309,6 +330,8 @@ class Builder(W.QDialog):
                     if not self.name.text():
                         self.name.setText(root.name)
                     animal,side,condition=infer(file,root)
+                    if len(sources)>1:
+                        self.table.add_group(sources[0],str(file.relative_to(root)))
                     for src in sources:
                         i=self.table.rowCount()
                         self.table.insertRow(i)
@@ -316,8 +339,10 @@ class Builder(W.QDialog):
                         if src.series_name:
                             series+=f"   {src.series_name}"
                             width=self.table.fontMetrics().horizontalAdvance(series)+24
-                            self.table.setColumnWidth(2,max(self.table.columnWidth(2),min(240,width)))
-                        values=["",str(file.relative_to(root)),series,"1",animal,side,"Whole image",condition]
+                            self.table.series_width=max(self.table.series_width,min(240,width))
+                            self.table.setColumnWidth(2,self.table.series_width)
+                        label=str(file.relative_to(root)) if len(sources)==1 else f"    Series {src.index+1}"
+                        values=["",label,series,"1",animal,side,"Whole image",condition]
                         for j,text in enumerate(values+[""]*(len(self.axes)+1)):
                             cell=W.QTableWidgetItem(text)
                             if j<3:
@@ -335,8 +360,12 @@ class Builder(W.QDialog):
 
     def remove(self):
         with Q.QSignalBlocker(self.table):
-            for i in sorted((idx.row() for idx in self.table.selectionModel().selectedRows()),reverse=True):
+            self.table.anchor=None
+            for i in reversed(self.selected_images()):
                 self.table.removeRow(i)
+            for i in reversed(range(self.table.rowCount())):
+                if self.table.group(i) and not self.table.children_of(i):
+                    self.table.removeRow(i)
         self.refresh()
 
     def insert_axis(self,name):
@@ -346,7 +375,10 @@ class Builder(W.QDialog):
         self.table.insertColumn(j)
         self.table.setHorizontalHeaderLabels(self.headers)
         for i in range(self.table.rowCount()):
-            self.table.setItem(i,j,W.QTableWidgetItem(""))
+            cell=W.QTableWidgetItem("")
+            if self.table.group(i):
+                cell.setFlags(cell.flags() & ~Q.Qt.ItemIsEditable)
+            self.table.setItem(i,j,cell)
 
     def add_axis(self):
         name,ok=W.QInputDialog.getText(self,"Add condition axis","Axis name")

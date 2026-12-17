@@ -169,7 +169,7 @@ def test_named_series(app,tmp_path):
         d.preview()
         assert d.grid.item(1,0).text()=="fields.ome.tif - M02"
         d.commit()
-        assert [b.table.item(i,4).text() for i in range(2)]==["M01","M02"]
+        assert [b.table.item(i,4).text() for i,_,_ in b.rows()]==["M01","M02"]
     finally:
         b.close()
 

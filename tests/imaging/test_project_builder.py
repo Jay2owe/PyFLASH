@@ -177,6 +177,68 @@ def test_builder(app,tmp_path,monkeypatch):
         w.close()
 
 
+def test_group_series(app,tmp_path,monkeypatch):
+    from qtpy.QtTest import QTest
+    from PyFLASH.imaging.project_builder import Builder
+    monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"scenes.ini"),Q.QSettings.IniFormat))
+    h=home.Home()
+    b=Builder(h)
+    b.show()
+    try:
+        for title in ["Fields","Control"]:
+            path=tmp_path/(title+".ome.tif")
+            with tifffile.TiffWriter(path,ome=True) as writer:
+                for index in range(4):
+                    writer.write(np.full((16,22),index+1,np.uint16),metadata={"Name":f"Position {index+1}"})
+            b.add([path])
+        t=b.table
+        app.processEvents()
+        assert t.rowCount()==10 and len(list(b.rows()))==8
+        for i,src,_ in b.rows():
+            t.item(i,4).setText("01" if i<5 else "02")
+            t.item(i,7).setText("Vehicle" if i<5 else "Control")
+        b.root.setText("Practice fields")
+        b.name.setText("Selected scenes")
+        def tick(i,mod=Q.Qt.NoModifier):
+            rect=t.visualItemRect(t.item(i,0))
+            QTest.mouseClick(t.viewport(),Q.Qt.LeftButton,mod,Q.QPoint(rect.left()+10,rect.center().y()))
+            app.processEvents()
+        tick(0)
+        assert [i for i,s,v in b.rows()]==[6,7,8,9]
+        tick(0)
+        tick(1)
+        tick(3,Q.Qt.ShiftModifier)
+        assert [i for i,s,v in b.rows()]==[4,6,7,8,9]
+        assert t.item(0,2).text()=="1/4"
+        tick(6,Q.Qt.ShiftModifier)
+        assert [i for i,s,v in b.rows()]==[4,7,8,9]
+        QTest.mouseClick(t.cellWidget(5,1),Q.Qt.LeftButton)
+        assert t.isRowHidden(6) and t.isRowHidden(9) and not t.isRowHidden(4)
+        capture(b,"series-selection",sizes=((810,570),))
+        assert t.visualItemRect(t.item(1,7)).right()<t.viewport().width()
+        capture(b,"series-selection",sizes=((1100,640),))
+        t.item(7,7).setText("")
+        b.review()
+        assert not t.isRowHidden(7) and t.currentRow()==7
+        QTest.keyClick(t.focusWidget(),Q.Qt.Key_Escape)
+        t.item(7,7).setText("Control")
+        t.selectRow(0)
+        b.remove()
+        assert t.rowCount()==5 and t.group(0) and len(list(b.rows()))==3
+        t.selectRow(2)
+        b.remove()
+        assert t.rowCount()==4 and t.item(0,2).text()=="2/3"
+        b.root.setText(str(tmp_path))
+        click(b,"Save && Open")
+        saved=Project.load(tmp_path/"Selected scenes.pyflash")
+        assert [f.image for f in saved.fields]==["Control.ome.tif series 3","Control.ome.tif series 4"]
+        assert [int(next(iter(f.channels.values()))[0,0]) for f in saved.fields]==[3,4]
+        h.workspace.close()
+    finally:
+        b.close()
+        h.close()
+
+
 def test_series_and_roster(tmp_path):
     file=tmp_path/"set.ome.tif"
     with tifffile.TiffWriter(file,ome=True) as out:
