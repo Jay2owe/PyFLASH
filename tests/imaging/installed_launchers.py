@@ -303,15 +303,22 @@ def exercise(module):
                 dialog=workspace.pipeline.dialog
                 dialog.name.setText("Left")
                 dialog.subset.setCurrentIndex(1)
+                click(next(b for b in dialog.findChildren(W.QPushButton) if b.isVisible() and b.text()=="Add region"))
+                dialog.table.cellWidget(1,0).setText("Right")
+                dialog.table.cellWidget(1,1).setCurrentText("Signal")
+                capture(dialog,"installed-region-channels")
                 click(dialog.next)
                 assert dialog.slice.minimum()==2 and dialog.slice.maximum()==3
-                for i in range(len(workspace.fields)):
-                    for x,y in ((4,4),(41,4),(41,40),(4,40)):
-                        QTest.mouseClick(dialog.canvas.viewport(),C.Qt.LeftButton,
-                                         pos=dialog.canvas.mapFromScene(x+.5,y+.5))
-                    if i==0:
-                        capture(dialog,"installed-regions")
-                    click(dialog.next)
+                for offset,key in ((0,"Nuclei"),(44,"Signal")):
+                    for i in range(len(workspace.fields)):
+                        assert dialog.raw() is workspace.fields[i].channels[key]
+                        for x,y in ((4,4),(41,4),(41,40),(4,40)):
+                            QTest.mouseClick(dialog.canvas.viewport(),C.Qt.LeftButton,
+                                             pos=dialog.canvas.mapFromScene(offset+x+.5,y+.5))
+                        if i==0:
+                            capture(dialog,"installed-region-right" if offset else "installed-regions")
+                        click(dialog.next)
+                assert workspace.region_sets["Right"]["channel"]=="Signal"
                 assert not dialog.isVisible(),dialog.error.text()
                 assert workspace.project().run().fields.Count.tolist()==[1]*6
                 workspace.pipeline.run()
@@ -319,6 +326,9 @@ def exercise(module):
                 workspace.show_pipeline(True)
                 click(workspace.pipeline.stats)
                 stats=workspace.statistics_dialog
+                click(next(b for b in stats.findChildren(W.QPushButton) if b.text()=="Assign conditions..."))
+                capture(stats.conditions_dialog,"installed-stat-groups")
+                click(next(b for b in stats.conditions_dialog.findChildren(W.QPushButton) if b.text()=="Cancel"))
                 click(next(b for b in stats.findChildren(W.QPushButton) if b.text()=="Run"))
                 assert stats.data is not None and stats.data.Test.iloc[0]=="Mann-Whitney U",stats.info.text()
                 capture(stats,"installed-statistics")
@@ -338,7 +348,9 @@ def exercise(module):
                 click(next(b for b in workspace.pipeline.findChildren(W.QPushButton) if b.text()=="Run"))
                 measured=workspace.run_result
                 assert measured is not None,workspace.status.text()
-                assert len(measured.tables["planes"])==24
+                # Six fields, two channels and two selected slices for each named region.
+                counts=measured.tables["planes"].groupby("Region").size().to_dict()
+                assert counts=={"Left":24,"Right":24},counts
                 assert measured.tables["intensity_spatial"].shape[0]>0
                 assert measured.fields.Count.tolist()==[1]*6
                 workspace.goto(0)

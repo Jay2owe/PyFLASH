@@ -45,6 +45,16 @@ In **Pipeline**, choose **Draw ROIs**. A region of interest (ROI) limits which p
 
 4. Choose **Next** for each image and **Apply** on the last. With the default counter settings, expect one object per image if you enclosed only the top left object. Select **Line Distance Analysis** to include distances. **Save project** keeps the named sets.
 
+### Draw different regions on different channels
+
+On the setup screen enter **Left** with **Nuclei**. Click **Add region** and enter **Right** with **Signal**. Blank rows are skipped. If a name appears twice, only the first row is used, even when the capitalisation differs.
+
+![Two regions with separate drawing channels](imaging-assets/region-channels.png)
+
+Draw Left on each field, then Right on each field. **Back** lets you revisit a drawing. **Cancel** discards this drawing session. **Apply** keeps both sets and activates the first for object counting. In **Fluorescence Intensity Analysis**, check the region list separately. Both sets are selected by default on a new analysis. A drawing channel controls what you see while outlining the region. Your detection and intensity settings still choose what gets measured.
+
+![The second region drawn on the Signal channel](imaging-assets/region-right.png)
+
 Choose **Append to existing** to add areas or to reactivate a saved set. One set is active at a time. **Import ROI zip** accepts one unpositioned ImageJ polygon, freehand region or rectangle per image in field order. Keep **Preview ROIs before saving** selected to check the alignment.
 
 ### Count objects that touch the boundary
@@ -308,6 +318,12 @@ Choose **Combine**. In **Combined**, `Count` is the total number of objects. `Me
 After measuring the images, return to **Pipeline → Statistical Analysis**. On the unmodified practice images choose **2-group automatic**, **MeanIntensity** and **Run**. Each condition has two subjects. The automatic setting uses the Mann–Whitney U test and the mean difference is about 0.653 intensity units.
 
 ![Comparison of practice subject means](imaging-assets/statistics.png)
+
+If the groups are wrong, choose **Assign conditions...**. Edit the condition beside each animal and choose **Save conditions**. The practice identifiers **01** and **1** refer to different animals. Changing a group updates the measured tables and clears the previous comparison. Choose **Run** again and check the numbers in parentheses below the table. Save the project to keep the assignments.
+
+![Review four animal assignments before comparing groups](imaging-assets/stat-groups.png)
+
+**Save preset...** writes the pairing, distribution and post-hoc settings to a new JSON file. Choose **Open preset...** to reuse them. Select the measurement and check the groups separately.
 
 - **Unpaired** requires distinct subject identifiers across conditions. **Within animal** matches the same identifier in every condition. Missing pairs stop the comparison.
 - **Auto** uses rank tests if any condition has fewer than eight subjects or fails the normality check. **Parametric** and **Non-parametric** override this choice.
