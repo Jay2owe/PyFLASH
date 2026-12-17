@@ -121,7 +121,7 @@ class Studio(W.QWidget,ImageSelection):
     def builder_help(self):
         W.QMessageBox.information(self,"Filter Builder",
             "Select a filter and click + Add step at the end of a branch. Double-click a step, "
-            "change its values in Filters and click Replace selected. Drag cards to reorder them. "
+            "change its values in Filters and click Replace selected. Drag a card to the blue line. Press Esc to cancel a move. "
             "Ctrl+Z undoes the last change.\n\n"
             "+ Add parallel branch starts a line beside the selected branch. Double-click its heading "
             "to rename it or its merge to choose the operation and channel. Edit graph lets you reuse "

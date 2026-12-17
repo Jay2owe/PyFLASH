@@ -793,7 +793,7 @@ Select **Build Macro** or **Edit Macro...**. The first practice recipe smooths t
 
 1. Search by name or category, or browse **All filters**. The plus button adds a filter directly. Adjust the parameters and choose **Add step**.
 2. Double-click a recorded step to load its values, edit and choose **Replace selected**. Reorder, remove, undo or redo as needed.
-3. Select **Preview to selected point** to inspect the intermediate image. **Preview full filter** returns to the end. Drag a step between cards or below the last card. The blue line shows where it will land. Use **Up** and **Down** to move past a merge without separating its inputs. **Large view** shows the same slice in the source and preview. **Brightness/Contrast** adjusts each display independently. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
+3. Select **Preview to selected point** to inspect the intermediate image. **Preview full filter** returns to the end. Drag a step between cards or below the last card. The blue line shows where it will land. Press **Esc** to cancel the move. Use **Up** and **Down** to move past a merge without separating its inputs. **Large view** shows the same slice in the source and preview. **Brightness/Contrast** adjusts each display independently. Use **Add channel** for a second aligned input and **Combine a channel** for an optional branch recipe.
    ![The same slice before and after smoothing in Large view](imaging-assets/paired-preview.png)
 
    Use **Auto** or **Reset** under the histogram for the image you want to adjust. These sliders affect the display only. **Grey LUT** shows intensities in grey. **User LUT** restores the colour lookup table saved in the TIFF.

@@ -21,6 +21,7 @@ class _Card(W.QFrame):
         self.grouped = False
         self.start = None
         self.setObjectName("stepCard")
+        self.setFocusPolicy(C.Qt.ClickFocus)
         self.setCursor(C.Qt.PointingHandCursor)
         hint = "Double-click to rename." if key[-1] == -1 else "Double-click to edit."
         self.setToolTip(title + "\n" + detail + "\n" + (hint if key != (-1,) else "") + " Right-click for actions.")
@@ -64,25 +65,61 @@ class _Card(W.QFrame):
 
     def mousePressEvent(self, event):
         self.canvas.select(self.key)
-        if event.button() == C.Qt.LeftButton:
-            self.start = event.pos()
+        if event.button()==C.Qt.LeftButton and self.key[-1]>=0 and not self.grouped:
+            self.setFocus(C.Qt.MouseFocusReason)
+            self.start = self.local_point(event)
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() == C.Qt.LeftButton:
+        if event.button()==C.Qt.LeftButton:
+            self.cancel_drag()
             self.canvas.edit(self.key)
 
-    def mouseMoveEvent(self, event):
-        if (self.grouped or self.start is None or self.key[-1] < 0 or not event.buttons() & C.Qt.LeftButton
-                or (event.pos()-self.start).manhattanLength() < W.QApplication.startDragDistance()):
+    @staticmethod
+    def local_point(event):
+        return event.position().toPoint() if hasattr(event,"position") else event.pos()
+
+    def drag_target(self,event):
+        point = self.local_point(event)
+        if self.start is None or (point-self.start).manhattanLength()<W.QApplication.startDragDistance():
+            return None
+        diagram = self.parentWidget()
+        pos = self.mapToParent(point)
+        if not self.canvas.viewport().rect().contains(diagram.mapToParent(pos)):
+            return None
+        return diagram.destination(self.key,pos)
+
+    def mouseMoveEvent(self,event):
+        if self.start is None or not event.buttons() & C.Qt.LeftButton:
             return
+        marker = self.parentWidget().marker
+        target = self.drag_target(event)
+        if target is None:
+            marker.hide()
+            return
+        marker.setGeometry(target[1])
+        marker.show()
+
+    def cancel_drag(self):
         self.start = None
-        drag = G.QDrag(self)
-        mime = C.QMimeData()
-        mime.setText(self.accessibleName())
-        drag.setMimeData(mime)
-        drag.setPixmap(self.grab())
-        drag.setHotSpot(C.QPoint(self.width()//2,self.height()+10))
-        drag.exec(C.Qt.MoveAction)
+        self.parentWidget().marker.hide()
+
+    def keyPressEvent(self,event):
+        if event.key()==C.Qt.Key_Escape and self.start is not None:
+            self.cancel_drag()
+        else:
+            super().keyPressEvent(event)
+
+    def focusOutEvent(self,event):
+        if self.start is not None:
+            self.cancel_drag()
+        super().focusOutEvent(event)
+
+    def mouseReleaseEvent(self,event):
+        if event.button()==C.Qt.LeftButton and self.start is not None:
+            target = self.drag_target(event)
+            self.cancel_drag()
+            if target is not None:
+                self.canvas.drop(self.key,target[0])
 
     def contextMenuEvent(self, event):
         self.canvas.select(self.key)
@@ -106,7 +143,6 @@ class _Diagram(W.QWidget):
         self.edges = []
         self.columns = 0
         self.setStyleSheet("background:#fafafa;")
-        self.setAcceptDrops(True)
         self.line(canvas.editor.recipe, ())
         self.widgets = [(child, child.x()//210) for child in self.children() if isinstance(child, W.QWidget)]
         self.setMinimumHeight(max(child.geometry().bottom() for child, _ in self.widgets)+8)
@@ -115,12 +151,6 @@ class _Diagram(W.QWidget):
         self.marker.setStyleSheet("background:#2369b4;")
         self.marker.hide()
         self.fit(canvas.viewport().width())
-
-    def dragEnterEvent(self, event):
-        source = event.source()
-        if (isinstance(source, _Card) and source.parentWidget() is self
-                and source.key[-1]>=0 and not source.grouped):
-            event.acceptProposedAction()
 
     def destination(self, source, point):
         # Compute an insertion slot before removal. A combined merge has one
@@ -152,32 +182,6 @@ class _Diagram(W.QWidget):
                     return None
             return path+(index,), C.QRect(header.x(),y,header.width(),3)
         return None
-
-    def drag_target(self,event):
-        point = event.position().toPoint() if hasattr(event,"position") else event.pos()
-        return self.destination(event.source().key,point)
-
-    def dragMoveEvent(self,event):
-        result = self.drag_target(event)
-        if result is None:
-            self.marker.hide()
-            event.ignore()
-            return
-        self.marker.setGeometry(result[1])
-        self.marker.show()
-        event.acceptProposedAction()
-
-    def dragLeaveEvent(self,event):
-        self.marker.hide()
-        event.accept()
-
-    def dropEvent(self,event):
-        self.marker.hide()
-        source = event.source().key
-        result = self.drag_target(event)
-        if result is not None:
-            event.acceptProposedAction()
-            self.canvas.drop(source,result[0])
 
     def fit(self, available):
         width = max(128, min(210, (available-2)//self.columns))

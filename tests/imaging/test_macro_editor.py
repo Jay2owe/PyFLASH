@@ -457,23 +457,18 @@ def test_drag_slots_and_grouped_moves(studio):
     def drag(source,point,shot=None,cancel=False):
         diagram=canvas.diagram
         card=diagram.cards[source]
-        canvas.select(source)
-        mime=C.QMimeData()
-        mime.setText(card.accessibleName())
-        for kind in (G.QDragEnterEvent,G.QDragMoveEvent,G.QDropEvent):
-            class Event(kind):
-                def source(self):
-                    return card
-            event=Event(point,C.Qt.MoveAction,mime,C.Qt.LeftButton,C.Qt.NoModifier)
-            W.QApplication.sendEvent(diagram,event)
-            assert event.isAccepted()
-            if kind is G.QDragMoveEvent:
-                assert diagram.marker.isVisible()
-                if shot:
-                    capture(studio,shot)
-                if cancel:
-                    W.QApplication.sendEvent(diagram,G.QDragLeaveEvent())
-                    break
+        from qtpy.QtTest import QTest
+        local=card.mapFromParent(point)
+        QTest.mousePress(card,C.Qt.LeftButton,pos=card.rect().center())
+        event=G.QMouseEvent(C.QEvent.MouseMove,C.QPointF(local),C.QPointF(card.mapToGlobal(local)),
+                            C.Qt.NoButton,C.Qt.LeftButton,C.Qt.NoModifier)
+        W.QApplication.sendEvent(card,event)
+        assert diagram.marker.isVisible()
+        if shot:
+            capture(studio,shot)
+        if cancel:
+            QTest.keyClick(card,C.Qt.Key_Escape)
+        QTest.mouseRelease(card,C.Qt.LeftButton,pos=local)
         W.QApplication.processEvents()
         assert not canvas.diagram.marker.isVisible()
 

@@ -6,7 +6,7 @@ Build a recipe once and replay it on a plane, a stack or multiple TIFFs. The Pyt
 
 Install the editor with `python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"`. Start the editor with `python -m MacroBuilder`. The home screen opens with a practice stack. Choose **Build Macro**.
 
-Select a filter and choose **Add step**. Double-click a step, change its values in **Filters** and choose **Replace selected**. Drag a step onto a card, between cards or below the last step. The blue line shows where it will land. Drop it in another branch to move it there. **Up** and **Down** move the selected step within its branch. Use **Ctrl+Z** to undo and **Ctrl+Shift+Z** to redo.
+Select a filter and choose **Add step**. Double-click a step, change its values in **Filters** and choose **Replace selected**. Drag a step onto a card, between cards or below the last step. The blue line shows where it will land. Press **Esc** before releasing to cancel. Drop it in another branch to move it there. **Up** and **Down** move the selected step within its branch. Use **Ctrl+Z** to undo and **Ctrl+Shift+Z** to redo.
 
 **+ Add parallel branch** creates a second line beside the selected branch. Choose **+ Add step** at the end of a branch to apply the selected filter there. Double-click its title to rename it, or double-click the merge card to change the channel or operation. Choose **Edit graph...** to reuse a numbered output from an earlier step. A source edit updates every linked branch. Select an original channel to disconnect a branch before deleting its source. **Apply branches** checks the links and commits the graph. Consecutive **avg** merges give equal weight to each input. **and** uses the minimum and **or** uses the maximum.
 
