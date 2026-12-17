@@ -16,7 +16,7 @@ For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs
 
 ## Create a project from folders
 
-1. In **FLASH Home** choose **+ New project → Add folder...**. Nested folders are included. Use **Add files...** for individual images or **Open sample sheet...** if you already have a CSV with path, subject and condition columns.
+1. In **FLASH Home** choose **+ New project → Add folder...**. Nested folders are included. For a file with multiple scenes, check the **Series** number and name, then enter the **Frame** number starting at 1. Hover over a row for dimensions and the available frames. Use **Add files...** for individual images or **Open sample sheet...** if you already have a CSV with path, subject and condition columns.
 2. Check the table. For a folder organised as condition, animal and then image, the two enclosing folder names suggest **Condition** and **Animal**. The table lists each series separately. **Frame** starts at 1. Untick unwanted rows. Use matching channels across the selected images. Region names can differ.
 3. Check the animal identifiers, especially leading zeros. **Review next** jumps to a missing animal or condition. Double-click a cell to edit it. To copy a value, select rows, right-click the column and choose **Fill down** or **Fill blanks (from above)**.
 4. Set **Output root** to an existing writable folder. Give the project a new name and choose **Save & Open**. The project contains the selected image data. The original files stay in place.
@@ -659,7 +659,7 @@ Open the [standalone desktop](install-imaging.md#macro-builder-alone). It starts
 
 ### Choose an image and add an aligned channel
 
-In the filter editor, choose **Open image**. Select a grayscale PNG, JPEG, BMP, single-frame GIF or TIFF. For a microscopy file with multiple series or time points, choose the series and frame when prompted. Proprietary formats need the optional Bio-Formats reader. Use **Primary channel** to switch between available channels.
+In the filter editor, choose **Open image**. Select a grayscale PNG, JPEG, BMP, single-frame GIF or TIFF. For a microscopy file with multiple series or time points, choose the series by name and number, then select a frame. For example, to filter the second channel at the second time point, select frame **2**, then choose **C2** under **Primary channel**. Check the units on the filter before entering its width. Proprietary formats need the optional Bio-Formats reader. Use **Primary channel** to switch between available channels.
 
 To bring in a second aligned image, choose **Add channel**, choose the channel from the file if prompted and give it a unique name such as **Partner**. Its width, height and depth must match the current input. Check alignment yourself before combining the channels. Selecting **Partner** changes both the original image above and the processed preview below.
 

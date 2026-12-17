@@ -5,6 +5,10 @@
 The two-channel synthetic TIFF comes from [FLASH 5.4.0 demo data](https://github.com/Jay2owe/FLASH/tree/main/demo/data) under the [original licence](LICENSE). The Java capture calls the released FLASH interface at cutoff 100, measuring the unmodified second channel. Run capture.py with the TIFF, a system-separated Java classpath containing the three JARs in the hash manifest and a new empty destination path. Compare labels exactly and all table columns by integer object label to absolute tolerance 1e-9. This reference covers the native counter on one fixture only.
 
 
+## Zeiss importer comparison
+
+Use the [public aicspylibczi test resources](https://github.com/bioio-devs/aicspylibczi/tree/418b4ff0a83c615e11acb80179906fd6b73493e3/c_tests/resources). Put `s_3_t_1_c_3_z_5.czi` and `CD_s_1_t_3_c_2_z_5.czi` outside the repository and set `CZI_TEST_ROOT` to that directory. Set `FIJI_HOME` to Fiji.app. Run [the vendor test](../test_vendor.py) in a separate pytest process so its Java classpath includes the Bio-Formats importer. It checks the file hashes, series, frames, pixel spacing, channel arrays and calibrated filter preview.
+
 ## Spatial and filter references
 
 Compile SpatialReference.java with Object_Colocalization_Suite-0.1.1.jar and ij-1.54p.jar. Run SpatialReference with those same dependencies in a new directory using a headless JVM. The resulting spatial.csv contains primary values, partner and classification for seven methods on paired squares and extruded stacks in both directions. The metrics.csv file covers intensities on a fixed 40 by 40 field, plus four observed planar curves. The filters.csv file captures six float-image filters on 121 pixels. The test checks these fixtures in test_java_comparison.py. Scope is limited to these settings, including 100 intensity permutations and five-pixel blocks. Random generators differ across runtimes.

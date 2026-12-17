@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from test_macro_session import session,click,capture,W
+from test_macro_session import session,click,capture,W,QTest
 from PyFLASH.imaging.home import Home
 from PyFLASH.imaging.project_builder import Builder
 
@@ -82,6 +82,14 @@ def test_zeiss(session,monkeypatch,file,digest,index,frame):
         assert editor.pixel_values()["sigma"]==pytest.approx(2/cal.pixelWidth)
         click(session.child,"Add step")
         assert editor.recipe.steps[-1].params["sigma"]==pytest.approx(2/cal.pixelWidth)
+        for _ in range(100):
+            if not session.child.timer.isActive():
+                break
+            QTest.qWait(20)
+        assert not session.child.timer.isActive()
+        assert session.child.output is not None,session.child.status.text()
+        assert not np.array_equal(session.child.output,session.child.input)
+        np.testing.assert_array_equal(session.child.output,editor.recipe.run(field.channels["Channel 2"]))
         capture(session.child,f"vendor-width-{index}")
     finally:
         for image in reference:
