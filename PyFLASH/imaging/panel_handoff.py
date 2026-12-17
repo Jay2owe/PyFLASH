@@ -23,9 +23,13 @@ def metadata_cells(table,identities):
             yield table.item(row,column),text
 
 
-def open_editor(images,channels,identities,pitch,ready=None):
+def open_editor(images,channels,identities,pitch,ready=None,*,choice=None):
     from PySide6.QtCore import QTimer
     import FigurePanelBuilder as panels
+    if choice and (choice["column"] or choice["manual"] or choice["name"]):
+        from FigurePanelBuilder.channel_page import ChannelPage
+        if not hasattr(ChannelPage,"set_measurement"):
+            raise ValueError("Update FigurePanelBuilder to open named figures with measurement guidance.")
     window=panels.launch(images)
     timer=QTimer(window)
 
@@ -43,6 +47,17 @@ def open_editor(images,channels,identities,pitch,ready=None):
             cell.setText(text)
         if pitch is not None:
             window.pixel.setText(str(pitch))
+        if choice:
+            window.figure_name=choice["name"]
+            if choice["column"]:
+                window.set_measurement(choice["column"],dict(zip(images,choice["values"],strict=True)))
+            if choice["manual"]:
+                from PySide6.QtCore import Qt
+                window.unguided=True
+                window.mode.setCurrentIndex(2)
+                for i in range(window.picks.rowCount()):
+                    window.picks.item(i,0).setCheckState(Qt.Unchecked)
+            window.changed()
         window.source_label.setToolTip("PyFLASH whole fields")
         if ready:
             ready(window)
@@ -52,7 +67,7 @@ def open_editor(images,channels,identities,pitch,ready=None):
     return window
 
 
-def separate_editor(images,channels,identities,pitch,*,check=False):
+def separate_editor(images,channels,identities,pitch,*,check=False,choice=None):
     # An anonymous pipe keeps the raw image data and identifiers out of the
     # command line, temporary files, and user clipboard.
     command=[sys.executable,"-m","PyFLASH.imaging.panel_handoff"]
@@ -69,7 +84,7 @@ def separate_editor(images,channels,identities,pitch,*,check=False):
     def send():
         try:
             with child.stdin as stream:
-                stream.write((json.dumps([list(images),channels,identities,pitch])+"\n").encode())
+                stream.write((json.dumps([list(images),channels,identities,pitch,choice])+"\n").encode())
                 for image in images.values():
                     np.lib.format.write_array(ArrayPipe(stream),image,allow_pickle=False)
         except BrokenPipeError:
@@ -83,7 +98,7 @@ def main():
     from PySide6.QtCore import QTimer
     app=QApplication([])
     stream=sys.stdin.buffer
-    names,channels,identities,pitch=json.loads(stream.readline())
+    names,channels,identities,pitch,choice=json.loads(stream.readline())
     images={name:np.lib.format.read_array(ArrayPipe(stream),allow_pickle=False) for name in names}
     check="--check" in sys.argv
     def verify(window):
@@ -100,10 +115,13 @@ def main():
                 and window.meta.columnCount()>=3
                 and all(cell.text()==text for cell,text in metadata_cells(window.meta,identities))
                 and (pitch is None or float(window.pixel.text())==pitch))
+            if choice and choice["column"]:
+                ok=ok and window.result.settings["guiding_statistic"]==choice["column"] and window.figure_name==choice["name"]
+                ok=ok and window.result.measurements.groupby("image").guiding_value.first().to_dict()==dict(zip(images,choice["values"]))
             window.close()
             app.exit(0 if ok else 1)
         QTimer.singleShot(100,inspect)
-    window=open_editor(images,channels,identities,pitch,verify if check else None)
+    window=open_editor(images,channels,identities,pitch,verify if check else None,choice=choice)
     if check:
         QTimer.singleShot(45000,lambda:app.exit(2))
     return app.exec()

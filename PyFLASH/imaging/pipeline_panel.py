@@ -65,7 +65,7 @@ class Pipeline(Recipes,W.QFrame):
         content.addWidget(heading("Display"))
         self.display=button("Make Presentation Images",self.presentation)
         content.addWidget(row(self.stage_button("SplitMerge",self.display),
-                              self.stage_button("RepresentativeFigure",button("FigurePanelBuilder",workspace.panel_editor))))
+                              self.stage_button("RepresentativeFigure",button("FigurePanelBuilder",workspace.choose_figure))))
         content.addWidget(heading("Image Analysis"))
         for i,name in enumerate(self.analyses):
             toggle=Toggle(name)

@@ -185,7 +185,7 @@ class Recipes:
             from .excel_dialog import ExcelDialog
             if not self.review_stage(ExcelDialog(w)):
                 return
-        if "RepresentativeFigure" in keys and w.panel_editor() is None:
+        if "RepresentativeFigure" in keys and w.choose_figure() is None:
             return
         self.last_run=keys
         self.recipe_help.setText("Completed selection. Use Last run to select these stages again.")

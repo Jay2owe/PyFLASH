@@ -446,7 +446,17 @@ class Tasks:
         except Exception as e:
             self.fail(e)
 
-    def panel_editor(self,*,check=False):
+    def choose_figure(self):
+        from .figure_choice import FigureChoice
+        try:
+            self.figure_choice=FigureChoice(self)
+            if self.figure_choice.exec_():
+                self.figure_window=self.panel_editor(choice=self.figure_choice.selection())
+                return self.figure_window
+        except Exception as exc:
+            self.fail(exc)
+
+    def panel_editor(self,*,check=False,choice=None):
         """Hand off aligned whole fields to the separately installed editor."""
         try:
             from qtpy import API_NAME
@@ -457,8 +467,8 @@ class Tasks:
             images,pitch=_panel_inputs(self.fields,channels)
             identities=[(f.condition,f.subject,f.image) for f in self.fields]
             if API_NAME=="PySide6":
-                return open_editor(images,channels,identities,pitch)
-            process=separate_editor(images,channels,identities,pitch,check=check)
+                return open_editor(images,channels,identities,pitch,choice=choice)
+            process=separate_editor(images,channels,identities,pitch,check=check,choice=choice)
             timer=QTimer(self)
             def watch():
                 if process.poll() is not None:

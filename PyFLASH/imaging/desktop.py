@@ -422,7 +422,7 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addWidget(self.table,1)
         layout.addWidget(note("The preview shows up to 500 rows. Export includes every row, label map and analysis setting."))
         layout.addWidget(row(button("Compare groups",self.statistics),button("Build image panels",self.panels)))
-        layout.addWidget(button("Open FigurePanelBuilder editor",self.panel_editor))
+        layout.addWidget(button("Open FigurePanelBuilder editor",self.choose_figure))
         layout.addWidget(button("Save project and Python replay",self.replay))
 
     def message(self,text,error=False):

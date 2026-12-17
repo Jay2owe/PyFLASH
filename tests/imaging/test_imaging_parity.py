@@ -586,8 +586,8 @@ def test_flash_setup(app,tmp_path):
     w.close()
 
 
-def capture(w,name):
-    for width,height in ((810,570),(1200,790)):
+def capture(w,name,sizes=((810,570),(1200,790))):
+    for width,height in sizes:
         w.resize(width,height)
         QTest.qWait(50)
         if name=="linking":
