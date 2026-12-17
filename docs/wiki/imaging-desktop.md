@@ -4,7 +4,7 @@
 
 ## Start with practice data
 
-Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. **Continue** marks the most recent entry. Check the filename and last-opened time to distinguish similar projects. Older entries show **unknown** until you open them again. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to rename it, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to review a folder of images, add individual files or open a CSV sample sheet.
+Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. **Continue** marks the most recent entry. Check the filename and last-opened time to distinguish similar projects. Older entries show **unknown** until you open them again. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to [edit the project](#edit-a-saved-project), rename its label, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to review a folder of images, add individual files or open a CSV sample sheet.
 
 ![FLASH Home with a saved practice project](imaging-assets/flash-home.png)
 
@@ -22,6 +22,18 @@ For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs
 4. Set **Output root** to an existing writable folder. Give the project a new name and choose **Save & Open**. The project contains the selected image data. The original files stay in place.
 
 ![Six fields from four animals with an extra Treatment column](imaging-assets/project-builder.png)
+
+### Edit a saved project
+
+1. In **Recent projects**, right-click the project and choose **Edit project**. **Edit name** only changes the label in this list. If the file moved, use **Locate...** to find it.
+2. Change the animal, hemisphere, group or notes. **Saved** means the frame comes from the project. To choose another frame, add the original image file.
+3. Check **Output root**, give the copy a new name and choose **Save & Open**. Double-click the copy in **Recent projects** to reopen it later.
+
+![Editing the hemisphere and treatment of a saved field alongside five other fields](imaging-assets/edit-project.png)
+
+With the same images, the copy keeps the saved masks, object labels and analysis settings. If you add or remove images, the builder asks before creating a fresh project. **No** returns to editing. **Yes** keeps the selected image data and metadata and leaves out masks, reviewed labels, region sets, landmarks and analysis settings. The original project stays unchanged.
+
+![The edited copy and original project each contain six images, configuration, regions and object labels](imaging-assets/recent-projects.png)
 
 ### Read identifiers from filenames
 
