@@ -116,14 +116,14 @@ class Tasks:
         layout.addWidget(button("Orient, calibrate or prepare images",self.prepare))
 
     def measurement_dialog(self):
-        if self.task.currentIndex()==1:
-            return self.pipeline.focus(1)
+        if self.task.currentIndex() in (1,4):
+            return self.pipeline.focus(self.task.currentIndex())
         from .measurement_settings import MeasurementSettings
         return MeasurementSettings(self,self.task.currentIndex()).exec()
 
     def task_changed(self,*_):
         idx=self.task.currentIndex()
-        self.details.setVisible(idx in (1,2,3))
+        self.details.setVisible(idx in (1,2,3,4))
         self.params.setCurrentIndex(idx)
         self.params.setFixedHeight(self.params.currentWidget().sizeHint().height()+10)
         if self.busy:
@@ -142,7 +142,13 @@ class Tasks:
         from copy import deepcopy
         active=self.region_sets.get(self.fields[0].region,{})
         saved=active.get("lines") if active.get("line_name") else []
-        self.lines=deepcopy(dict(enumerate(opts.get("lines") or saved)))
+        lines=opts.get("lines")
+        self.selected_landmarks=[]
+        if isinstance(lines,dict) and lines:
+            self.landmarks.update(deepcopy(lines))
+            self.selected_landmarks=list(lines)
+            lines=lines[self.selected_landmarks[0]]
+        self.lines=deepcopy(dict(enumerate(lines or saved)))
         self.polygons={i:deepcopy(p[0]) for i,p in enumerate(active.get("polygons",[])) if len(p)==1}
         self.draw.setCurrentIndex(0)
         self.task.setCurrentIndex(kind)
@@ -226,7 +232,12 @@ class Tasks:
         if 4 in active:
             if any(len(self.lines.get(i,[]))<2 for i in range(len(self.fields))):
                 raise ValueError("Draw a reference line for each field first")
-            opts["lines"]=[self.lines[i] for i in range(len(self.fields))]
+            current=[self.lines[i] for i in range(len(self.fields))]
+            if self.selected_landmarks:
+                opts["lines"]={key:self.landmarks[key] for key in self.selected_landmarks}
+                opts["lines"][self.selected_landmarks[0]]=current
+            else:
+                opts["lines"]=current
         return opts
 
     def drawing_mode(self,*_):
@@ -286,6 +297,9 @@ class Tasks:
                 self.fields[self.field.currentIndex()]=select_region(self.current(),self.current().region,points)
             elif len(points)<2:
                 raise ValueError("Pick at least two points")
+            if self.drawing==2 and self.selected_landmarks:
+                from copy import deepcopy
+                self.landmarks[self.selected_landmarks[0]]=deepcopy([self.lines[i] for i in range(len(self.fields))])
             self.draw.setCurrentIndex(0)
             self.invalidate()
             self.message("Selection saved for this field. Check the other fields before measuring.")
@@ -349,17 +363,26 @@ class Tasks:
                     return deconvolve(f,detection,gaussian_psf(values,f.spacing_um),iterations=n)
                 if choice.startswith("Unmix"):
                     return unmix(f,[detection,signal],np.array(values).reshape(2,2))
-                if any(self.lines.values()):
-                    raise ValueError("Orient images before drawing reference lines")
                 return orient(f,turns=int(choice=="Rotate left"),flip_x=choice.startswith("Mirror"))
             prepared=[apply(f) for f in self.fields]
             history=dict(previous=self.provenance,operation=choice,detection=detection,signal=signal,**options)
             cfg=self.project().settings
             sets=self.region_sets
-            if sets and choice.startswith(("Rotate","Mirror")):
-                from .region_dialog import transform_sets
-                sets=transform_sets(sets,self.fields,choice.startswith("Rotate"))
             from copy import deepcopy
+            landmarks=self.landmarks
+            lines=deepcopy(self.lines)
+            if choice.startswith(("Rotate","Mirror")):
+                from .region_dialog import transform_sets,transform_lines
+                rotate=choice.startswith("Rotate")
+                sets=transform_sets(sets,self.fields,rotate)
+                landmarks={k:transform_lines(paths,self.fields,rotate) for k,paths in landmarks.items()}
+                current=transform_lines([lines.get(i,[]) for i in range(len(self.fields))],self.fields,rotate)
+                lines={i:points for i,points in enumerate(current) if points}
+                selected=cfg.get("measurements",{}).get("lines")
+                if selected:
+                    cfg["measurements"]["lines"]=({k:transform_lines(paths,self.fields,rotate)
+                                                  for k,paths in selected.items()} if isinstance(selected,dict)
+                                                 else current)
             config=deepcopy(self.configuration)
             intensity=deepcopy(self.intensity_settings)
             added=[k for k in prepared[0].channels if k not in self.fields[0].channels]
@@ -372,7 +395,9 @@ class Tasks:
                     intensity["channels"].append(default_channel())
             if intensity and choice.startswith("Restore"):
                 intensity["restored"][str(self.detection.currentIndex())]=len(prepared[0].channels)-1
-            self.load(Project(prepared,cfg,history,config,sets,intensity),"Prepared fields")
+            self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks),"Prepared fields")
+            self.lines=lines
+            self.render()
             self.message("Inspect the channels and choose which to measure.")
         except Exception as e:
             self.fail(e)

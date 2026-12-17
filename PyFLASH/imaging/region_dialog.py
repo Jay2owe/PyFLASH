@@ -16,6 +16,14 @@ def dimensions(f):
     return next(iter(f.channels.values())).shape[-2:]
 
 
+def transform_lines(lines,fields,rotate):
+    paths=[]
+    for field,line in zip(fields,lines,strict=True):
+        width=dimensions(field)[1]
+        paths.append([[y,width-1-x] if rotate else [width-1-x,y] for x,y in line])
+    return paths
+
+
 def transform_sets(sets,fields,rotate):
     result=deepcopy(sets)
     for group in result.values():
@@ -329,8 +337,9 @@ class Regions(W.QDialog):
         w.fields=fields
         w.polygons={i:p[0] for i,p in enumerate(group["polygons"]) if len(p)==1}
         if self.draw_line.isChecked():
+            w.selected_landmarks=[]
             w.lines=deepcopy(dict(enumerate(self.lines)))
-        elif w.region_sets.get(self.previous_region,{}).get("line_name"):
+        elif not w.selected_landmarks and w.region_sets.get(self.previous_region,{}).get("line_name"):
             w.lines={}
         w.invalidate()
         w.message(f"Using {self.key} across {len(fields)} images. Save the project to keep the set.")

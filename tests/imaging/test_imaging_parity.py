@@ -332,6 +332,82 @@ def test_intensity_preparation(app,tmp_path,monkeypatch):
     w.close()
 
 
+def test_landmark_dialog(app,tmp_path,monkeypatch):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+
+    def open_lines():
+        b=next(b for b in w.pipeline.findChildren(W.QPushButton)
+               if b.accessibleName()=="Line Distance Analysis settings")
+        QTest.mouseClick(b,Q.Qt.LeftButton)
+        app.processEvents()
+        return w.pipeline.dialog
+
+    def draw(d,x):
+        click(d,"Next")
+        click(d,"Next")
+        assert d.pages.currentIndex()==1 and "distinct" in d.error.text()
+        for i in range(len(w.fields)):
+            for y in (1,36,77):
+                pos=d.canvas.mapFromScene(x+.5,y+.5)
+                QTest.mouseClick(d.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+            assert d.points[i]==[[x,1],[x,36],[x,77]]
+            if i==0 and x==40:
+                capture(d,"line-trace")
+            click(d,"Next")
+        assert d.pages.currentIndex()==2
+
+    d=open_lines()
+    draw(d,40)
+    click(d,"Back")
+    assert d.points[-1]==[[40,1],[40,36],[40,77]]
+    click(d,"Next")
+    click(d,"Cancel")
+    assert not w.landmarks and w.pipeline.selected()=={0}
+    d=open_lines()
+    draw(d,40)
+    click(d,"Apply")
+    assert w.pipeline.selected()=={0,4}
+    d=open_lines()
+    d.new.setChecked(True)
+    d.landmark.setCurrentText("Custom")
+    d.custom.setText("Tissue border")
+    capture(d,"line-settings")
+    draw(d,50)
+    click(d,"Apply")
+    w.pipeline.run()
+    assert w.run_result is not None,w.status.text()
+    table=w.run_result.tables["line_distance"]
+    assert len(table)==34
+    assert set(table.Landmark)=={"Ventricle wall","Tissue border"}
+    first=table[(table.AnimalName=="01")&(table.Label==1)]
+    assert first.Distance.tolist()==pytest.approx([9.,14.])
+    assert first.Unit.tolist()==["um","um"]
+    w.goto(0)
+    w.show_pipeline(True)
+    d=open_lines()
+    d.checks["Ventricle wall"].setChecked(False)
+    click(d,"Next")
+    click(d,"Apply")
+    path=w.project().save(tmp_path/"landmarks.pyflash")
+    w.load(Project.load(path),"Reopened")
+    assert w.selected_landmarks==["Tissue border"]
+    assert len(w.landmarks)==2
+    before=w.project().run().tables["line_distance"]
+    assert len(before)==17
+    monkeypatch.setattr(W.QInputDialog,"getItem",lambda *a:("Rotate left",True))
+    w.prepare()
+    assert w.landmarks["Tissue border"][0][0]==[1,45]
+    assert w.landmarks["Ventricle wall"][0][0]==[1,55]
+    after=w.project().run().tables["line_distance"]
+    assert np.allclose(sorted(after.Distance),sorted(before.Distance))
+    w.close()
+
+
 def test_setup_score():
     from PyFLASH.imaging.setup_dialog import brightness
     a=np.zeros((11,10,15))

@@ -146,6 +146,24 @@ def exercise(module):
                 assert len(measured.tables["planes"])==24
                 assert measured.tables["intensity_spatial"].shape[0]>0
                 assert measured.fields.Count.tolist()==[1]*6
+                workspace.goto(0)
+                workspace.show_pipeline(True)
+                click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
+                           if b.accessibleName()=="Line Distance Analysis settings"))
+                d=workspace.pipeline.dialog
+                d.source.setCurrentIndex(1)
+                click(d.next)
+                for i in range(6):
+                    for y in (1,77):
+                        QTest.mouseClick(d.canvas.viewport(),C.Qt.LeftButton,
+                                         pos=d.canvas.mapFromScene(40.5,y+.5))
+                    if i==0:
+                        capture(d,"installed-landmark")
+                    click(d.next)
+                click(d.next)
+                assert workspace.selected_landmarks==["Ventricle wall"]
+                data=workspace.project().run().tables["line_distance"]
+                assert len(data)==6 and (data.Distance==9).all()
                 w.workspace.close()
             w.close()
             checked.append(True)

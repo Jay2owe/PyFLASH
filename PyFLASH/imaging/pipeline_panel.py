@@ -144,11 +144,16 @@ class Pipeline(W.QFrame):
         w=self.workspace
         with Q.QSignalBlocker(w.task):
             w.task.setCurrentIndex(index)
-        w.details.setVisible(index in (1,2,3))
+        w.details.setVisible(index in (1,2,3,4))
         w.params.setCurrentIndex(index)
         w.params.setFixedHeight(w.params.currentWidget().sizeHint().height()+10)
 
     def focus(self,index):
+        if index==4:
+            from .line_dialog import LineDialog
+            self.dialog=LineDialog(self.workspace)
+            self.dialog.open()
+            return
         if index==1:
             from .intensity_dialog import IntensityDialog
             w=self.workspace

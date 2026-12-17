@@ -31,6 +31,7 @@ class Project:
     configuration: dict | None = None
     region_sets: dict | None = None
     intensity: dict | None = None
+    landmarks: dict | None = None
 
     def scoped_fields(self):
         """Intersect each region with its selected planes, retaining source coordinates."""
@@ -104,7 +105,7 @@ class Project:
         return Project([replace(f,labels=edits.get(f.key,results.segmentation[f.key].labels).copy())
                         for f in self.fields],dict(signal=self.settings.get("signal","Signal"),method="labels",
                         detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
-                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity)
+                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity,self.landmarks)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -117,7 +118,7 @@ class Project:
         settings=self.settings.copy()
         macro=settings.pop("macro",None)
         records=[]
-        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets, intensity=self.intensity,
+        meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets, intensity=self.intensity, landmarks=self.landmarks,
                   macro=(macro if macro is not None else Macro()).to_dict(resolved=True))
         dest.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -166,7 +167,7 @@ class Project:
                 channels={name:read(ref) for name,ref in record.pop("channels").items()}
                 fields.append(Field(channels=channels,labels=read(record.pop("labels")),
                                     roi=read(record.pop("roi")),**record))
-            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"))
+            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"),meta.get("landmarks"))
 
     @staticmethod
     def replay_script(path):

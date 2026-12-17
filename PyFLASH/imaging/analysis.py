@@ -38,7 +38,11 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
     fields=[fields] if isinstance(fields,Field) else list(fields)
     if list(result.segmentation)!=[f.key for f in fields]:
         raise ValueError("Supply the original fields in the same order")
-    if lines is not None and len(lines)!=len(fields):
+    named=isinstance(lines,dict)
+    paths_by_name=lines if named else {} if lines is None else {None:lines}
+    if named and (not lines or any(not isinstance(k,str) or not k.strip() for k in lines)):
+        raise ValueError("Give each line set a name")
+    if any(len(paths)!=len(fields) for paths in paths_by_name.values()):
         raise ValueError("Supply one reference line per field")
     if planes:
         extra["planes"].append(measure_intensity(fields))
@@ -61,8 +65,11 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False):
             add("profiles",p.profiles)
             add("profile_metrics",p.objects)
             add("profile_means",p.aggregate)
-        if lines is not None:
-            add("line_distance",line_distance(seg,lines[index]))
+        for landmark,paths in paths_by_name.items():
+            distances=line_distance(seg,paths[index])
+            if named:
+                distances.insert(0,"Landmark",landmark)
+            add("line_distance",distances)
         if spatial is not None:
             opts=dict(spatial)
             from .method_catalog import METHODS,CURVES,outputs

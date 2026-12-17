@@ -62,6 +62,18 @@ Use **Settings...** beside an analysis to change its controls. The profile and s
 
 To restrict measurement, select **Draw region**, click the polygon vertices and press **Finish**. A gold outline marks the boundary. Use **Undo point** to correct it. With drawing mode selected, **Clear** removes the current selection. **Open ROI** reads an ImageJ region. **Save ROI** writes a newly drawn polygon.
 
+## Measure distances to landmarks
+
+In **Pipeline**, open **Settings...** beside **Line Distance Analysis**. Choose a landmark or **Custom**, then name your line. If you already drew a line while selecting a region, tick its name to reuse it. You can also tick **Draw New Line Set** to compare several landmarks.
+
+![Choosing a second landmark in addition to a saved line](imaging-assets/line-settings.png)
+
+Select the drawing channel. **Full image** projects the maximum intensity across all slices. **Selected z-slices** limits the projection to the range chosen in setup. Choose **Next** and click at least two distinct points along the boundary on each image. **Back** preserves the points while you check a previous field.
+
+![A reference line between two practice objects](imaging-assets/line-trace.png)
+
+Choose **Apply** and then **Run**. In **Results → Line_distance**, each object has one row per selected landmark. With the full practice images and two line sets you should see 34 rows for 17 objects. **Distance** is the shortest distance in the image plane from the object centre to the line. **AlongLine** measures from the first point to the nearest point on the line. **Unit** indicates micrometres or pixels. **NearestX** and **NearestY** give pixel coordinates.
+
 ## Measure fluorescence inside a channel mask
 
 Start with the practice images and [draw a region on each image](#draw-a-region-on-each-image). Save sets called **Left** and **Right** to compare two areas. To measure whole images instead, turn off **ROI Analysis** and skip the shared mask.
