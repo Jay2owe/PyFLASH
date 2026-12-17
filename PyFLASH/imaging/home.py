@@ -76,6 +76,7 @@ class Home(W.QWidget):
         start.addSpacing(16)
         start.addWidget(button("+ New project",self.create,True))
         start.addWidget(button("Use practice images",lambda:self.enter(None,None)))
+        start.addWidget(button("Profile individual images...",self.profile_images))
         start.addWidget(button("Profile a folder batch...",self.profile_folder))
         start.addStretch()
         self.status=note("")
@@ -86,15 +87,23 @@ class Home(W.QWidget):
         root.addLayout(bottom)
         self.refresh()
 
+    def profile_images(self):
+        from .profile_images import ProfileImages
+        self.images=ProfileImages(self)
+        self.open_profiles(self.images)
+
     def profile_folder(self):
         from .profile_batch import FolderBatch
         self.batch=FolderBatch(self)
+        self.open_profiles(self.batch)
+
+    def open_profiles(self,dialog):
         def show_results():
-            self.workspace=self.batch.workspace
+            self.workspace=dialog.workspace
             self.workspace.show()
             self.hide()
-        self.batch.accepted.connect(show_results)
-        self.batch.open()
+        dialog.accepted.connect(show_results)
+        dialog.open()
 
     def refresh(self):
         self.list.clear()

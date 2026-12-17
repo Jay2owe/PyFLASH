@@ -139,6 +139,70 @@ def test_multifield_classes_and_map_export(tmp_path):
     assert not run_pipeline(fields,measurements={"profiles":opts}).overlays
 
 
+def test_individual_profiles(tmp_path,monkeypatch):
+    import tifffile
+    from roifile import ImagejRoi, ROI_TYPE
+    from zipfile import ZipFile
+    from PyFLASH.imaging.home import Home
+    from PyFLASH.imaging.fields import demo_data
+    from PyFLASH.imaging.project import Project
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("PyFLASH.imaging.home.recent",lambda:[])
+    app=W.QApplication.instance() or W.QApplication([])
+    f=demo_data(labelled=True)[0]
+    for name,a in [("Labels",f.labels),*f.channels.items()]:
+        tifffile.imwrite(name+".tif",a,photometric="minisblack",metadata={"axes":"ZYX"})
+    with ZipFile("Cells.zip","w") as z:
+        for x in (22,66):
+            roi=ImagejRoi(roitype=ROI_TYPE.OVAL,left=x-8,right=x+9,top=14,bottom=31)
+            z.writestr(f"Cell{x}.roi",roi.tobytes())
+    roi=ImagejRoi(roitype=ROI_TYPE.RECT,left=65,right=68,top=21,bottom=24,z_position=3)
+    Path("Right.roi").write_bytes(roi.tobytes())
+    for use_roi in (True,False):
+        home=Home()
+        home.show()
+        app.processEvents()
+        click(home,"Profile individual images...")
+        d=home.images
+        click(d,"Profile settings...")
+        assert "Raw 1" in d.message.text()
+        d.source.setCurrentIndex(int(use_roi))
+        assert d.label_row.isEnabled()!=use_roi and d.roi_row.isEnabled()==use_roi
+        for name,path in (("Object ROI set" if use_roi else "Label image","Cells.zip" if use_roi else "Labels.tif"),
+                          ("Region ROI set (optional)","Right.roi"),("Raw 1","Signal.tif"),("Raw 2","Nuclei.tif")):
+            d.paths[name].setText(path)
+        assert not d.message.text()
+        if use_roi:
+            click(d,d.save)
+            d.output.setText("Results")
+            capture(d,"profile-rois")
+        else:
+            capture(d,"profile-labels")
+        def apply():
+            dialog=app.activeModalWidget()
+            if isinstance(dialog,MeasurementSettings):
+                dialog.confirm.click()
+                if dialog.isVisible():
+                    dialog.reject()
+        Q.QTimer.singleShot(50,apply)
+        click(d,"Profile settings...")
+        assert not home.isVisible(),d.message.text()
+        w=home.workspace
+        assert w.run_result.objects.Label.tolist()==[2]
+        assert w.run_result.objects.Voxels.iloc[0]>100
+        assert w.run_result.tables["profiles"].Label.unique().tolist()==[2]
+        assert w.table_name.currentText()=="Profiles"
+        if use_roi:
+            assert Path("Results/profiles.csv").is_file()
+            capture(w,"profile-selected")
+            saved=w.project().save(tmp_path/"Selected.pyflash")
+            assert Project.load(saved).run().objects.Label.tolist()==[2]
+        else:
+            assert {p.name for p in tmp_path.iterdir() if p.is_dir()}=={"Results"}
+        w.close()
+        home.close()
+
+
 def test_folder_download(tmp_path):
     import zipfile
     from PyFLASH.imaging.profile_batch import LABEL,RAW,pair_files,batch_project

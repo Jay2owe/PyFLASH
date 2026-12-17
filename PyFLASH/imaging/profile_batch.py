@@ -49,37 +49,69 @@ def pair_files(specs,recursive=False):
     return {key:[index[key] for index in indexes] for key in sorted(indexes[0])}
 
 
-def batch_project(pairs,names):
-    fields=[]
-    for key,paths in pairs.items():
-        channels={}
-        spacing=None
-        for i,path in enumerate(paths):
-            try:
-                field=read_tiff(path,subject=key,condition="Folder batch",channels=["image"])
-            except Exception as exc:
-                raise ValueError(f"{path.name}: {exc}") from exc
-            if field.spacing_um:
-                if spacing and (len(spacing)!=len(field.spacing_um) or
-                                not np.allclose(spacing,field.spacing_um)):
-                    raise ValueError(f"{key}: pixel spacing differs across images.")
-                spacing=field.spacing_um
-            pixels=field.channels["image"]
-            if i==0:
-                labels=pixels
-                # ImageJ also writes label images as 32-bit floating point TIFFs.
-                if pixels.dtype.kind=="f":
-                    if pixels.min()<0 or pixels.max()>2147483647 or np.any(pixels!=np.floor(pixels)):
-                        raise ValueError(f"{path.name}: use whole nonnegative object identifiers.")
-                    labels=pixels.astype(np.int32)
-            else:
-                channels[names[i-1]]=pixels
+def profile_field(key,paths,names,condition,object_rois=False,region=None):
+    from .profile_roi import roi_map,select_centres
+    channels={}
+    spacing=None
+    for i,path in enumerate(paths):
+        if i==0 and object_rois:
+            continue
         try:
-            fields.append(Field(key,key,"Folder batch",channels,labels=labels,spacing_um=spacing))
-        except ValueError as exc:
-            raise ValueError(f"{key}: {exc}") from exc
+            field=read_tiff(path,subject=key,condition=condition,channels=["image"])
+        except Exception as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
+        if field.spacing_um:
+            if spacing and (len(spacing)!=len(field.spacing_um) or not np.allclose(spacing,field.spacing_um)):
+                raise ValueError(f"{key}: pixel spacing differs across images.")
+            spacing=field.spacing_um
+        pixels=field.channels["image"]
+        if i==0:
+            labels=pixels
+            if pixels.dtype.kind=="f":
+                if pixels.min()<0 or pixels.max()>2147483647 or np.any(pixels!=np.floor(pixels)):
+                    raise ValueError(f"{path.name}: use whole nonnegative object identifiers.")
+                labels=pixels.astype(np.int32)
+        else:
+            channels[names[i-1]]=pixels
+    if object_rois:
+        labels=roi_map(paths[0],channels[names[0]].shape)
+    if region:
+        labels=select_centres(labels,region)
+        if not np.any(labels):
+            raise ValueError("No object centres fall inside the selected region. Check its slice and position.")
+    try:
+        return Field(key,key,condition,channels,labels=labels,spacing_um=spacing)
+    except ValueError as exc:
+        raise ValueError(f"{key}: {exc}") from exc
+
+
+def profile_project(fields,names):
     return Project(fields,dict(method="labels",signal=names[0],
                                measurements=dict(profiles=dict(channels=names,curve_bins=50,glcm=False))))
+
+
+def batch_project(pairs,names):
+    return profile_project([profile_field(key,paths,names,"Folder batch") for key,paths in pairs.items()],names)
+
+
+def run_profiles(dialog,w,out,caption):
+    from .measurement_settings import MeasurementSettings
+    settings=MeasurementSettings(w,2)
+    settings.setParent(dialog,settings.windowFlags())
+    settings.confirm.setText(caption)
+    if not settings.exec():
+        return False
+    w.measure()
+    if w.run_result is None:
+        raise ValueError(w.status.text())
+    if out is not None:
+        w.run_result.export(out)
+    w.table_name.setCurrentText("Profiles")
+    w.goto(4)
+    if out is not None:
+        w.message(f"Saved results in {out.name}")
+        w.status.setToolTip(str(out))
+    return True
 
 
 class FolderBatch(W.QDialog):
@@ -196,7 +228,6 @@ class FolderBatch(W.QDialog):
 
     def advance(self):
         from .desktop import Workspace
-        from .measurement_settings import MeasurementSettings
         from .recipes import check_destination
         try:
             if not self.pages.currentIndex():
@@ -215,21 +246,8 @@ class FolderBatch(W.QDialog):
                     self.workspace.deleteLater()
                     self.workspace=None
                     raise
-            w=self.workspace
-            settings=MeasurementSettings(w,2)
-            settings.setParent(self,settings.windowFlags())
-            settings.confirm.setText("Run batch")
-            if not settings.exec():
-                return
-            w.measure()
-            if w.run_result is None:
-                raise ValueError(w.status.text())
-            w.run_result.export(out)
-            w.table_name.setCurrentText("Profiles")
-            w.goto(4)
-            w.message(f"Saved batch results in {out.name}")
-            w.status.setToolTip(str(out))
-            self.accept()
+            if run_profiles(self,self.workspace,out,"Run batch"):
+                self.accept()
         except Exception as exc:
             self.message.setText(str(exc))
 
