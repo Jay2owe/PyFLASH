@@ -60,7 +60,27 @@ def exercise(module):
                 capture(w,"installed-chooser")
                 click(w.steps[3])
                 ready(w)
+                name,(x,y,right,bottom)=w.preview.panels[1]
+                centre=w.preview.mapFromScene(C.QPointF((x+right)/2,(y+bottom)/2))
+                QTest.mouseMove(w.preview.viewport(),centre)
+                app.processEvents()
+                assert w.preview.turns.isVisible()
                 capture(w,"installed-layout")
+                click(next(b for b in w.preview.turns.findChildren(W.QPushButton)
+                           if b.toolTip()=="Rotate right"))
+                ready(w)
+                assert w.result.settings["orientations"][name]=="rotate-right"
+                click(w.steps[4])
+                ready(w)
+                w.resize(895,615)
+                folder=Path(tmp)/"Demo figure"
+                w.destination.setText(str(folder))
+                click(w.inline_build)
+                ready(w)
+                assert (folder/"figure.png").is_file() and w.open_output.isEnabled()
+                assert "figure.png" in w.export_log.toPlainText()
+                assert not w.pages.widget(4).verticalScrollBar().maximum()
+                capture(w,"installed-export")
             elif module=="MacroBuilder":
                 assert w.windowTitle()=="Macro Builder"
                 click(w.tiles[1])
