@@ -173,6 +173,33 @@ In **Pipeline → Make Presentation Images**, select a field at the bottom and c
 
 Under **Advanced**, enter channel numbers such as `1-2 1-3` for two extra merges of a three-channel image. Background subtraction operates on corresponding planes before projection. For an overview, tick **Create overview tile**, drag channels into order and group by animal or condition. Choose a scale bar shorter than the field width, or turn it off for uncalibrated images.
 
+## Correct channel bleed-through
+
+Choose **Orient, calibrate or prepare images** → **Spectral Decontamination (Experimental)**. This tool estimates how much of the target signal can be explained by other channels. A real structure visible in both channels can also be removed. Check the corrected images against independent controls before interpreting a change in signal.
+
+1. On the practice images choose **Cleaned image**, set **Target channel** to **Signal** and tick **Nuclei** under **Bleed-through**. The practice images illustrate the controls. They contain overlapping objects by design.
+2. Use the workspace conditions, with A as control and B as experimental for this exercise. The assignments here describe the spectral analysis. The original project labels are preserved.
+3. Choose **Basic** under **Correction stack**. It estimates a linear correction using quiet pixels, thresholds the corrected signal and filters objects by size. For this example set **Subtraction strength** to **0.25** and **Mask threshold percentile** to **98**. At full strength the overlapping practice signals cancel out. Choose **Next**.
+
+![Selecting the target and bleed-through channels](imaging-assets/spectral-setup.png)
+
+![The ordered steps and settings for the Basic preset](imaging-assets/spectral-stack.png)
+
+4. Clear **Open the parameter sweep grid** for a single run. To compare settings instead, leave the grid enabled and click a corrected image to take its settings forward. Choose **Next**. Compare the target, contaminant and corrected previews across conditions. If the correction removes structures you expected to retain, use **Back** to revisit the settings.
+5. Choose **Run spectral batch** to review measurements. Enter a new run folder to write separate results or leave it blank to keep them in the project. **Apply** adds **Signal cleaned** beside the raw channels. Choose this new channel for subsequent measurements.
+
+![Comparing raw and corrected channels before applying](imaging-assets/spectral-preview.png)
+
+![Reviewing per-field measurements before applying](imaging-assets/spectral-results.png)
+
+**Cleaned mask** adds a binary channel. **Measure only** keeps the field measurements without adding an image. **Score objects** needs existing labels and produces one score per object.
+
+After **Measure all fields**, select **Spectral_fields** in Results. Compare `raw_mean` and `corrected_mean` for the same field. With object scoring, open **Spectral_objects** for `Score`, `Keep` and `Reasons`. These tables describe the latest preparation, before subsequent region or slice restrictions. Saving the project preserves them.
+
+For field F1 of subject 01, the mean falls from 5.67 to 4.06. The green overlay marks the voxels that passed the mask. The fraction marked positive is about 0.0255 (2.55%). A zero threshold with 100% positive voxels can indicate an empty corrected image. Inspect the corrected intensities before using the mask.
+
+![Reading the spectral measurements in Results](imaging-assets/spectral-table.png)
+
 ## Compare deconvolution settings
 
 Deconvolution uses a model of how a point of light spreads across pixels to estimate a restored image. PyFLASH runs Richardson–Lucy restoration. The following example uses synthetic data to show how the settings affect the result. For real images use your acquisition metadata.

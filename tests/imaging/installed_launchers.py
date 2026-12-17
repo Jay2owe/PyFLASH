@@ -144,6 +144,64 @@ def exercise(module):
                     raise error[0]
                 assert steps==["operation","preview"]
                 assert "Signal restored" not in workspace.fields[0].channels
+                def choose_spectral():
+                    d=app.activeModalWidget()
+                    try:
+                        d.setTextValue("Spectral Decontamination (Experimental)")
+                        C.QTimer.singleShot(50,review_spectral)
+                        d.accept()
+                    except BaseException as exc:
+                        error.append(exc)
+                        if d:
+                            d.reject()
+                def review_spectral():
+                    d=app.activeModalWidget()
+                    try:
+                        d.target.setCurrentText("Signal")
+                        d.roles["bleed","Nuclei"].setChecked(True)
+                        capture(d,"installed-spectral")
+                        click(d.next)
+                        assert d.page=="Conditions",d.status.text()
+                        click(d.next)
+                        assert d.page=="Correction stack",d.status.text()
+                        d.preset.setCurrentText("Basic")
+                        d.numbers["strength"].setValue(.25)
+                        d.numbers["mask_percentile"].setValue(98)
+                        capture(d,"installed-spectral-stack")
+                        click(d.next)
+                        d.sweep.setChecked(False)
+                        click(d.next)
+                        deadline=time.monotonic()+20
+                        while not d.next.isEnabled():
+                            app.processEvents()
+                            time.sleep(.01)
+                            assert time.monotonic()<deadline
+                        assert d.page=="Preview",d.status.text()
+                        capture(d,"installed-spectral-preview")
+                        click(d.next)
+                        assert d.page=="Run",d.status.text()
+                        capture(d,"installed-spectral-results")
+                        click(d.next)
+                    except BaseException as exc:
+                        error.append(exc)
+                        if d:
+                            d.reject()
+                C.QTimer.singleShot(50,choose_spectral)
+                workspace.prepare()
+                if error:
+                    raise error[0]
+                assert len(workspace.project().spectral_tables()["spectral_fields"])==6
+                assert "Signal cleaned" in workspace.fields[0].channels
+                workspace.measure()
+                workspace.goto(4)
+                workspace.table_name.setCurrentText("Spectral_fields")
+                assert workspace.table_name.currentText()=="Spectral_fields"
+                assert workspace.table.rowCount()==6
+                table=workspace.project().spectral_tables()["spectral_fields"]
+                assert (table["corrected_mean"]>0).all()
+                assert table["positive_fraction"].between(.00001,.99999).all()
+                capture(workspace,"installed-spectral-table")
+                workspace.load_demo()
                 workspace.show_pipeline(True)
                 capture(workspace,"installed-pipeline")
                 click(next(b for b in workspace.pipeline.findChildren(W.QPushButton)
