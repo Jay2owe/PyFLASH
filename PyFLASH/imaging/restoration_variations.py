@@ -5,6 +5,7 @@ from qtpy import QtCore as C, QtWidgets as W, QtGui as G
 
 from .editor import button, note, row
 from .restoration_dialog import restore, GAUSSIAN, MODELS
+from .restoration_algorithms import ALGORITHMS, ENGINES, REFLECT, RL, ITERATIVE, REGULARIZED
 
 
 class GridWorker(C.QThread):
@@ -21,7 +22,7 @@ class GridWorker(C.QThread):
             for cfg in self.plans:
                 if self.isInterruptionRequested():
                     return
-                data=restore(self.field,self.channel,cfg).channels[self.channel+" restored"]
+                data=restore(self.field,self.channel,cfg,self.isInterruptionRequested).channels[self.channel+" restored"]
                 self.outputs.append(data.astype(np.float32))
                 self.progress.emit(len(self.outputs))
         except Exception as exc:
@@ -59,6 +60,18 @@ class Variations(W.QDialog):
         for index,box in enumerate(self.choices):
             box.setChecked(index==owner.model.currentIndex())
         layout.addWidget(row(self.models,*self.choices))
+        self.engines=W.QCheckBox("Engine")
+        self.engine_choices=[W.QCheckBox(text) for text in ENGINES]
+        self.algorithms=W.QCheckBox("Algorithm")
+        self.algorithm_choices=[W.QCheckBox(text) for text in ALGORITHMS]
+        for toggle,choices,current in ((self.engines,self.engine_choices,owner.engine),
+                                       (self.algorithms,self.algorithm_choices,owner.algorithm)):
+            for box in choices:
+                box.setChecked(box.text()==current.currentText())
+            layout.addWidget(row(toggle,*choices))
+        self.regularization=W.QCheckBox("Regularization")
+        self.strengths=W.QLineEdit("0.001, 0.01, 0.05")
+        layout.addWidget(row(self.regularization,self.strengths))
         self.info=note("")
         layout.addWidget(self.info)
         self.grid=W.QListWidget()
@@ -66,7 +79,7 @@ class Variations(W.QDialog):
         self.grid.setMovement(W.QListView.Static)
         self.grid.setResizeMode(W.QListView.Adjust)
         self.grid.setIconSize(C.QSize(224,142))
-        self.grid.setGridSize(C.QSize(246,197))
+        self.grid.setGridSize(C.QSize(246,214))
         self.grid.itemClicked.connect(self.choose)
         layout.addWidget(self.grid,1)
         self.slider=W.QSlider(C.Qt.Horizontal)
@@ -80,7 +93,10 @@ class Variations(W.QDialog):
         self.progress.hide()
         layout.addWidget(self.progress)
         self.values.textChanged.connect(self.update_plan)
-        for box in [self.iterations,self.models,*self.choices]:
+        self.strengths.textChanged.connect(self.update_plan)
+        self.checks=[self.iterations,self.models,*self.choices,self.engines,*self.engine_choices,
+                     self.algorithms,*self.algorithm_choices,self.regularization]
+        for box in self.checks:
             box.toggled.connect(self.update_plan)
         self.update_plan()
 
@@ -88,8 +104,11 @@ class Variations(W.QDialog):
         self.outputs=[]
         self.grid.clear()
         self.values.setEnabled(self.iterations.isChecked())
-        for box in self.choices:
-            box.setEnabled(self.models.isChecked())
+        self.strengths.setEnabled(self.regularization.isChecked())
+        for toggle,boxes in ((self.models,self.choices),(self.engines,self.engine_choices),
+                             (self.algorithms,self.algorithm_choices)):
+            for box in boxes:
+                box.setEnabled(toggle.isChecked())
         try:
             if self.iterations.isChecked():
                 counts=list(dict.fromkeys(int(x.strip()) for x in self.values.text().split(",")))
@@ -102,12 +121,38 @@ class Variations(W.QDialog):
             self.generate.setEnabled(False)
             return
         indexes=[i for i,box in enumerate(self.choices) if box.isChecked()] if self.models.isChecked() else [self.owner.model.currentIndex()]
-        count=len(indexes)*len(counts)
-        self.generate.setEnabled(1<=count<=400)
-        if not 1<=count<=400:
-            self.info.setText("Select at least one model and at most 400 combinations.")
+        try:
+            weights=(list(dict.fromkeys(float(t.strip()) for t in self.strengths.text().split(",")))
+                     if self.regularization.isChecked() else [self.owner.regularization.value()])
+            if not all(0<=v<=.1 for v in weights):
+                raise ValueError()
+        except ValueError:
+            self.info.setText("Enter regularization values from 0 to 0.1.")
+            self.generate.setEnabled(False)
             return
-        self.plans=[self.owner.parameters(index)|dict(iterations=n) for index in indexes for n in counts]
+        def selected(toggle,boxes,current):
+            return [box.text() for box in boxes if box.isChecked()] if toggle.isChecked() else [current.currentText()]
+        self.plans=[]
+        for engine in selected(self.engines,self.engine_choices,self.owner.engine):
+            for algorithm in selected(self.algorithms,self.algorithm_choices,self.owner.algorithm):
+                if engine==REFLECT and algorithm!=RL:
+                    continue
+                ns=counts if algorithm in ITERATIVE else [self.owner.iterations.value()]
+                strengths=weights if algorithm in REGULARIZED else [self.owner.regularization.value()]
+                if len(self.plans)+len(ns)*len(strengths)*len(indexes)>400:
+                    self.info.setText("Select at most 400 combinations.")
+                    self.generate.setEnabled(False)
+                    return
+                for index in indexes:
+                    for n in ns:
+                        for value in strengths:
+                            self.plans.append(dict(self.owner.parameters(index),engine=engine,algorithm=algorithm,
+                                                   iterations=n,regularization=value))
+        count=len(self.plans)
+        self.generate.setEnabled(count>0)
+        if count==0:
+            self.info.setText("Select compatible options. Only Richardson-Lucy supports reflected edges.")
+            return
         self.info.setText(f"{count} variations · centre crop {' × '.join(map(str,self.raw.shape))} · shared raw intensity range")
         self.draw()
 
@@ -118,7 +163,7 @@ class Variations(W.QDialog):
         self.progress.setRange(0,len(self.plans))
         self.progress.setValue(0)
         self.progress.show()
-        for w in [self.models,*self.choices,self.iterations,self.values,self.generate]:
+        for w in [*self.checks,self.values,self.strengths,self.generate]:
             w.setEnabled(False)
         self.worker=GridWorker(self,self.field,self.channel,self.plans)
         self.worker.progress.connect(self.progress.setValue)
@@ -129,8 +174,8 @@ class Variations(W.QDialog):
         job,self.worker=self.worker,None
         job.deleteLater()
         self.progress.hide()
-        self.models.setEnabled(True)
-        self.iterations.setEnabled(True)
+        for w in self.checks:
+            w.setEnabled(True)
         self.update_plan()
         if self.stopping or job.error:
             self.info.setText(job.error or "Cancelled. Settings are unchanged.")
@@ -150,7 +195,15 @@ class Variations(W.QDialog):
             icon=G.QIcon(pix)
             icon.addPixmap(pix,G.QIcon.Selected)
             cfg=self.plans[i-1] if i else None
-            label=f"{cfg['model']}\n{cfg['iterations']} iterations" if cfg else "Raw"
+            label="Raw"
+            if cfg:
+                edge="reflected" if cfg["engine"]==REFLECT else "Fourier"
+                desc=[]
+                if cfg["algorithm"] in ITERATIVE:
+                    desc.append(f"{cfg['iterations']} iterations")
+                if cfg["algorithm"] in REGULARIZED:
+                    desc.append(f"reg. {cfg['regularization']:g}")
+                label=f"{cfg['model']}\n{cfg['algorithm']} ({edge})\n"+", ".join(desc)
             item=W.QListWidgetItem(icon,label)
             item.setData(C.Qt.UserRole,i-1)
             self.grid.addItem(item)
