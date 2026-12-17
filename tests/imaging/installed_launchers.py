@@ -248,6 +248,7 @@ def exercise(module):
                         d.channel.setCurrentText("Signal")
                         d.model.setCurrentIndex(2)
                         d.iterations.setValue(2)
+                        click(d.match_flash)
                         d.optical["width"].setValue(13)
                         d.optical["depth"].setValue(7)
                         d.scope.setCurrentText("Confocal")

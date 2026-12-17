@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 
-def reference(tmp_path,shape=(6,12,16),strength=.01,kshape=(3,7,7)):
+def reference(tmp_path,shape=(6,12,16),strength=.01,kshape=(3,7,7),optical=False):
     jar,home,engine = (os.getenv(k) for k in ("FLASH_JAR","FIJI_HOME","DL2_JAR"))
     if not all((jar,home,engine)):
         pytest.skip("Requires FLASH, Fiji and the DeconvolutionLab2 jar")
@@ -17,6 +17,7 @@ def reference(tmp_path,shape=(6,12,16),strength=.01,kshape=(3,7,7)):
     probe.write_text("""
 import java.io.*;
 import flash.pipeline.deconv.engine.*;
+import flash.pipeline.deconv.psf.*;
 import ij.ImagePlus;
 import ij.ImageStack;
 class Restored {
@@ -37,6 +38,10 @@ class Restored {
             int w=Integer.parseInt(args[0]),h=Integer.parseInt(args[1]),d=Integer.parseInt(args[2]);
             ImagePlus raw=read(input,w,h,d);
             ImagePlus kernel=read(input,Integer.parseInt(args[4]),Integer.parseInt(args[5]),Integer.parseInt(args[6]));
+            if (Boolean.parseBoolean(args[7])) {
+                PsfSpec spec=new PsfSpec(1.4,1.515,1.33,525,80,250,19,15,9,ScopeModality.CONFOCAL,1.25);
+                kernel=EpflPsfGeneratorAdapter.synthesize(spec,PsfModel.GIBSON_LANNI);
+            }
             for(Algorithm algorithm: Algorithm.values()) {
                 for(int n=algorithm==Algorithm.RL_TV?1:3;n<=3;n++){
 
@@ -63,7 +68,7 @@ class Restored {
     kernel=(kernel/kernel.sum()).astype("float32")
     np.concatenate((raw.ravel(),kernel.ravel())).astype(">f4").tofile(tmp_path/"in.bin")
     child=subprocess.run(["java","-Djava.awt.headless=true","-XX:ActiveProcessorCount=2","-Xmx256m",
-                          "-cp",os.pathsep.join([jar,engine,str(ij),str(fft)]),str(probe),*map(str,shape[::-1]),str(strength),*map(str,kshape[::-1])],
+                          "-cp",os.pathsep.join([jar,engine,str(ij),str(fft)]),str(probe),*map(str,shape[::-1]),str(strength),*map(str,kshape[::-1]),str(optical)],
                          cwd=tmp_path,capture_output=True,timeout=45,
                          creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     assert child.returncode==0,child.stderr.decode(errors="replace")
@@ -102,6 +107,21 @@ def test_asymmetric_replay(tmp_path,kshape):
     for mode,key in ((TM,"TIKHONOV"),(WIENER,"WIENER")):
         actual=replay_flash_540(raw,kernel,mode)
         np.testing.assert_allclose(actual,outputs[key],atol=2e-4,rtol=1e-6,err_msg=key)
+
+
+def test_flash_from_microscope_to_restored_stack(tmp_path):
+    from PyFLASH.imaging.fields import Field
+    from PyFLASH.imaging.restoration_algorithms import REPLAY,FOURIER,RL,LW,TV,TM,WIENER,output_name
+    from PyFLASH.imaging.restoration_dialog import restore
+    raw,_,outputs=reference(tmp_path,(10,16,20),optical=True)
+    field=Field("F1","S1","A",{"Signal":raw},spacing_um=(.25,.08,.08))
+    for algorithm,key in ((RL,"RL"),(TV,"RL_TV"),(LW,"LANDWEBER"),(TM,"TIKHONOV"),(WIENER,"WIENER")):
+        cfg=dict(engine=REPLAY if algorithm in (TM,WIENER) else FOURIER,algorithm=algorithm,
+                 iterations=3,regularization=.01,model="Gibson & Lanni",scope="Confocal",
+                 aperture=1.4,immersion_ri=1.515,sample_ri=1.33,wavelength_nm=525.,
+                 match_flash=True,pinhole_airy=1.25)
+        result=restore(field,"Signal",cfg).channels[output_name("Signal",cfg)]
+        np.testing.assert_allclose(result,outputs[key],atol=2e-4,rtol=1e-6,err_msg=key)
 
 
 def test_algorithms():
@@ -245,6 +265,7 @@ def test_multi_restore(monkeypatch,tmp_path):
         d.images.setCurrentIndex(1)
         d.iterations.setValue(2)
         d.model.setCurrentIndex(1)
+        d.match_flash.setChecked(False)
         d.optical["width"].setValue(11)
         d.optical["depth"].setValue(5)
         click(d,"Copy to selected")

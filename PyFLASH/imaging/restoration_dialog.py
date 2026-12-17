@@ -5,7 +5,7 @@ import numpy as np
 from qtpy import QtCore as C, QtWidgets as W, QtGui as G
 from MacroBuilder.display import DisplayDialog, LargeView, paint_image
 from .editor import button, combo, heading, note, row
-from .optics import MODELS, SCOPES, optical_psf
+from .optics import MODELS, SCOPES, optical_psf, flash_kernel_shape
 from .restoration_algorithms import (ENGINES,FOURIER,REFLECT,ITERATIVE,REPLAY,
                                      algorithms_for,output_name,replay_flash_540,REPLAY_LABELS,
                                      REGULARIZED,RL,TM,WIENER,fourier_restore,sampling)
@@ -37,6 +37,8 @@ def restore(field, channel, settings, cancel=None):
         warning = sampling(field.spacing_um,values)
         if strict and warning.startswith("Under"):
             raise ValueError(f"{field.image}, {channel}. {warning}. No fields changed.")
+        if values.pop("match_flash",False):
+            values["image_shape"]=field.channels[channel].shape
         kernel = optical_psf(field.spacing_um,**values)
     if engine==REFLECT and algorithm==RL:
         return deconvolve(field,channel,kernel,iterations=n)
@@ -200,6 +202,13 @@ class RestoreDialog(W.QDialog):
         fields.setContentsMargins(0,4,0,0)
         self.scope=combo(SCOPES)
         fields.addRow("Microscope",self.scope)
+        self.match_flash=W.QCheckBox("Match FLASH to image")
+        self.match_flash.setChecked(True)
+        self.match_flash.setToolTip("Size each axis from the image and centre the brightest voxel separately for each field.")
+        self.pinhole_label=W.QLabel("Pinhole (Airy units)")
+        self.pinhole=number(1.,.001,100.,3)
+        self.pinhole.setToolTip("Recorded for confocal images. The FLASH model assumes about one Airy unit regardless of this entry.")
+        fields.addRow(self.pinhole_label,self.pinhole)
         self.optical={}
         for key,label,w in (
             ("wavelength_nm","Emission (nm)",number(525.,1.,5000.,1)),
@@ -208,11 +217,14 @@ class RestoreDialog(W.QDialog):
             ("sample_ri","Sample index",number(1.33,1.,3.,4)),
             ("width","XY size (pixels)",number(31,3,511,0)),
             ("depth","Z size (slices)",number(15 if self.dim==3 else 1,1,255,0))):
+            if key=="width":
+                fields.addRow(self.match_flash)
             self.optical[key]=w
             fields.addRow(label,w)
         self.optical["width"].setSingleStep(2)
         self.optical["depth"].setSingleStep(2)
-        self.optical["depth"].setEnabled(self.dim==3)
+        self.match_flash.toggled.connect(self.refresh_message)
+        self.pinhole.valueChanged.connect(self.refresh_message)
         self.models.addWidget(optical)
         self.model.currentIndexChanged.connect(self.change_model)
         self.raw_thumb,self.after_thumb=W.QLabel(),W.QLabel()
@@ -294,6 +306,7 @@ class RestoreDialog(W.QDialog):
         return dict(engine=self.engine.currentText(),algorithm=self.algorithm.currentText(),
                     iterations=self.iterations.value(),regularization=self.regularization.value(),
                     model=self.model.currentText(),scope=self.scope.currentText(),
+                    match_flash=self.match_flash.isChecked(),pinhole_airy=self.pinhole.value(),
                     sigma=[w.value() for w in self.sigma],**{k:w.value() for k,w in self.optical.items()})
 
     def populate(self,cfg):
@@ -303,6 +316,8 @@ class RestoreDialog(W.QDialog):
         self.regularization.setValue(cfg["regularization"])
         self.model.setCurrentText(cfg["model"])
         self.scope.setCurrentText(cfg["scope"])
+        self.match_flash.setChecked(cfg.get("match_flash",False))
+        self.pinhole.setValue(cfg.get("pinhole_airy",1.))
         for w,value in zip(self.sigma,cfg["sigma"]):
             w.setValue(value)
         for key,w in self.optical.items():
@@ -331,6 +346,17 @@ class RestoreDialog(W.QDialog):
         self.status.setText("Check the channel, pixel spacing and model before previewing.")
         self.inline_image=None
         image=self.field.channels[self.channel.currentText()]
+        confocal=self.scope.currentText()=="Confocal"
+        self.pinhole_label.setVisible(confocal)
+        self.pinhole.setVisible(confocal)
+        dims=" × ".join(map(str,reversed(flash_kernel_shape(image.shape))))
+        self.match_flash.setText(f"Match FLASH to image ({dims})")
+        auto=self.match_flash.isChecked()
+        for key in ("width","depth"):
+            field=self.optical[key]
+            field.setVisible(not auto)
+            field.parentWidget().layout().labelForField(field).setVisible(not auto)
+        self.optical["depth"].setEnabled(self.dim==3)
         depth=len(image) if image.ndim==3 else 1
         if self.plane.maximum()!=depth or self.plane.minimum()!=1:
             with C.QSignalBlocker(self.plane):
@@ -372,10 +398,15 @@ class RestoreDialog(W.QDialog):
     def config(self,snapshot):
         cfg=snapshot.copy()
         if cfg["model"]==GAUSSIAN:
-            for k in ("scope",*self.optical):
+            for k in ("scope","match_flash","pinhole_airy",*self.optical):
                 cfg.pop(k)
         else:
             cfg.pop("sigma")
+            if cfg["scope"]!="Confocal":
+                cfg.pop("pinhole_airy")
+            if cfg["match_flash"]:
+                cfg.pop("width")
+                cfg.pop("depth")
         cfg["strict_nyquist"]=self.strict.isChecked()
         return cfg
 

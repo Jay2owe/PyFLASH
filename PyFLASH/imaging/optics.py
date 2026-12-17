@@ -7,12 +7,24 @@ MODELS = ("Born & Wolf", "Gibson & Lanni", "Dougherty's Theoretical")
 SCOPES = ("Widefield", "Confocal", "Spinning Disk")
 
 
+def flash_kernel_shape(image_shape):
+    """Choose the largest odd extent within each source axis and FLASH's caps."""
+    if len(image_shape) not in (2,3) or any(not isinstance(n,(int,np.integer)) or n<1 for n in image_shape):
+        raise ValueError("Use a positive YX or ZYX image shape.")
+    capped = (min(int(n),cap) for n,cap in zip(image_shape,(127,257,257)[-len(image_shape):]))
+    return tuple(n if n%2 else n-1 for n in capped)
+
+
 def optical_psf(spacing_um, *, model, scope, wavelength_nm, aperture, immersion_ri,
-                sample_ri, width=31, depth=15):
+                sample_ri, width=31, depth=15, image_shape=None, pinhole_airy=None):
     """Return a unit-sum point spread function for YX or ZYX data, in array order.
 
     Pixel spacing uses micrometres. The optical wavelength is in nanometres.
     The Gibson & Lanni model uses the same fixed 2 µm sample depth as FLASH.
+    Set image_shape to the original YX or ZYX dimensions for FLASH sizing and
+    brightest-voxel centring. This overrides width and depth. A confocal
+    pinhole is recorded for provenance. FLASH's approximation does not vary
+    its intensity profile with the pinhole diameter.
     """
     pitch = np.asarray(spacing_um, float)
     if pitch.shape not in ((2,), (3,)) or not np.all(np.isfinite(pitch) & (pitch>0)):
@@ -24,12 +36,21 @@ def optical_psf(spacing_um, *, model, scope, wavelength_nm, aperture, immersion_
     params = np.asarray([wavelength_nm,aperture,immersion_ri,sample_ri],float)
     if not np.all(np.isfinite(params) & (params>0)) or aperture>=immersion_ri:
         raise ValueError("Use positive optical values and an aperture below the immersion refractive index.")
+    if pinhole_airy is not None and (scope!="Confocal" or not np.isfinite(pinhole_airy) or pinhole_airy<=0):
+        raise ValueError("Use a positive pinhole in Airy units for confocal images only.")
+    height=width
+    if image_shape is not None:
+        shape=flash_kernel_shape(image_shape)
+        if len(shape)!=pitch.size:
+            raise ValueError("Image shape and pixel spacing must use the same axes.")
+        height,width=shape[-2:]
+        depth=shape[0]
     if pitch.size==2:
         depth=1
-    if any(type(n) is not int or n<1 or n%2==0 for n in (width, depth)) or width**2*depth>16_000_000:
+    if any(type(n) is not int or n<1 or n%2==0 for n in (width, depth)) or width*height*depth>16_000_000:
         raise ValueError("Choose positive odd dimensions up to 16 million voxels.")
-    cx=width//2
-    y,x=np.ogrid[-cx:cx+1,-cx:cx+1]
+    cx,cy=width//2,height//2
+    y,x=np.ogrid[-cy:cy+1,-cx:cx+1]
     radius=np.hypot(y,x)*4
     grid=np.arange(int(np.ceil(radius.max()+4))+1)
     radial_nm=grid*pitch[-1]*250
@@ -71,4 +92,10 @@ def optical_psf(spacing_um, *, model, scope, wavelength_nm, aperture, immersion_
     if not np.isfinite(total) or total<=0:
         raise ValueError("Check the optical settings and pixel spacing.")
     data/=total
+    if image_shape is not None:
+        # EpflPsfGeneratorAdapter uses the first maximum in Z, Y, X order.
+        peak=np.unravel_index(data.argmax(),data.shape)
+        offset=tuple(n//2-i for n,i in zip(data.shape,peak))
+        if any(offset):
+            data=np.roll(data,offset,axis=(0,1,2))
     return data[0] if pitch.size==2 else data

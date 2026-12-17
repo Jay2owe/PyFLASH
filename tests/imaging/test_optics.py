@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from PyFLASH.imaging import optical_psf, demo_data
-from PyFLASH.imaging.optics import MODELS, SCOPES
+from PyFLASH.imaging.optics import MODELS, SCOPES, flash_kernel_shape
 
 
 PARAMS = dict(wavelength_nm=525., aperture=1.4, immersion_ri=1.515, sample_ri=1.33, width=13, depth=7)
@@ -23,6 +23,16 @@ def test_optical_settings():
             optical_psf((.25,.08,.08),model=MODELS[1],scope=SCOPES[1],**(PARAMS|values))
     with pytest.raises(ValueError,match="square"):
         optical_psf((.07,.08),model=MODELS[0],scope=SCOPES[0],**PARAMS)
+
+
+def test_flash_sizes():
+    assert flash_kernel_shape((260,311,282))==(127,257,257)
+    assert flash_kernel_shape((2,256,58))==(1,255,57)
+    assert flash_kernel_shape((10,27))==(9,27)
+    with pytest.raises(ValueError,match="same axes"):
+        optical_psf((.08,.08),model=MODELS[0],scope=SCOPES[0],image_shape=(2,4,6),**PARAMS)
+    with pytest.raises(ValueError,match="pinhole"):
+        optical_psf((.08,.08),model=MODELS[0],scope="Widefield",pinhole_airy=1.,**PARAMS)
 
 
 def test_released_optical_models(tmp_path):
@@ -44,6 +54,16 @@ class Kernel {
                 for(int z=1;z<=7;z++) for(int i=0;i<13*13;i++)
                     stream.writeFloat(image.getStack().getProcessor(z).getf(i));
             }
+            for(int[] shape:new int[][]{{19,15,9},{15,11,1}}) {
+                int x=shape[0], y=shape[1], depth=shape[2];
+                for(PsfModel model: PsfModel.values()) for(ScopeModality scope: ScopeModality.values()) {
+                    PsfSpec params=new PsfSpec(1.4,1.515,1.33,525,80,250,x,y,depth,scope,
+                        scope==ScopeModality.CONFOCAL ? Double.valueOf(1.25) : null);
+                    ImagePlus image=EpflPsfGeneratorAdapter.synthesize(params,model);
+                    for(int z=1;z<=depth;z++) for(int i=0;i<x*y;i++)
+                        stream.writeFloat(image.getStack().getProcessor(z).getf(i));
+                }
+            }
         }
     }
 }
@@ -52,11 +72,27 @@ class Kernel {
     subprocess.run(["java","-Djava.awt.headless=true","-cp",os.pathsep.join([jar,str(ij)]),
                     str(probe),str(output)],check=True,timeout=45,
                    creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-    expected=np.fromfile(output,dtype=">f4").reshape(3,3,7,13,13)
+    values=np.fromfile(output,dtype=">f4")
+    offset=3*3*7*13*13
+    expected=values[:offset].reshape(3,3,7,13,13)
     for i,model in enumerate(MODELS):
         for j,scope in enumerate(SCOPES):
             result=optical_psf((.25,.08,.08),model=model,scope=scope,**PARAMS)
             np.testing.assert_allclose(result,expected[i,j],atol=2e-8,rtol=2e-5,err_msg=f"{model} {scope}")
+
+    for source,spacing in (((10,16,20),(.25,.08,.08)),((12,16),(.08,.08))):
+        shape=flash_kernel_shape(source)
+        count=9*np.prod(shape)
+        expected=values[offset:offset+count].reshape(3,3,*shape)
+        offset+=count
+        for i,model in enumerate(MODELS):
+            for j,scope in enumerate(SCOPES):
+                result=optical_psf(spacing,model=model,scope=scope,image_shape=source,
+                                   pinhole_airy=1.25 if scope=="Confocal" else None,**PARAMS)
+                np.testing.assert_allclose(result,expected[i,j],atol=2e-8,rtol=2e-5,err_msg=f"{source} {model} {scope}")
+                assert np.unravel_index(result.argmax(),shape)==tuple(n//2 for n in shape)
+    assert offset==values.size
+
 
 def test_restore_dialog(monkeypatch,tmp_path):
     from test_imaging_parity import Workspace,W,QTest,G,capture,click
@@ -96,6 +132,19 @@ def test_restore_dialog(monkeypatch,tmp_path):
         assert d.pages.currentIndex()==1,d.status.text()
         d.back.click()
         d.model.setCurrentIndex(2)
+        assert d.match_flash.isChecked() and not d.optical["width"].isVisible()
+        assert not d.pinhole.isVisible()
+        d.scope.setCurrentText("Confocal")
+        assert d.pinhole.isVisible()
+        d.pinhole.setValue(1.25)
+        d.quick.click()
+        wait(d)
+        assert d.inline_image is not None,d.status.text()
+        assert d.settings["match_flash"] and "width" not in d.settings
+        assert d.settings["pinhole_airy"]==1.25
+        capture(d,"flash-kernel")
+        d.match_flash.click()
+        assert d.optical["width"].isVisible()
         d.optical["width"].setValue(12)
         d.preview.click()
         wait(d)
