@@ -182,7 +182,7 @@ def test_native_maps_intensity(suite):
 
 
 @pytest.mark.skipif(not os.getenv("PYFLASH_OCS_JAR"),reason="Use the released Fiji suite")
-@pytest.mark.parametrize("depth,notch",[(1,False),(3,False),(1,True),(1,"oval"),(3,"oval"),(1,"wide"),(1,"holes"),(3,"holes"),(1,"curve"),(3,"curve"),(1,"spline"),(3,"spline")])
+@pytest.mark.parametrize("depth,notch",[(1,False),(3,False),(1,True),(1,"oval"),(3,"oval"),(1,"wide"),(1,"holes"),(3,"holes"),(1,"curve"),(3,"curve"),(1,"spline"),(3,"spline"),(1,"freehand"),(3,"freehand"),(1,"traced"),(3,"traced")])
 def test_regional_maps(suite,depth,notch):
     import tifffile
     from roifile import ImagejRoi,ROI_TYPE
@@ -198,13 +198,15 @@ def test_regional_maps(suite,depth,notch):
                 volume[1]+=50
             tifffile.imwrite(path,volume,photometric="minisblack",metadata={"axes":"ZYX"})
     # Left column of centroids is inside. Its object footprints extend beyond this rectangle.
-    if notch=="spline":
+    if notch in ("spline","freehand","traced"):
         region=ImagejRoi.frompoints([[4,6],[13,3],[20,9],[19,28],[11,33],[4,29]])
-        region.roitype=ROI_TYPE.POLYGON
+        if notch=="traced":
+            region=ImagejRoi.frompoints([[4,5],[18,5],[18,16],[16,16],[16,30],[4,30]])
+        region.roitype={"spline":ROI_TYPE.POLYGON,"freehand":ROI_TYPE.FREEHAND,"traced":ROI_TYPE.TRACED}[notch]
         region.options|=1
         with ZipFile("Notch.zip","x") as z:
             z.writestr("Fitted.roi",region.tobytes())
-        depth=f"spline-{depth}"
+        depth=f"{notch}-{depth}"
     elif notch=="curve":
         path=np.array([0,2,16,2,2,1,12,1,3,20,1,22,9,22,17,2,22,35,12,35,2,2,35,2,16,4],np.float32)
         region=ImagejRoi(roitype=ROI_TYPE.RECT,left=2,top=1,right=22,bottom=35,

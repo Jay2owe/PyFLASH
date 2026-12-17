@@ -92,8 +92,19 @@ def _toggle(mask,points):
             mask[row,start:end]^=True
 
 
+def _traced_length(points):
+    # PolygonRoi.getTracedPerimeter discounts paired pixel corners.
+    steps=np.abs(points-np.roll(points,1,axis=0)).sum(axis=1)
+    corners=0
+    previous=False
+    for step in steps:
+        previous=bool(step>1 or not previous)
+        corners+=previous
+    return steps.sum()-corners*(2-np.sqrt(2))
+
+
 def _polygon(roi):
-    from roifile import ROI_OPTIONS
+    from roifile import ROI_OPTIONS, ROI_TYPE
     points=roi.coordinates()
     if not roi.options & ROI_OPTIONS.SPLINE_FIT:
         return points.astype(float)
@@ -105,6 +116,22 @@ def _polygon(roi):
     closed=np.vstack((points,points[0])).astype(np.float32)
     length=np.sqrt(np.sum(np.diff(closed,axis=0)**2,axis=1).astype(float))
     perimeter=length.sum()
+    if roi.roitype==ROI_TYPE.FREEHAND:
+        # ImageJ samples a freehand fit using a moving average of three
+        # points, retaining both endpoints and the original closing edge.
+        raw=points.astype(float)
+        smooth=(raw[:-2]+raw[1:-1]+raw[2:])/3
+        loop=np.vstack((raw[0],smooth,raw[-1],raw[0]))
+        perimeter=np.linalg.norm(np.diff(loop,axis=0),axis=1).sum()
+    elif roi.roitype==ROI_TYPE.TRACED:
+        # With floating coordinates ImageJ has no integer trace to measure
+        # and fitSpline falls back to its minimum of 100 samples.
+        perimeter=0 if roi.subpixel_coordinates is not None else _traced_length(points.astype(float))
+    elif (roi.roitype==ROI_TYPE.POLYGON and
+          np.all(np.any(np.diff(closed,axis=0)==0,axis=1)) and
+          np.all((points-points.min(axis=0))%1==0)):
+        # ImageJ recognizes orthogonal polygons on a pixel grid as traces.
+        perimeter=_traced_length(points.astype(float))
     if not np.isfinite(perimeter) or perimeter>2_000_000:
         raise ValueError("The fitted polygon is too large to sample safely.")
     count=max(100,int(perimeter/2))
@@ -120,7 +147,8 @@ def _polygon(roi):
 def _area(roi,height,width):
     from roifile import ROI_TYPE, ROI_OPTIONS
     kind=roi.roitype
-    if roi.subtype or roi.rounded_rect_arc_size or (roi.options & ROI_OPTIONS.SPLINE_FIT and kind!=ROI_TYPE.POLYGON):
+    outlines=(ROI_TYPE.POLYGON,ROI_TYPE.FREEHAND,ROI_TYPE.TRACED)
+    if roi.subtype or roi.rounded_rect_arc_size or (roi.options & ROI_OPTIONS.SPLINE_FIT and kind not in outlines):
         raise ValueError("Convert spline or special selections to plain area outlines in ImageJ.")
     mask=np.zeros((height,width),bool)
     if roi.shape_roi_size:
@@ -135,7 +163,7 @@ def _area(roi,height,width):
                 target[:]=True
             else:
                 target[:]=((2*x+1-a-c)/(c-a))**2+((2*y+1-b-d)/(d-b))**2<=1
-    elif kind in (ROI_TYPE.POLYGON,ROI_TYPE.FREEHAND,ROI_TYPE.TRACED):
+    elif kind in outlines:
         _toggle(mask,_polygon(roi))
     else:
         raise ValueError("Choose an area such as a rectangle, oval or polygon. Lines and points have no area.")

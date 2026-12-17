@@ -30,8 +30,9 @@ def sample(folder):
     return objects,region
 
 
-def test_unsupported_spline_and_incomplete_curve(tmp_path):
+def test_non_area_spline_and_incomplete_curve(tmp_path):
     spline=ImagejRoi.frompoints([[1,1],[9,2],[5,7]])
+    spline.roitype=ROI_TYPE.POLYLINE
     spline.options|=1
     with pytest.raises(ValueError,match="spline"):
         roi_map(archive(tmp_path/"Spline.zip",spline),(12,12))
@@ -101,14 +102,40 @@ def test_released_roi(tmp_path):
         assert bool(expected[0,11,12])!=hole
         np.testing.assert_array_equal(roi_map(saved,expected.shape),expected)
         np.testing.assert_array_equal(roi_map(encoded,expected.shape,region=True),expected>0)
-    for scale in (1,9):
+    from PyFLASH.imaging.profile_roi import _polygon
+    from itertools import product
+    def check_outline(roi,decoded):
+        outline=decoded.getFloatPolygon()
+        xy=np.column_stack((outline.xpoints,outline.ypoints))[:outline.npoints]
+        np.testing.assert_allclose(_polygon(roi),xy,atol=.0001)
+
+    for scale,kind in product((1,9),(rectangle.POLYGON,rectangle.FREEROI,rectangle.TRACED_ROI)):
         vertices=np.array([[5,9],[10,4],[18,6],[28,10],[26,17],[11,19]])*scale
+        if kind==rectangle.TRACED_ROI:
+            vertices=np.array([[6,5],[26,5],[26,13],[20,13],[20,19],[6,19]])*scale
         fitted=J("ij.gui.PolygonRoi")(jpype.JArray(jpype.JInt)(vertices[:,0]),
-            jpype.JArray(jpype.JInt)(vertices[:,1]),len(vertices),rectangle.POLYGON)
+            jpype.JArray(jpype.JInt)(vertices[:,1]),len(vertices),kind)
         fitted.fitSpline()
-        saved=tmp_path/f"Spline{scale}.roi"
+        saved=tmp_path/f"Spline{kind}-{scale}.roi"
         J("ij.io.RoiEncoder")(str(saved)).write(fitted)
-        encoded=archive(tmp_path/"Spline.zip",ImagejRoi.frombytes(saved.read_bytes()))
+        roi=ImagejRoi.frombytes(saved.read_bytes())
+        decoded=J("ij.io.RoiDecoder")(str(saved)).getRoi()
+        assert roi.roitype.name=={2:"POLYGON",3:"FREEHAND",4:"TRACED"}[kind]
+        assert decoded.isSplineFit()
+        check_outline(roi,decoded)
+        integer=ImagejRoi.frompoints(vertices)
+        integer.roitype=roi.roitype
+        integer.options|=1
+        plain=tmp_path/f"Integer{kind}-{scale}.roi"
+        plain.write_bytes(integer.tobytes())
+        integer=ImagejRoi.frombytes(plain.read_bytes())
+        assert integer.subpixel_coordinates is None
+        check_outline(integer,J("ij.io.RoiDecoder")(str(plain)).getRoi())
+        if kind==rectangle.TRACED_ROI:
+            integer.roitype=ROI_TYPE.POLYGON
+            plain.write_bytes(integer.tobytes())
+            check_outline(integer,J("ij.io.RoiDecoder")(str(plain)).getRoi())
+        encoded=archive(tmp_path/"Spline.zip",roi)
         canvas=J("ij.IJ").createImage("Spline","8-bit black",34*scale,24*scale,1)
         image=inputs.labelsFromRoiSet(canvas,str(encoded))
         expected=np.asarray(image.getProcessor().getPixels()).reshape(24*scale,34*scale)
