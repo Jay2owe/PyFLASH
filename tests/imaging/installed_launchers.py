@@ -119,6 +119,15 @@ def exercise(module):
                     click(dialog.next)
                 assert not dialog.isVisible(),dialog.error.text()
                 assert workspace.project().run().fields.Count.tolist()==[1]*6
+                workspace.pipeline.run()
+                workspace.goto(0)
+                workspace.show_pipeline(True)
+                click(workspace.pipeline.stats)
+                stats=workspace.statistics_dialog
+                click(next(b for b in stats.findChildren(W.QPushButton) if b.text()=="Run"))
+                assert stats.data is not None and stats.data.Test.iloc[0]=="Mann-Whitney U",stats.info.text()
+                capture(stats,"installed-statistics")
+                stats.close()
                 w.workspace.close()
             w.close()
             checked.append(True)

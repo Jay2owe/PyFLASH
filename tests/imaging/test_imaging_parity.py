@@ -112,6 +112,61 @@ def test_region_sets(app,tmp_path):
     w.close()
 
 
+def test_statistics_reference_values():
+    import pandas as pd
+    from PyFLASH.imaging.subject_tests import compare_subjects
+    def frame(groups,paired=False):
+        return pd.DataFrame([(k,i if paired else i+k*10,x) for k,g in enumerate(groups)
+                             for i,x in enumerate(g)],columns=["Condition","AnimalName","Mean"])
+    tied=frame([[0,0,0],[0,1,1]])
+    row=compare_subjects(tied,"Mean").iloc[0]
+    assert row.Statistic==1.5 and row.P==pytest.approx(.11384630,abs=1e-7)
+    assert row.MeanDifference==pytest.approx(2/3)
+    paired=frame([[2,4,6,8,10],[3,5,5,9,12]],True)
+    row=compare_subjects(paired.iloc[[0,1,2,3,4,8,7,6,9,5]],"Mean",1).iloc[0]
+    assert row.Statistic==2.5 and row.P==.3125
+    with pytest.raises(ValueError,match="Repeated"):
+        compare_subjects(paired,"Mean")
+    with pytest.raises(ValueError,match="every subject"):
+        compare_subjects(paired.iloc[1:],"Mean",1)
+    groups=[[10,17,5,17],[22,24,10,21],[27,29,15,22]]
+    anova=compare_subjects(frame(groups,True),"Mean",1,1)
+    assert anova.Statistic[0]==pytest.approx(18.)
+    assert anova.P[0]==pytest.approx(.0029,abs=.0001)
+    for correction in range(4):
+        result=compare_subjects(frame(groups),"Mean",0,1 if correction==1 else 2,correction)
+        assert len(result)==4 and result.P.between(0,1).all()
+        assert result.AdjustedP.iloc[1:].isna().all()==(correction==3)
+
+
+def test_statistics_dialog(app,tmp_path,monkeypatch):
+    w=Workspace()
+    w.load_demo()
+    w.show()
+    w.measure()
+    w.show_pipeline(True)
+    app.processEvents()
+    click(w,"Statistical Analysis")
+    d=w.statistics_dialog
+    d.preset.setCurrentIndex(1)
+    click(d,"Run")
+    assert d.data is None and "every subject" in d.info.text()
+    d.preset.setCurrentIndex(0)
+    click(d,"Run")
+    assert d.data is not None and d.table.rowCount()==1,d.info.text()
+    capture(d,"statistics")
+    path=tmp_path/"subjects.csv"
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *_:(str(path),""))
+    click(d,"Save CSV")
+    assert "MeanDifference" in path.read_text()
+    click(d,"Save CSV")
+    assert "exist" in d.info.text()
+    d.measurement.setCurrentIndex(0)
+    assert not d.export.isEnabled() and not d.table.rowCount()
+    click(d,"Close")
+    w.close()
+
+
 def test_setup_score():
     from PyFLASH.imaging.setup_dialog import brightness
     a=np.zeros((11,10,15))

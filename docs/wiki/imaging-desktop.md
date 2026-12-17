@@ -92,6 +92,17 @@ Choose **Results**. The practice data use four distinct subject names, `01`, `1`
 
 [Read the field definitions](image-results.md) · [Edit labels in napari](napari.md)
 
+## Compare subject means
+
+After measuring the images, return to **Pipeline → Statistical Analysis**. On the unmodified practice images choose **2-group automatic**, **MeanIntensity** and **Run**. Each condition has two subjects. The automatic setting uses the Mann–Whitney U test and the mean difference is about 0.653 intensity units.
+
+![Comparison of practice subject means](imaging-assets/statistics.png)
+
+- **Unpaired** requires distinct subject identifiers across conditions. **Within animal** matches the same identifier in every condition. Missing pairs stop the comparison.
+- **Auto** uses rank tests if any condition has fewer than eight subjects or fails the normality check. **Parametric** and **Non-parametric** override this choice.
+- With three or more groups, the first row compares all conditions. **Bonferroni** adjusts for the number of pairs. Independent groups also support **Tukey HSD** and **Dunn's**. **None** leaves pairwise probabilities unadjusted.
+- **Mean difference** subtracts the first group's mean from the second. **Save CSV** also records group means, the 95% confidence limits for each difference and the test settings. Choose a new filename to keep earlier results.
+
 ## Use the standalone MacroBuilder
 
 Open the [standalone desktop](install-imaging.md#macro-builder-alone). It starts with a seven-plane practice stack. **Use current image** returns to the image supplied at launch, or that practice stack. **Open Image/Container** chooses a file. **Open folder...** lets you pick an image from a directory. **Open Last Image/Container** reopens the last location.
@@ -133,7 +144,7 @@ If Fiji shares the Python process, Test Counts offers to use regions already in 
 
 The highlighted row gives five objects at about 119 intensity units on the unfiltered practice stack. The same count persists over neighbouring thresholds. Use **Scrub...** to inspect the mask as you adjust the threshold. **Export CSV...** saves the comparison and a JSON file beside it. **Load sidecar...** restores the saved rows and settings. A Python export also restores the filter chain. A Java export identifies the macro by its hash, so load the matching macro before opening the saved results. Reload any reference labels and choose **Run** to measure the current image before previewing or applying a threshold.
 
-For several images choose **Run batch...** in Test Counts. Open a representative multi-channel image first so the picker lists its channels. The primary channel starts selected. Check any others to compare and save a new CSV. **Open batch heatmap...** shows each file, series and channel separately. Automatic grid columns compare the same step within each channel’s range. Hover over a cell for its intensity threshold. The CSV numbers series from zero and channels from one. Use single-time-point images for batch comparisons.
+For several images choose **Run batch...** in Test Counts. Choose **Run folder...** to process a directory. The picker reads available channels from the images. The primary channel starts selected. Check any others to compare and save a new CSV. **Open batch heatmap...** shows each file, series and channel separately. Automatic grid columns compare the same step within each channel’s range. Hover over a cell for its intensity threshold. The CSV numbers series from zero and channels from one. Click a heatmap cell to inspect its mask. For a time series, the counter processes the slices of each frame consecutively as one stack. Use separate images for independent counts per frame.
 
 ![Two series and two channels with ten threshold steps in the batch heatmap](imaging-assets/macro-batch.png)
 

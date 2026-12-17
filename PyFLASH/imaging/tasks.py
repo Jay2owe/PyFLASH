@@ -399,23 +399,9 @@ class Tasks:
                 self.fail(e)
 
     def statistics(self):
+        from .statistics_dialog import Statistics
         try:
-            result=self.current_result()
-            names=[k for k in result.summary if k.startswith("Mean")]
-            metric,ok=W.QInputDialog.getItem(self,"Compare independent groups","Subject mean",names,0,False)
-            if not ok:
-                return
-            stats=result.compare_groups(metric)
-            from pprint import pformat
-            dialog=W.QDialog(self)
-            dialog.setWindowTitle("Group comparison")
-            layout=W.QVBoxLayout(dialog)
-            layout.addWidget(note(f"{metric} · {stats['n_rows']} subjects · {stats['n_tests']} tests"))
-            view=W.QPlainTextEdit()
-            view.setReadOnly(True)
-            view.setPlainText(pformat(stats.get("comparisons",[])))
-            layout.addWidget(view)
-            dialog.resize(640,480)
-            dialog.exec()
-        except Exception as e:
-            self.fail(e)
+            self.statistics_dialog=Statistics(self)
+            self.statistics_dialog.open()
+        except Exception as exc:
+            self.fail(exc)
