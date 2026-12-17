@@ -85,7 +85,7 @@ class BranchGraph(W.QDialog):
             item.setData(0,C.Qt.UserRole,(location,-1))
             for i,step in enumerate(self.recipe(location)["steps"]):
                 if "merge" in step:
-                    child=W.QTreeWidgetItem(item,[f"{i+1}. Branch: {source_label(step['channel'])}",step["merge"]])
+                    child=W.QTreeWidgetItem(item,[f"{i+1}. {step.get('branch_name', 'Branch')}: {source_label(step['channel'])}",step["merge"]])
                     self.nodes[location+(i,)]=child
                     self.before[location+(i,)]=len(self.order)
                     populate(child,location+(i,))

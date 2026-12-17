@@ -31,6 +31,7 @@ class Step:
     channel: str = ""
     branch: object = None
     node: int = 0
+    branch_name: str = ""
 
 
 class Macro:
@@ -58,7 +59,7 @@ class Macro:
         COMMANDS[operation].validate(parameters)
         return self._append(Step(operation, MappingProxyType(parameters.copy())))
 
-    def combine(self, channel, *, operation, branch=None):
+    def combine(self, channel, *, operation, branch=None, branch_name=""):
         """Process another original channel independently, then merge with the current result."""
         if not isinstance(channel,str) or not channel.strip() or operation not in MERGES:
             raise ValueError("Use a channel name and a supported merge operation")
@@ -66,7 +67,9 @@ class Macro:
             branch = Macro()
         if not isinstance(branch, Macro):
             raise TypeError("Expected a Macro branch")
-        return self._append(Step(operation, MappingProxyType({}), channel, branch))
+        if not isinstance(branch_name,str):
+            raise ValueError("Use text for the branch name")
+        return self._append(Step(operation, MappingProxyType({}), channel, branch, branch_name=branch_name.strip()))
 
     def share(self, node):
         """Name the most recent output for subsequent branches in the same recipe."""
@@ -106,6 +109,34 @@ class Macro:
         self.validate_graph()
         return self._run(image,channels,until,{})
 
+    @staticmethod
+    def _source(step, image, channels, shared):
+        if step.channel=="@input":
+            return image
+        if step.channel.startswith("@node:"):
+            return shared[step.channel]
+        if channels is None or step.channel not in channels:
+            raise ValueError(f"Missing branch channel {step.channel!r}")
+        return channels[step.channel]
+
+    def preview(self, image, path, *, channels=None):
+        """Evaluate a nested step. Each preceding index identifies a branch. -1 means its input."""
+        self.validate_graph()
+        chain, shared = self, {}
+        if not path or any(type(i) is not int for i in path):
+            raise ValueError("Select a step to preview")
+        for index in path[:-1]:
+            if not 0 <= index < len(chain.steps) or chain.steps[index].branch is None:
+                raise ValueError("Select a valid branch")
+            step = chain.steps[index]
+            # Earlier nodes may feed this branch through a named output.
+            chain._run(image, channels, index, shared)
+            image = self._source(step, image, channels, shared)
+            chain = step.branch
+        if not -1 <= path[-1] < len(chain.steps):
+            raise ValueError("Select a valid step")
+        return chain._run(image, channels, path[-1]+1, shared)
+
     def _run(self,image,channels,until,shared):
         result = _array(image).copy()
         if until is not None and (type(until) is not int or not 0 <= until <= len(self.steps)):
@@ -120,14 +151,7 @@ class Macro:
                     with np.errstate(divide="raise",over="raise",invalid="raise"):
                         result = COMMANDS[step.name].function(data, **step.params)
                 else:
-                    if step.channel=="@input":
-                        source=image
-                    elif step.channel.startswith("@node:"):
-                        source=shared[step.channel]
-                    elif channels is None or step.channel not in channels:
-                        raise ValueError(f"Missing branch channel {step.channel!r}")
-                    else:
-                        source=channels[step.channel]
+                    source=self._source(step,image,channels,shared)
                     other = step.branch._run(source,channels,None,shared)
                     if other.shape != data.shape:
                         raise ValueError("Cannot combine unaligned channel shapes")
@@ -191,6 +215,8 @@ class Macro:
                 steps.append(dict(command=s.name, parameters={**defaults, **s.params}))
             else:
                 steps.append(dict(merge=s.name, channel=s.channel, branch=s.branch.to_dict(resolved=resolved)))
+                if s.branch_name:
+                    steps[-1]["branch_name"]=s.branch_name
             if s.node:
                 steps[-1]["node"]=s.node
         return dict(schema=SCHEMA, steps=steps)
@@ -208,9 +234,9 @@ class Macro:
                 node=step.pop("node")
                 if type(node) is not int or node<=0:
                     raise ValueError("Expected a positive node ID")
-            if isinstance(step,dict) and set(step)=={"merge","channel","branch"}:
+            if isinstance(step,dict) and set(step)-{"branch_name"}=={"merge","channel","branch"}:
                 macro = macro.combine(step["channel"], operation=step["merge"],
-                                      branch=cls.from_dict(step["branch"]))
+                                      branch=cls.from_dict(step["branch"]),branch_name=step.get("branch_name",""))
             elif isinstance(step,dict) and set(step)=={"command","parameters"} and isinstance(step["parameters"],dict):
                 macro = macro.then(step["command"], **step["parameters"])
             else:
@@ -249,7 +275,8 @@ class Macro:
         code = "Macro()"
         for s in self.steps:
             if s.branch is not None:
-                code += f".combine({s.channel!r}, operation={s.name!r}, branch={s.branch._expression()})"
+                title=f", branch_name={s.branch_name!r}" if s.branch_name else ""
+                code += f".combine({s.channel!r}, operation={s.name!r}, branch={s.branch._expression()}{title})"
             else:
                 args = ", ".join(f"{k}={v!r}" for k,v in s.params.items())
                 code += f".{s.name}({args})"

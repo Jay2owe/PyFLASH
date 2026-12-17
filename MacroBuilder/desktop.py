@@ -1,9 +1,9 @@
 """Standalone visual image recipe editor."""
 from pathlib import Path
-import numpy as np
 from qtpy import QtWidgets as W, QtCore as C, QtGui as G
 from . import demo_data, read_image, run_pipeline, Macro
 from .editor import MacroEditor, button, row, note
+from .display import DisplayDialog, LargeView, paint_image, read_luts
 
 _windows=set()
 
@@ -57,12 +57,22 @@ class Studio(W.QWidget):
         self.full.setCheckable(True)
         self.full.setChecked(True)
         left.addWidget(row(self.prefix,self.full))
-        left.addWidget(row(button("Large view",self.large_view),button("Brightness/Contrast",self.contrast)))
+        self.prefix.setToolTip("Run through the selected step or merge, including nested branches.")
+        self.full.setToolTip("Run the entire filter, including all merges.")
+        self.enlarged=None
+        self.limits=None
+        self.lut=button("Grey LUT",self.toggle_lut)
+        left.addWidget(row(button("Large view",self.large_view),button("Brightness/Contrast",self.contrast),self.lut))
         left.addWidget(self.result,1)
         self.variation_log=[]
         self.variation_actions=row(button("Create Variations",self.variations),button("Variation Log",self.log))
         left.addWidget(self.variation_actions)
         self.editor=MacroEditor(split=True)
+        header=self.editor.pipeline.layout().takeAt(0).widget()
+        help_button=button("?",self.builder_help)
+        help_button.setAccessibleName("Filter builder help")
+        help_button.setFixedWidth(28)
+        self.editor.pipeline.layout().insertWidget(0,row(header,help_button))
         self.primary=W.QComboBox()
         self.primary.currentIndexChanged.connect(self.switch_channel)
         if not embedded:
@@ -93,12 +103,38 @@ class Studio(W.QWidget):
         self.timer.timeout.connect(self.process)
         self.editor.changed.connect(lambda:self.timer.start(100))
         self.editor.error.connect(self.status.setText)
-        self.editor.steps.currentRowChanged.connect(lambda *_:self.timer.start(100) if self.prefix.isChecked() else None)
+        self.editor.canvas.pointChanged.connect(lambda:self.timer.start(100) if self.prefix.isChecked() else None)
+        self.editor.canvas.previewRequested.connect(lambda:self.preview(True))
+        shortcut=getattr(G,"QShortcut",None) or W.QShortcut
+        self.undo_key=shortcut(G.QKeySequence("Ctrl+Z"),self)
+        self.undo_key.activated.connect(self.editor.undo)
+        self.redo_key=shortcut(G.QKeySequence("Ctrl+Shift+Z"),self)
+        self.redo_key.activated.connect(self.editor.redo)
         self.prefix.toggled.connect(lambda checked:self.full.setChecked(not checked))
         self.prefix.toggled.connect(self.process)
         self.slice.valueChanged.connect(self.draw)
         self.editor.set_recipe(Macro().gaussian(sigma=1).threshold(value=65),reset=True)
         self.load(image)
+
+    def builder_help(self):
+        W.QMessageBox.information(self,"Filter Builder",
+            "Select a filter and click + Add step at the end of a branch. Double-click a step, "
+            "change its values in Filters and click Replace selected. Drag cards to reorder them. "
+            "Ctrl+Z undoes the last change.\n\n"
+            "+ Add parallel branch starts a line beside the selected branch. Double-click its heading "
+            "to rename it or its merge to choose the operation and channel. Edit graph lets you reuse "
+            "earlier outputs.\n\n"
+            "Right-click any card to preview through that point. Large view compares the source and result "
+            "at the same depth. Brightness and colour changes affect the display only. "
+            "Saving and exporting always use the whole recipe.")
+
+    def keyPressEvent(self,event):
+        if event.matches(G.QKeySequence.Undo):
+            self.editor.undo()
+        elif event.matches(G.QKeySequence.Redo):
+            self.editor.redo()
+        else:
+            super().keyPressEvent(event)
 
     def apply(self):
         self.prefix.setChecked(False)
@@ -109,13 +145,15 @@ class Studio(W.QWidget):
 
     def load(self,image):
         a=demo_data() if image is None else read_image(image)
+        self.palettes=read_luts(image) if isinstance(image,(str,Path)) else []
+        self.grey=False
         self.channels={}
         self.variation_log.clear()
         self.editor.set_channels([])
         self.practice=image is None
         self.original=a
         self.input=a
-        self.display_range=None
+        self.display_range=self.source_range=None
         self.primary.blockSignals(True)
         self.primary.clear()
         self.primary.addItem("@input")
@@ -154,7 +192,7 @@ class Studio(W.QWidget):
 
     def switch_channel(self,*_):
         self.input=self.channels.get(self.primary.currentText(),self.original)
-        self.display_range=None
+        self.display_range=self.source_range=None
         self.process()
 
     def preview(self,selected):
@@ -165,26 +203,15 @@ class Studio(W.QWidget):
     def large_view(self):
         if self.output is None:
             return
-        dialog=W.QDialog(self)
-        dialog.setWindowTitle("Large view")
-        layout=W.QVBoxLayout(dialog)
-        view=W.QLabel()
-        view.setAlignment(C.Qt.AlignCenter)
-        view.setStyleSheet("background:black")
-        view.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Ignored)
-        layout.addWidget(view,1)
-        slider=W.QSlider(C.Qt.Horizontal)
-        slider.setRange(1,self.slice.maximum())
-        slider.setValue(self.slice.value())
-        slider.valueChanged.connect(self.slice.setValue)
-        layout.addWidget(slider)
-        dialog.resize(850,690)
-        self.enlarged=view
-        try:
-            C.QTimer.singleShot(0,self.draw)
-            dialog.exec()
-        finally:
-            self.enlarged=None
+        if self.enlarged is None:
+            self.enlarged=LargeView(self)
+        self.enlarged.show()
+        self.enlarged.raise_()
+        self.draw()
+
+    def toggle_lut(self):
+        self.grey=not self.grey
+        self.draw()
 
     def variations(self):
         from .variations import Variations
@@ -204,46 +231,30 @@ class Studio(W.QWidget):
     def contrast(self):
         if self.output is None:
             return
-        dialog=W.QDialog(self)
-        dialog.setWindowTitle("Brightness/Contrast")
-        form=W.QFormLayout(dialog)
-        old=self.display_range
-        limits=[]
-        for label,value in zip(("Minimum","Maximum"),old or (self.output.min(),self.output.max())):
-            spin=W.QDoubleSpinBox()
-            spin.setRange(-1e12,1e12)
-            spin.setDecimals(5)
-            spin.setValue(float(value))
-            limits.append(spin)
-            form.addRow(label,spin)
-        def update():
-            lo,hi=(w.value() for w in limits)
-            apply.setEnabled(hi>lo)
-            if hi>lo:
-                self.display_range=lo,hi
-                self.draw()
-        def auto():
-            self.display_range=None
-            dialog.accept()
-        for spin in limits:
-            spin.valueChanged.connect(update)
-        apply=button("OK",dialog.accept)
-        form.addRow(row(button("Auto",auto),apply,button("Cancel",dialog.reject)))
-        update()
-        if not dialog.exec():
-            self.display_range=old
-        self.draw()
+        if self.limits is None:
+            self.limits=DisplayDialog(self)
+        self.limits.refresh()
+        self.limits.show()
+        self.limits.raise_()
 
     def process(self,*_):
         try:
             self.timer.stop()
             recipe=self.editor.recipe
-            end=max(0,self.editor.steps.currentRow()+1) if self.prefix.isChecked() and recipe.steps else len(recipe.steps)
-            self.output=recipe.run(self.input,channels=self.channels,until=end)
-            self.status.setText(f"Step {end} of {len(recipe.steps)}   ·   {self.output.dtype}   ·   Range {self.output.min():.4g} to {self.output.max():.4g}\nEach preview uses its own display range. Export runs every step.")
+            if self.prefix.isChecked():
+                path=self.editor.canvas.key
+                self.output=recipe.preview(self.input,path,channels=self.channels)
+                point=".".join(str(i+1) if i>=0 else "input" for i in path)
+                title=f"Preview to {point}"
+            else:
+                self.output=recipe.run(self.input,channels=self.channels)
+                title=f"Full filter   \u00b7   {len(recipe.steps)} steps"
+            self.status.setText(f"{title}   \u00b7   {self.output.dtype}   \u00b7   Range {self.output.min():.4g} to {self.output.max():.4g}\nDisplay limits affect previews only. Export runs every step.")
         except Exception as exc:
             self.output=None
             self.status.setText(str(exc))
+        if self.limits is not None and self.limits.isVisible():
+            self.limits.refresh()
         self.draw()
 
     def draw(self,*_):
@@ -251,20 +262,19 @@ class Studio(W.QWidget):
             return
         k=self.slice.value()
         self.depth.setText(f"Z  {k} / {self.slice.maximum()}")
-        views=[(self.raw,self.input),(self.result,self.output)]
-        if getattr(self,"enlarged",None) is not None:
-            views.append((self.enlarged,self.output))
-        for view,data in views:
-            if data is None:
-                view.clear()
-                continue
-            a=np.asarray(data if data.ndim==2 else data[k-1],float)
-            lo,hi=(self.display_range if view is not self.raw and self.display_range else (a.min(),a.max()))
-            p=np.ascontiguousarray(np.clip((a-lo)*255/(hi-lo or 1),0,255),dtype=np.uint8)
-            if hi==lo and a.flat[0]>0:
-                p[:]=255
-            q=G.QImage(p.data,p.shape[1],p.shape[0],p.strides[0],G.QImage.Format_Grayscale8).copy()
-            view.setPixmap(G.QPixmap.fromImage(q).scaled(view.size(),C.Qt.KeepAspectRatio,C.Qt.SmoothTransformation))
+        self.lut.setText("User LUT" if self.grey else "Grey LUT")
+        index=max(0,self.primary.currentIndex()-1)
+        self.lut.setEnabled(index<len(self.palettes))
+        self.lut.setToolTip("Toggle the original colour lookup table and grey." if self.lut.isEnabled()
+                            else "This image has no colour lookup table.")
+        palette=self.palettes[index] if self.lut.isEnabled() and not self.grey else None
+        views=[(self.raw,self.result)]
+        if self.enlarged is not None and self.enlarged.isVisible():
+            self.enlarged.sync()
+            views.append((self.enlarged.raw,self.enlarged.result))
+        for raw,result in views:
+            paint_image(raw,self.input,k-1,self.source_range,palette)
+            paint_image(result,self.output,k-1,self.display_range,palette)
 
     def resizeEvent(self,event):
         super().resizeEvent(event)

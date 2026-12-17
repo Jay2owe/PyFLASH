@@ -34,13 +34,25 @@ class Variations(W.QDialog):
         self.save_button=button("Save preset",self.save)
         self.use=button("Apply selected",self.apply,True)
         layout.addWidget(row(self.save_button,self.use,button("Cancel",self.reject)))
-        for i,step in enumerate(studio.editor.recipe.steps):
-            if step.branch is None and COMMANDS[step.name].defaults():
-                self.node.addItem(f"{i+1}. {COMMANDS[step.name].title}",i)
+        self.paths=[]
+        self.filters=[]
+        def collect(recipe,location):
+            for i,step in enumerate(recipe.steps):
+                path=location+(i,)
+                if step.branch is not None:
+                    collect(step.branch,path)
+                elif COMMANDS[step.name].defaults():
+                    number=".".join(str(p+1) for p in path)
+                    self.node.addItem(f"{number}. {COMMANDS[step.name].title}")
+                    self.paths.append(path)
+                    self.filters.append(step)
+        collect(studio.editor.recipe,())
         self.node.currentIndexChanged.connect(self.parameters)
         self.parameter.currentTextChanged.connect(self.suggest)
         self.values.textChanged.connect(self.clear)
-        self.node.setCurrentIndex(max(0,self.node.findData(studio.editor.steps.currentRow())))
+        path=studio.editor.canvas.key
+        if path in self.paths:
+            self.node.setCurrentIndex(self.paths.index(path))
         self.parameters()
 
     def clear(self):
@@ -56,7 +68,7 @@ class Variations(W.QDialog):
         if self.node.currentIndex()<0:
             self.info.setText("Add a filter with a numeric setting first.")
             return
-        step=self.studio.editor.recipe.steps[self.node.currentData()]
+        step=self.filters[self.node.currentIndex()]
         self.parameter.addItems(list(COMMANDS[step.name].defaults()))
 
     def suggest(self):
@@ -64,7 +76,7 @@ class Variations(W.QDialog):
         key=self.parameter.currentText()
         if not key:
             return
-        step=self.studio.editor.recipe.steps[self.node.currentData()]
+        step=self.filters[self.node.currentIndex()]
         value=step.params.get(key,COMMANDS[step.name].defaults()[key])
         delta=max(1,abs(value)*.25)
         if isinstance(value,int):
@@ -83,7 +95,11 @@ class Variations(W.QDialog):
                 raise ValueError("Supply 2 to 48 different finite values.")
             for value in values:
                 doc=self.studio.editor.recipe.to_dict()
-                step=doc["steps"][self.node.currentData()]
+                chain=doc
+                path=self.paths[self.node.currentIndex()]
+                for i in path[:-1]:
+                    chain=chain["steps"][i]["branch"]
+                step=chain["steps"][path[-1]]
                 step["parameters"][key]=int(value) if value.is_integer() else value
                 variant=Macro.from_dict(doc)
                 image=variant.run(self.studio.input,channels=self.studio.channels)
@@ -119,6 +135,6 @@ class Variations(W.QDialog):
         index=self.grid.currentRow()
         if index>=0:
             self.studio.editor.set_recipe(self.variants[index])
-            self.studio.editor.steps.setCurrentRow(self.node.currentData())
+            self.studio.editor.canvas.select(self.paths[self.node.currentIndex()])
             self.studio.process()
             self.accept()

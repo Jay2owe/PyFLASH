@@ -99,7 +99,16 @@ class MacroEditor(W.QWidget):
         self.steps.model().rowsMoved.connect(self.reordered)
         self.steps.setToolTip("Double-click an operation to edit its values")
         self.steps.itemDoubleClicked.connect(self.edit_step)
-        layout.addWidget(self.steps)
+        self.canvas=None
+        if split:
+            from .canvas import ChainCanvas
+            self.steps.setParent(self.pipeline)
+            self.steps.hide()
+            self.canvas=ChainCanvas(self)
+            self.steps.currentRowChanged.connect(self.primary_selected)
+            layout.addWidget(self.canvas,1)
+        else:
+            layout.addWidget(self.steps)
         layout.addWidget(row(button("Up",lambda:self.move(-1)),button("Down",lambda:self.move(1)),
                              button("Remove",self.remove),button("Undo",self.undo),button("Redo",self.redo)))
         chain=layout
@@ -155,13 +164,17 @@ class MacroEditor(W.QWidget):
         self.combine.setChecked(False)
         layout=chain
         if split:
-            layout.addWidget(row(button("+ Add parallel branch",lambda:self.graph(True)),
+            layout.addWidget(row(button("+ Add parallel branch",self.canvas.parallel),
                                  button("Edit graph...",self.graph)))
         layout.addWidget(self.combine)
         layout.addWidget(row(button("Load",self.load),button("Save",self.save),button("Python",self.code)))
         if not split:
             layout.addStretch()
         self.refresh()
+
+    def primary_selected(self,index):
+        if index>=0 and self.canvas.diagram is not None:
+            self.canvas.select((index,))
 
     def set_channels(self,names):
         self.channel.clear()
@@ -299,6 +312,8 @@ class MacroEditor(W.QWidget):
         else:
             self.steps.addItem("Raw image · no steps applied")
             self.steps.item(0).setFlags(QtCore.Qt.NoItemFlags)
+        if self.canvas is not None:
+            self.canvas.rebuild()
 
     def set_recipe(self,recipe,*,reset=False):
         self.future.clear()
@@ -325,14 +340,19 @@ class MacroEditor(W.QWidget):
             self.combine.setChecked(True)
             self.branch_name.setText(f"{len(step.branch.steps)} steps on this branch")
             return
+        self.show_parameters(step.name,step.params)
+
+    def show_parameters(self,name,params):
         self.search.clear()
-        cmd=COMMANDS[step.name]
+        cmd=COMMANDS[name]
         self.category.setCurrentText(cmd.category)
         self.command.setCurrentIndex(self.command.findData(cmd.name))
-        for key,value in {**cmd.defaults(),**step.params}.items():
+        for key,value in {**cmd.defaults(),**params}.items():
             self.inputs[key].setValue(value)
 
     def replace_step(self):
+        if self.canvas is not None:
+            return self.canvas.replace()
         i=self.steps.currentRow()
         if not 0<=i<len(self.recipe.steps):
             return
@@ -351,6 +371,8 @@ class MacroEditor(W.QWidget):
             self.error.emit(str(e))
 
     def add(self):
+        if self.canvas is not None:
+            return self.canvas.add()
         try:
             self.set_recipe(self.recipe.then(self.command.currentData(),
                                               **{k:w.value() for k,w in self.inputs.items()}))
@@ -365,10 +387,14 @@ class MacroEditor(W.QWidget):
             self.error.emit(str(exc))
 
     def remove(self):
+        if self.canvas is not None:
+            return self.canvas.remove()
         if self.recipe.steps and self.steps.currentRow()>=0:
             self.set_recipe(self.recipe.without(self.steps.currentRow()))
 
     def move(self,delta):
+        if self.canvas is not None:
+            return self.canvas.move(delta)
         i=self.steps.currentRow()
         steps=self.recipe.to_dict()
         items=steps["steps"]

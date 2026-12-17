@@ -254,6 +254,8 @@ class Session(W.QWidget):
             self.settings.setValue("last",str(image))
         else:
             array=demo_data() if image is None else read_image(image)
+        from .display import read_luts
+        self.palettes=read_luts(path) if isinstance(image,(str,Path)) else []
         self.practice=image is None
         self.image=array
         self.channels=channels
@@ -330,6 +332,7 @@ class Session(W.QWidget):
         window.practice=self.practice
         window.name.setText(self.name.text())
         window.channels=dict(self.channels)
+        window.palettes=self.palettes
         window.primary.addItems(list(self.channels))
         window.primary.setCurrentText(self.primary)
         window.editor.set_channels(window.channels)
@@ -359,6 +362,7 @@ class Session(W.QWidget):
                 self.image=window.original
                 self.name.setText(window.name.text())
                 self.channels=dict(window.channels)
+                self.palettes=window.palettes
                 self.primary=window.primary.currentText()
                 if self.primary in self.channels:
                     self.settings.setValue("primary",self.primary)
