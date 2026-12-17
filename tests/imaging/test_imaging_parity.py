@@ -24,6 +24,91 @@ def app():
     return app
 
 
+def test_region_image_selection(app,tmp_path):
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    w.load_demo()
+    w.fields=w.fields[:3]
+    w.show()
+    w.show_pipeline(True)
+    app.processEvents()
+    try:
+        click(w,"Draw ROIs")
+        d=w.pipeline.dialog
+        d.name.setText("Left")
+        click(d,"Add region")
+        d.table.cellWidget(1,0).setText("Right")
+        d.table.cellWidget(1,1).setCurrentText("Signal")
+        click(d,"Next")
+        click(d,"Clear all")
+        click(d,"Draw")
+        assert "Choose at least" in d.error.text()
+        for i,label in enumerate(("Left","RIGHT","Other")):
+            d.picker.item(i,1).setText(label)
+        click(d,"Reset to matches")
+        assert d.picker.item(1,3).checkState()==Q.Qt.Checked
+        d.picker.item(0,3).setCheckState(Q.Qt.Checked)
+        assert not d.error.text()
+        assert d.picker.item(0,0).text()!=d.picker.item(1,0).text()
+        capture(d,"region-images")
+        original=w.fields
+        click(d,"Draw")
+        assert d.route==[(0,0),(1,0),(1,1)]
+        for j,i in d.route:
+            assert (d.group_index,d.i)==(j,i)
+            for x,y in [(5,5),(40,5),(40,38),(5,38)]:
+                pos=d.canvas.mapFromScene(x+45*j+.5,y+.5)
+                QTest.mouseClick(d.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+            if not j:
+                click(d,"Back")
+                assert w.fields is original
+                click(d,"Draw")
+                assert d.points()[0]==[5,5]
+            click(d,"Apply" if i else "Next")
+        assert not d.isVisible(),d.error.text()
+        assert w.fields[0].region=="Left" and w.fields[1].region=="Right"
+        assert w.fields[2].roi is original[2].roi
+        assert w.region_sets["Left"]["included"]==[True,False,False]
+        assert w.region_sets["Right"]["included"]==[True,True,False]
+        p=w.project()
+        p.settings={"method":"intensity","signal":"Signal"}
+        from PyFLASH.imaging.macro import Macro
+        p.intensity=dict(regions=["Right","Left"],channels=[
+            dict(recipe=Macro().to_dict(),binarize=False) for key in w.fields[0].channels])
+        saved=Project.load(p.save(tmp_path/"regions.pyflash"))
+        assert [f.anatomy for f in saved.fields]==["Left","RIGHT","Other"]
+        out=saved.run().tables["intensity_fields"]
+        a,b,c=[f.image for f in saved.fields]
+        assert set(zip(out.Image,out.Region))=={(a,"Left"),(a,"Right"),(b,"Right")}
+        assert len(out)==3*len(w.fields[0].channels)
+        assert c not in set(out.Image)
+        assert set(zip(out.AnimalName,out.Image,out.Region))=={
+            (saved.fields[i].subject,saved.fields[i].image,key)
+            for i,key in [(0,"Left"),(0,"Right"),(1,"Right")]}
+        w.load(saved,"Reopened")
+        w.show_pipeline(True)
+        assert w.polygons[0][0]==[5,5] and w.polygons[1][0]==[50,5] and 2 not in w.polygons
+        click(w,"Draw ROIs")
+        d=w.pipeline.dialog
+        d.choices[1].setChecked(True)
+        d.existing.setCurrentText("Left")
+        click(d,"Next")
+        assert d.picker.item(0,2).checkState()==Q.Qt.Checked
+        click(d,"Clear all")
+        d.picker.item(2,2).setCheckState(Q.Qt.Checked)
+        click(d,"Draw")
+        assert d.route==[(0,2)]
+        for x,y in [(5,5),(40,5),(40,38),(5,38)]:
+            pos=d.canvas.mapFromScene(x+.5,y+.5)
+            QTest.mouseClick(d.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+        click(d,"Apply")
+        assert w.region_sets["Left"]["included"]==[True,False,True]
+        assert w.region_sets["Left"]["polygons"][0]==saved.region_sets["Left"]["polygons"][0]
+        assert w.fields[1].region=="Right"
+    finally:
+        w.close()
+
+
 def test_region_sets(app,tmp_path):
     from PyFLASH.imaging.project import Project
     from PyFLASH.imaging.region_dialog import transform_sets
@@ -53,6 +138,8 @@ def test_region_sets(app,tmp_path):
     d.draw_line.setChecked(True)
     capture(d,"regions-start")
     click(d,"Next")
+    click(d,"Select all")
+    click(d,"Draw")
     for i in range(2):
         draw(d,points)
         d.tool.setCurrentIndex(1)
@@ -72,15 +159,17 @@ def test_region_sets(app,tmp_path):
     d=open_regions()
     d.choices[1].setChecked(True)
     click(d,"Next")
+    click(d,"Draw")
     draw(d,[[50,5],[85,5],[85,38],[50,38]])
     click(d,"Back")
-    click(d,"Next")
+    click(d,"Draw")
     assert d.points()[0]==[50,5]
     click(d,"Cancel")
     assert w.fields is original and len(w.region_sets["Left"]["polygons"][0])==1
     d=open_regions()
     d.choices[1].setChecked(True)
     click(d,"Next")
+    click(d,"Draw")
     draw(d,[[50,5],[85,5],[85,38],[50,38]])
     click(d,"Next")
     click(d,"Apply")

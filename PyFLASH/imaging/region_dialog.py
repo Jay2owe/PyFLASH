@@ -130,13 +130,16 @@ class Regions(W.QDialog):
             [w.z_range]*len(w.fields) if w.z_range else None)
         if self.windows:
             form.addRow("Draw ROIs on",self.subset)
+        self.choose_images=W.QCheckBox("Choose images for each region")
+        self.choose_images.setChecked(len(w.fields)>1)
+        form.addRow(self.choose_images)
         self.draw_line=W.QCheckBox("Draw Line Set")
         self.line_name=W.QLineEdit("Ventricle")
         self.line_name.setEnabled(False)
         self.draw_line.toggled.connect(self.line_name.setEnabled)
         form.addRow(self.draw_line,self.line_name)
         options.addStretch()
-        options.addWidget(note("Apply saves all drawn regions and activates the first for analysis. Save the project to keep all sets. "
+        options.addWidget(note("Apply activates the first region drawn on each image. Unchecked images keep their current masks. "
                                "Use Prepare images to rotate or mirror the fields before drawing."))
         self.error=note("")
         box.addWidget(self.error)
@@ -148,6 +151,7 @@ class Regions(W.QDialog):
             choice.toggled.connect(self.mode_changed)
         self.choices[0].setChecked(True)
         self.build_canvas()
+        self.build_picker()
         self.i=0
 
     def add_region_row(self):
@@ -229,6 +233,7 @@ class Regions(W.QDialog):
         self.names.setCurrentIndex(int(self.choices[1].isChecked()))
         new=self.choices[0].isChecked()
         self.row_buttons.setVisible(new)
+        self.choose_images.setVisible(not importing)
         for i in range(1,self.table.rowCount()):
             self.table.setRowHidden(i,not new)
         self.restore_channel()
@@ -267,12 +272,88 @@ class Regions(W.QDialog):
         layout.addWidget(row(self.tool,button("Undo point",self.undo),
                              button("Clear",self.clear),button("Add region",self.another)))
 
+    def build_picker(self):
+        picker=W.QWidget()
+        self.pages.addWidget(picker)
+        box=W.QVBoxLayout(picker)
+        box.addWidget(note("Edit Region to save an anatomical label. Tick each image to draw on. "
+                           "The first checked region per image becomes active for object analysis. "
+                           "Unticked images keep their existing masks."))
+        self.picker=W.QTableWidget()
+        self.picker.setAlternatingRowColors(True)
+        self.picker.itemChanged.connect(lambda *_:self.error.clear())
+        self.picker.setHorizontalScrollMode(W.QAbstractItemView.ScrollPerPixel)
+        box.addWidget(self.picker)
+        box.addWidget(row(button("Reset to matches",self.reset_matches),
+                          button("Select all",lambda:self.tick_all(True)),
+                          button("Clear all",lambda:self.tick_all(False))))
+        self.picker_names=[]
+
+    def choose(self):
+        self.specs=self.region_specs()
+        names=[name for name,_ in self.specs]
+        if names!=self.picker_names:
+            self.picker_names=names
+            t=self.picker
+            t.clear()
+            t.setRowCount(len(self.w.fields))
+            t.setColumnCount(2+len(names))
+            t.setHorizontalHeaderLabels(["Condition / Animal / Image","Region",*names])
+            for i,field in enumerate(self.w.fields):
+                label=field.anatomy if field.anatomy is not None else field.region
+                image=W.QTableWidgetItem(f"{field.condition} / {field.subject} / {field.image}")
+                image.setToolTip(image.text())
+                image.setFlags(Q.Qt.ItemIsSelectable|Q.Qt.ItemIsEnabled)
+                t.setItem(i,0,image)
+                t.setItem(i,1,W.QTableWidgetItem(label))
+                for j in range(2,t.columnCount()):
+                    item=W.QTableWidgetItem()
+                    item.setFlags(Q.Qt.ItemIsUserCheckable|Q.Qt.ItemIsEnabled|Q.Qt.ItemIsSelectable)
+                    t.setItem(i,j,item)
+            t.resizeColumnsToContents()
+            for j in range(t.columnCount()):
+                t.setColumnWidth(j,min(300,max(145,t.columnWidth(j))))
+            self.reset_matches()
+            if self.choices[1].isChecked():
+                group=self.w.region_sets[names[0]]
+                for i,use in enumerate(group.get("included",[True]*len(self.w.fields))):
+                    t.item(i,2).setCheckState(Q.Qt.Checked if use else Q.Qt.Unchecked)
+        self.pages.setCurrentIndex(2)
+        self.title.setText("Choose images for each region")
+        self.next.setText("Draw")
+        self.back.setEnabled(True)
+        self.error.clear()
+
+    def tick_all(self,value=None):
+        for i in range(self.picker.rowCount()):
+            label=self.picker.item(i,1).text().strip().casefold()
+            for j,name in enumerate(self.picker_names,2):
+                selected=name.casefold()==label if value is None else value
+                self.picker.item(i,j).setCheckState(Q.Qt.Checked if selected else Q.Qt.Unchecked)
+
+    def reset_matches(self):
+        self.tick_all()
+
     def start(self):
         fields=self.w.fields
         append=self.choices[1].isChecked()
         self.specs=self.region_specs()
         if self.draw_line.isChecked() and not self.line_name.text().strip():
             raise ValueError("Give the line set a name.")
+        self.anatomy=[f.anatomy if f.anatomy is not None else f.region for f in fields]
+        self.indices=[list(range(len(fields))) for _ in self.specs]
+        if self.pages.currentIndex()==2:
+            self.anatomy=[self.picker.item(i,1).text().strip() for i in range(len(fields))]
+            for j,(name,_) in enumerate(self.specs):
+                self.indices[j]=[i for i in range(len(fields))
+                                 if self.picker.item(i,j+2).checkState()==Q.Qt.Checked]
+                if not self.indices[j]:
+                    raise ValueError(f"Choose at least one image for {name} or remove the region.")
+        elif append:
+            use=self.w.region_sets[self.specs[0][0]].get("included")
+            if use is not None:
+                self.indices[0]=[i for i,flag in enumerate(use) if flag]
+        self.route=[(j,i) for j,indices in enumerate(self.indices) for i in indices]
         signature=(append,tuple(name for name,_ in self.specs),
                    self.path.text() if self.choices[2].isChecked() else None)
         if getattr(self,"draft_key",None)==signature:
@@ -305,13 +386,19 @@ class Regions(W.QDialog):
         self.pages.setCurrentIndex(1)
         self.tool.setVisible(self.draw_line.isChecked())
         self.levels.setVisible(self.adjust.currentIndex()==2)
-        self.show_field(0)
+        self.visit(0)
+
+    def visit(self,step):
+        self.step=step
+        group,i=self.route[step]
+        self.select_group(group)
+        self.show_field(i)
 
     def show_field(self,i):
         self.i=i
-        self.title.setText(f"{self.key}    {i+1} of {len(self.w.fields)}     {self.w.field.itemText(i)}")
+        self.title.setText(f"{self.key}    {self.step+1} of {len(self.route)}     {self.w.field.itemText(i)}")
         self.back.setEnabled(True)
-        self.next.setText("Apply" if i==len(self.w.fields)-1 and self.group_index==len(self.specs)-1 else "Next")
+        self.next.setText("Apply" if self.step==len(self.route)-1 else "Next")
         self.tool.setCurrentIndex(0)
         raw=self.raw()
         first,last=self.windows[i] if self.subset.currentIndex() else (1,len(raw) if raw.ndim==3 else 1)
@@ -353,7 +440,7 @@ class Regions(W.QDialog):
             self.error.setText(str(exc))
 
     def render(self,*_):
-        if not self.pages.currentIndex():
+        if self.pages.currentIndex()!=1:
             return
         self.error.clear()
         z=self.slice.value()
@@ -391,11 +478,10 @@ class Regions(W.QDialog):
         return selected_field(field,self.key,[p for p in self.polygons[i] if p])
 
     def previous(self):
-        if self.i:
-            self.show_field(self.i-1)
-        elif self.group_index:
-            self.select_group(self.group_index-1)
-            self.show_field(len(self.w.fields)-1)
+        if self.pages.currentIndex()==1 and self.step:
+            self.visit(self.step-1)
+        elif self.pages.currentIndex()==1 and not self.choices[2].isChecked() and self.choose_images.isChecked():
+            self.choose()
         else:
             self.pages.setCurrentIndex(0)
             self.title.setText("Create ROIs")
@@ -405,18 +491,16 @@ class Regions(W.QDialog):
 
     def advance(self):
         try:
-            if not self.pages.currentIndex():
+            self.error.clear()
+            if self.pages.currentIndex()==0 and not self.choices[2].isChecked() and self.choose_images.isChecked():
+                self.choose()
+            elif self.pages.currentIndex()!=1:
                 self.start()
-            elif self.i==len(self.w.fields)-1:
-                if self.group_index+1<len(self.specs):
-                    self.validate_field(self.i)
-                    self.select_group(self.group_index+1)
-                    self.show_field(0)
-                else:
-                    self.commit()
+            elif self.step==len(self.route)-1:
+                self.commit()
             else:
                 self.validate_field(self.i)
-                self.show_field(self.i+1)
+                self.visit(self.step+1)
         except Exception as exc:
             self.error.setText(str(exc))
 
@@ -424,23 +508,42 @@ class Regions(W.QDialog):
         w=self.w
         self.drafts[self.group_index]=(self.polygons,self.lines)
         groups={}
+        active={}
+        fields=[replace(f,anatomy=label) for f,label in zip(w.fields,self.anatomy)]
         for j,(name,channel) in enumerate(self.specs):
             self.select_group(j)
-            checked=[self.validate_field(i) for i in range(len(w.fields))]
-            if j==0:
-                fields=checked
-            groups[name]=dict(channel=channel,polygons=[[p for p in group if p] for group in self.polygons],
-                              lines=self.lines,line_name=self.line_name.text().strip() if self.draw_line.isChecked() else "")
+            selected=set(self.indices[j])
+            for i in self.indices[j]:
+                checked=self.validate_field(i)
+                if i not in active:
+                    active[i]=name
+                    fields[i]=replace(checked,anatomy=self.anatomy[i])
+            if self.choices[1].isChecked():
+                # Unchecked rows in an append session retain their existing drawings.
+                original=w.region_sets[name]
+                for i,paths in enumerate(original["polygons"]):
+                    if i not in selected and paths:
+                        self.polygons[i]=deepcopy(paths)
+                        self.lines[i]=deepcopy(original["lines"][i])
+                        selected.add(i)
+            groups[name]=dict(channel=channel,included=[i in selected for i in range(len(fields))],
+                              polygons=[[p for p in group if p] if i in selected else []
+                                        for i,group in enumerate(self.polygons)],
+                              lines=[line if i in selected else [] for i,line in enumerate(self.lines)],
+                              line_name=self.line_name.text().strip() if self.draw_line.isChecked() else "")
         self.select_group(0)
-        group=groups[self.key]
         w.region_sets={**w.region_sets,**groups}
         w.fields=fields
-        w.polygons={i:p[0] for i,p in enumerate(group["polygons"]) if len(p)==1}
+        w.polygons={i:p for i,p in w.polygons.items() if i not in active}
+        for i,key in active.items():
+            paths=groups[key]["polygons"][i]
+            if len(paths)==1:
+                w.polygons[i]=paths[0]
         if self.draw_line.isChecked():
             w.selected_landmarks=[]
-            w.lines=deepcopy(dict(enumerate(self.lines)))
+            w.lines={i:deepcopy(groups[key]["lines"][i]) for i,key in active.items()}
         elif not w.selected_landmarks and w.region_sets.get(self.previous_region,{}).get("line_name"):
             w.lines={}
         w.invalidate()
-        w.message(f"Using {self.key} across {len(fields)} images. Save the project to keep the set.")
+        w.message(f"Applied {', '.join(groups)} to {len(active)} of {len(fields)} images. Save the project to keep the sets.")
         self.accept()

@@ -425,6 +425,10 @@ def exercise(module):
                 dialog.table.cellWidget(1,1).setCurrentText("Signal")
                 capture(dialog,"installed-region-channels")
                 click(dialog.next)
+                assert dialog.next.text()=="Draw"
+                click(next(b for b in dialog.findChildren(W.QPushButton) if b.text()=="Select all"))
+                capture(dialog,"installed-region-images")
+                click(dialog.next)
                 assert dialog.slice.minimum()==2 and dialog.slice.maximum()==3
                 for offset,key in ((0,"Nuclei"),(44,"Signal")):
                     for i in range(len(workspace.fields)):

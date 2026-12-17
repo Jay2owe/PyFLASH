@@ -27,7 +27,13 @@ def region_fields(project,selection):
         if not saved or len(saved["polygons"])!=len(project.fields):
             raise ValueError(f"Missing intensity ROI set {key}")
         fields=[]
-        for f,paths in zip(project.fields,saved["polygons"]):
+        included=saved.get("included",[True]*len(project.fields))
+        if len(included)!=len(project.fields) or not any(included):
+            raise ValueError(f"Check the selected images for {key}.")
+        for f,paths,use in zip(project.fields,saved["polygons"],included):
+            if not use:
+                fields.append(None)
+                continue
             if not paths:
                 raise ValueError(f"No region in {key} for {f.image}")
             mask=np.logical_or.reduce([select_region(f,key,p).roi for p in paths])
@@ -93,6 +99,8 @@ def measure_configured(project,result=None):
         selected={k:(a[section] if a.ndim==3 else a) for k,a in raw.items()}
         filtered,masks,shell_masks=prepare(selected,options)
         for j,(_,fields) in enumerate(regions):
+            if fields[i] is None:
+                continue
             f=replace(fields[i],channels=raw)
             full=next(iter(filtered.values()))
             roi=stack(f.roi)[section] if f.roi is not None else np.ones(full.shape,bool)

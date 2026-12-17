@@ -141,16 +141,21 @@ class Tasks:
         self.advanced=opts.copy()
         self.z_range=settings.get("z_range")
         from copy import deepcopy
-        active=self.region_sets.get(self.fields[0].region,{})
-        saved=active.get("lines") if active.get("line_name") else []
+        saved={}
+        self.polygons={}
+        for i,field in enumerate(self.fields):
+            active=self.region_sets.get(field.region,{})
+            if active.get("line_name") and active["lines"][i]:
+                saved[i]=active["lines"][i]
+            if active and len(active["polygons"][i])==1:
+                self.polygons[i]=deepcopy(active["polygons"][i][0])
         lines=opts.get("lines")
         self.selected_landmarks=[]
         if isinstance(lines,dict) and lines:
             self.landmarks.update(deepcopy(lines))
             self.selected_landmarks=list(lines)
             lines=lines[self.selected_landmarks[0]]
-        self.lines=deepcopy(dict(enumerate(lines or saved)))
-        self.polygons={i:deepcopy(p[0]) for i,p in enumerate(active.get("polygons",[])) if len(p)==1}
+        self.lines=deepcopy(dict(enumerate(lines)) if lines else saved)
         self.draw.setCurrentIndex(0)
         self.task.setCurrentIndex(kind)
         self.task_changed()

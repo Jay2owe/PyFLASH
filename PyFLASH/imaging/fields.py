@@ -31,6 +31,7 @@ class Field:
     condition_axes: dict = field(default_factory=dict)
     hemisphere: str = ""
     notes: str = ""
+    anatomy: str | None = None
 
     def __post_init__(self):
         if type(self.frame)!=int or self.frame<1:
