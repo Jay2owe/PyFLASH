@@ -357,6 +357,31 @@ def exercise(module):
                 assert table["positive_fraction"].between(.00001,.99999).all()
                 capture(workspace,"installed-spectral-table")
                 workspace.load_demo()
+                workspace.goto(2)
+                workspace.method.setCurrentIndex(workspace.methods.index("cellpose"))
+                controls=workspace.model_settings
+                controls.companion.setCurrentText("Signal")
+                controls.companion_filter.setCurrentText("Raw")
+                assert workspace.project().settings["model_options"]["companion_channel"]=="Signal"
+                capture(workspace,"installed-companion")
+                workspace.method.setCurrentIndex(0)
+                def set_extended():
+                    window=app.activeModalWidget()
+                    try:
+                        for check in window.groups.values():
+                            check.click()
+                        window.bounds["skeleton_voxels"][-2].setText("1")
+                        capture(window,"installed-extended")
+                        click(window.apply)
+                    finally:
+                        if window.isVisible():
+                            window.reject()
+                C.QTimer.singleShot(0,set_extended)
+                click(workspace.extended_button)
+                workspace.preview_field()
+                assert workspace.preview_result.count>0
+                assert "skeleton_voxels" in workspace.preview_result.measurements
+                workspace.load_demo()
                 workspace.show_pipeline(True)
                 capture(workspace,"installed-pipeline")
                 panel=workspace.pipeline

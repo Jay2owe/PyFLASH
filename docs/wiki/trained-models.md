@@ -39,6 +39,23 @@ Each Z plane becomes a tracking frame. TrackMate pairs XY centroids within the l
 
 `seg.settings["linking"]` records the tracker, units, settings, detections, links and object count before size or edge exclusion. `seg.count` counts retained IDs. Use `seg.labels` for the mask with one integer per object or `seg.to_dataframe()` for measurements. `run.objects` adds field and subject identifiers. For precomputed 2D label stacks use `ObjectSegmentation.link_slices(labels, return_info=True)` directly.
 
+## Give Cellpose a second channel
+
+For `cyto3` or `cyto2`, set `companion_channel` to another aligned image in each field. Put the cell-body stain first and the nuclear stain second. The separate `signal` argument still selects the channel to measure.
+
+```python
+from PyFLASH import imaging
+
+paired = imaging.run_pipeline(
+    imaging.demo_data(), detection="Signal", signal="Signal", method="cellpose",
+    model_options={"model": "cyto3", "companion_channel": "Nuclei",
+                   "companion_filter": "Raw"},
+)
+print(paired.fields[["Image", "Count"]])
+```
+
+Use `"Raw"` for unchanged pixels or a Macro Builder preset such as `"Default"` to filter just the companion. Omitting the filter in Python uses raw pixels. Omitting the companion runs single-channel detection.
+
 ## Switch to Cellpose or volumetric StarDist
 
 ```python

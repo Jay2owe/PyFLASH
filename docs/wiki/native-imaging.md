@@ -74,6 +74,34 @@ print(run.group_summary("MeanCount").to_dataframe())
 
 ## Worked examples
 
+### Measure object shape and branching
+
+```python
+from PyFLASH import imaging
+
+run = imaging.run_pipeline(
+    imaging.demo_data(), threshold=100,
+    measurements={"extended": {
+        "features": ["fractal", "composite", "arborization"],
+        "limits": {"skeleton_voxels": [1, None]},
+    }},
+)
+print(run.objects[["Label", "skeleton_branches", "skeleton_endpoints",
+                   "sholl_critical_radius_um", "fractal_dim_xy"]])
+```
+
+Each row describes one retained object. Omit `limits` to keep objects whose measurements are unavailable. The lower and upper limits are inclusive. Use `None` for an open end.
+
+| Group | Columns |
+| --- | --- |
+| `fractal` | `fractal_dim_xy` and `fractal_r2_xy` describe the box-counting fit. `lacunarity_mean_xy` and `lacunarity_spread_xy` describe gaps across scales in the XY projection. |
+| `composite` | `ri` (ramification), `sri` (surface roughness), `pb` (process burden), `mp` (polarity), `vsd` (volume–span discrepancy). |
+| `arborization` | `skeleton_branches`, `skeleton_junctions`, `skeleton_endpoints`, `skeleton_voxels`, `sholl_critical_radius_um`, `sholl_critical_intersections`, `sholl_primary_branches` and `sholl_schoenen_index`. Sholl measurements require a calibrated stack and use 5 µm steps. |
+
+For a label map alone, call `ObjectSegmentation.measure_objects(labels, spacing_um=(2, 1, 1), extended=True)` with your own Z, Y and X spacing. Read the columns from `result.measurements`. Pass individual column names in a list to request fewer measurements.
+
+### Check an empty result
+
 The synthetic objects have value 200. Raising the threshold to 201 removes all objects. The fields remain in the summary.
 
 ```python

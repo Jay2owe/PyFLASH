@@ -316,6 +316,20 @@ Deconvolution uses a model of how a point of light spreads across pixels to esti
 
 ![Two objects outlined after detection](imaging-assets/detection.png)
 
+## Measure the shape and branches of each object
+
+Under **Objects**, choose **Extended measurements…** and tick the groups you need. Leave both limits blank to add columns without excluding objects.
+
+![Three groups of optional object measurements](imaging-assets/extended.png)
+
+- **Fractal complexity** measures how the object's footprint fills space and how unevenly it is distributed. It combines all slices into one XY projection.
+- **Composite shape indices** describe ramification, surface roughness, process burden, polarity and the relationship between span and volume. Objects smaller than eight voxels have missing indices.
+- **Arborization and Sholl measurements** count skeleton branches, junctions, endpoints and voxels. Sholl analysis counts crossings of shells spaced 5 µm apart around the object's centre. It needs a calibrated stack.
+
+To keep only objects with a measurable skeleton, scroll to **Skeleton voxels**, enter **1** under **Minimum** and select **Use Settings**. Check **Preview** before choosing **Measure all fields**. Limits include both endpoints. A missing measurement fails an active limit, so leave Sholl limits blank for uncalibrated images.
+
+![Skeleton voxel minimum of one and no upper limit](imaging-assets/extended-limits.png)
+
 ## Compare settings on one field
 
 **Object Segmentation Sweep...** compares the current field across thresholds, size limits and parameters exposed by the selected model. **Also sweep** adds a second parameter. Each grid tile reports its two settings in axis order. The stability score compares adjacent foreground masks within the same second-axis value. Enter a start, end and step or type comma-separated values. Choose **Run**. Up to 100 combinations can be displayed at once. The grid shows the current slice, while the table reports complete field counts. Select a tile or a result row and choose **Use selected value** to apply both coordinates. Cancel leaves the current setting unchanged.
