@@ -10,10 +10,12 @@ Work from the top. Close each item with a reproducible action and evidence from 
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Partially calibrated figures | Java Step5Export lists missing and oversized scale bars by source. Python offers the same partial export through Layout → Calibration. Java omits bars automatically. Whether to change the Python default remains open. |
+| 1 | Partially calibrated figures | Java Step5Export lists missing and oversized scale bars by source. Fiji XML imports now preserve that behaviour. New Python projects offer partial export through Layout → Calibration. Java omits bars automatically. Whether to change the Python default remains open. |
 | 2 | Move FigurePanelBuilder between physical monitors | Windows reported one display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
 
 ## Repeated Windows checks
+
+- Installed FigurePanelBuilder `8d5bde6`, run 20261217-231517-d5b72e53. Opened a two-image project after the released Java plugin resaved it. Checked the Export preview and warning, one bar in the saved SVG and the missing pixel size in the settings. A separate Fiji fixture kept its bars switched off. Five checks passed.
 
 - Installed FigurePanelBuilder ce89540. Enable omissions under Layout → Calibration, save and reopen, export with a missing size and again with an oversized bar, then correct the size. Each SVG had three bars on the calibrated row and none on the affected row. Checked the per-source warning, export log, manifest, methods, settings and warning removal. Inspected the compact preview and Calibration dialog. Python runs 20261217-210838-1efc2e3d and 20261217-211340-75d314ea. Java ExportRegressionTest checked missing calibration and oversized bars against the released plugin in 20261217-211217-8b441bff. The stack readback runs ImageJ in a separate process.
 
