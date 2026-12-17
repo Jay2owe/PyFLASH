@@ -53,6 +53,57 @@ def suite(monkeypatch,tmp_path):
     app.processEvents()
 
 
+def test_reconnect_fiji(suite):
+    from base64 import b64encode
+    from PyFLASH.imaging.colocalization_dialog import preferences
+    d=suite
+    store=preferences()
+    for i,field in enumerate(d.labels[:3]):
+        title=f"Cells-{i+1}.tif"
+        store.setValue(f"fiji/Labels {i+1}",title)
+        field.setText("From Fiji: "+title)
+    d.region.setText("From Fiji: ROI Manager (5)")
+    d.signals[0].setText("From Fiji: Missing.tif")
+    def connect():
+        click(d,"From Fiji...")
+        p=d.fiji_picker
+        catalog=["Cells-2.tif","Cells-1.tif"]
+        (p.folder/"catalog").write_text("2 0\n"+"".join(
+            f"{i} "+b64encode(name.encode()).decode()+"\n" for i,name in enumerate(catalog,1)))
+        p.poll()
+        W.QApplication.processEvents()
+        return p
+    p=connect()
+    assert p.boxes["Labels 1"].currentText()=="Cells-2.tif"
+    assert p.boxes["Labels 3"].currentText()=="None"
+    assert p.boxes["Intensity 1"].currentText()=="None"
+    assert p.boxes["Region"].currentText()=="ROI Manager (2)"
+    click(p,"Cancel")
+    assert d.labels[2].text()=="From Fiji: Cells-3.tif"
+    d.labels[0].setText("Cells-1.tif")
+    d.labels[2].clear()
+    store.remove("fiji/Labels 3")
+    p=connect()
+    assert p.boxes["Labels 1"].currentText()=="Keep current"
+    assert p.boxes["Labels 2"].currentText()=="Cells-2.tif"
+    capture(p,"suite-reconnect")
+    click(p,"Use selected")
+    assert d.signals[0].text()=="From Fiji: Missing.tif"
+    assert (p.folder/"request").read_text().splitlines()==["1","manager"]
+    (p.folder/"0.tif").write_bytes(Path("Cells-2.tif").read_bytes())
+    (p.folder/"1.zip").write_bytes(Path("Left.zip").read_bytes())
+    (p.folder/"done").touch()
+    p.poll()
+    assert p.result() and not d.signals[0].text()
+    assert d.labels[0].text()=="Cells-1.tif" and Path(d.labels[1].text()).is_file()
+    assert Path(d.region.text()).is_file()
+    p=connect()
+    p.boxes["Region"].setCurrentText("None")
+    click(p,"Use selected")
+    assert p.result() and not d.region.text() and not p.folder.exists()
+    assert Path(d.labels[1].text()).is_file()
+
+
 def test_calibration_before_run(suite,monkeypatch):
     import tifffile
     d=suite

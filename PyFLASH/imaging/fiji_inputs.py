@@ -92,6 +92,7 @@ class FijiInputs(W.QDialog):
         self.grid=W.QFormLayout()
         layout.addLayout(self.grid)
         self.boxes={}
+        self.selected=[]
         self.use=button("Use selected",self.request,True)
         self.use.setEnabled(False)
         layout.addStretch()
@@ -103,7 +104,7 @@ class FijiInputs(W.QDialog):
 
     def finish(self,result):
         self.timer.stop()
-        if not result:
+        if not result or not self.selected:
             self.temp.cleanup()
 
     def choices(self):
@@ -114,11 +115,16 @@ class FijiInputs(W.QDialog):
             key,encoded=line.split(" ",1)
             images.append((b64decode(encoded).decode(),key))
         self.link.hide()
-        self.message.setText("Choose the images to copy. The active selection and ROI Manager reflect "
-                             "the moment you ran the script. Unchanged rows keep their existing files.")
+        self.message.setText("Check the matches before copying. None clears a row. Keep current retains its file. "
+                             "The active selection and ROI Manager were captured when you ran the script.")
+        remembered={}
         for label,field,kind in self.fields:
             box=W.QComboBox()
-            box.addItem("Keep current" if field.text() else "None","")
+            if field.text().startswith("From Fiji: "):
+                remembered[label]=field.text()[len("From Fiji: "):]
+            elif field.text():
+                box.addItem("Keep current","")
+            box.addItem("None",None)
             if kind=="image":
                 for title,key in images:
                     box.addItem(title,key)
@@ -131,34 +137,40 @@ class FijiInputs(W.QDialog):
             self.grid.addRow(label,box)
             self.boxes[label]=box
         labels=[key for key in self.boxes if key.startswith("Labels ")]
-        if labels:
-            from .colocalization_dialog import preferences
-            store=preferences()
-            previous=[key for key in labels if store.value("fiji/"+key,"")]
-            if len(previous)>=2 and all(self.boxes[key].findText(store.value("fiji/"+key))>0 for key in previous):
-                for key in previous:
-                    self.boxes[key].setCurrentText(store.value("fiji/"+key))
-            elif not any(field.text() and not field.text().startswith("From Fiji: ") for key,field,_ in self.fields if key in labels):
-                for i,key in enumerate(labels[:len(images)][:2]):
-                    self.boxes[key].setCurrentIndex(i+1)
-            for key,box in self.boxes.items():
-                if not key.startswith("Labels "):
-                    title=store.value("fiji/"+key,"")
-                    if title and box.findText(title)>0:
-                        box.setCurrentText(title)
+        # Only reconnect placeholders. A file chosen since restoring the dialog wins.
+        for key,title in remembered.items():
+            box=self.boxes[key]
+            index=box.findData("manager") if title.startswith("ROI Manager (") and key=="Region" else box.findText(title)
+            if index>0:
+                box.setCurrentIndex(index)
+        if labels and not any(self.boxes[key].currentData()=="" for key in labels):
+            previous=[key for key in labels if key in remembered]
+            if len(previous)<2 or not all(self.boxes[key].currentData() for key in previous):
+                # The Java chooser falls back as a set if any remembered label is missing.
+                for i,key in enumerate(labels):
+                    self.boxes[key].setCurrentIndex(i+1 if i<min(2,len(images)) else 0)
         self.use.setEnabled(True)
 
     def request(self):
         self.selected=[]
+        self.cleared=[]
         for label,field,kind in self.fields:
             box=self.boxes[label]
             key=box.currentData()
-            if key:
+            if key is None:
+                if field.text():
+                    self.cleared.append(field)
+            elif key:
                 name=re.sub(r'[^\w .()-]','_',box.currentText()).strip(" .")[:90]
                 name=re.sub(r'(?i)\.tiff?$','',name) or "Image"
                 self.selected.append((field,key,name,kind))
         if not self.selected:
-            self.message.setText("Select at least one input.")
+            if self.cleared:
+                for field in self.cleared:
+                    field.clear()
+                self.accept()
+            else:
+                self.message.setText("Select at least one input.")
             return
         self.use.setEnabled(False)
         for box in self.boxes.values():
@@ -184,6 +196,8 @@ class FijiInputs(W.QDialog):
                     updates.append((field,path))
                 parent=self.parent()
                 parent.fiji_copies.append(self.temp)
+                for field in self.cleared:
+                    field.clear()
                 for field,path in updates:
                     label=next(label for label,item,_ in self.fields if item is field)
                     parent.fiji_titles[str(path)]=(label,self.boxes[label].currentText())
