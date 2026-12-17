@@ -46,11 +46,16 @@ class SeriesTable(W.QTableWidget):
         button.clicked.connect(lambda:self.toggle_group(marker.row()))
         self.setCellWidget(row,1,button)
 
+    @staticmethod
+    def group_key(source):
+        # Two files in different folders may have the same name after a portable save.
+        return (source.path,getattr(source,"reference",{}).get("group"))
+
     def children_of(self,row):
         end=row+1
-        path=self.item(row,0).data(Q.Qt.UserRole).path
+        key=self.group_key(self.item(row,0).data(Q.Qt.UserRole))
         while end<self.rowCount() and not self.group(end):
-            if self.item(end,0).data(Q.Qt.UserRole).path!=path:
+            if self.group_key(self.item(end,0).data(Q.Qt.UserRole))!=key:
                 break
             end+=1
         return range(row+1,end)
@@ -95,7 +100,7 @@ class SeriesTable(W.QTableWidget):
             source=cell.data(Q.Qt.UserRole)
             if not self.group(cell.row()) and source.count>1:
                 if (event.modifiers() & Q.Qt.ShiftModifier and self.anchor
-                        and self.anchor[0]==source.path):
+                        and self.anchor[0]==self.group_key(source)):
                     start,end=sorted((self.anchor[1],cell.row()))
                     state=Q.Qt.Unchecked if cell.checkState()==Q.Qt.Checked else Q.Qt.Checked
                     with Q.QSignalBlocker(self):
@@ -104,7 +109,7 @@ class SeriesTable(W.QTableWidget):
                     self.itemChanged.emit(cell)
                     event.accept()
                     return
-                self.anchor=(source.path,cell.row())
+                self.anchor=(self.group_key(source),cell.row())
             else:
                 self.anchor=None
         super().mousePressEvent(event)

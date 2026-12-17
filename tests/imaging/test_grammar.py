@@ -10,27 +10,41 @@ from PyFLASH.imaging.project_builder import Builder
 from PyFLASH.imaging.naming_grammar import validate,resolve
 
 
-def test_cleanup_matches_flash(tmp_path):
-    from PyFLASH.imaging.project_inputs import similar_conditions
-    values=["Control","control","Ctrl","Contol","Drug","Drgu","Control","","A","B","ABCD"]
-    assert similar_conditions(values)==[["Control","control","Contol"],["Drug","Drgu"],["A","B"]]
+def flash_reference(action,**kwargs):
     if not os.getenv("FLASH_JAR"):
         pytest.skip("FLASH reference not installed")
-    import jpype as j
+    import subprocess
+    import sys
     from pathlib import Path
-    jars=Path(os.environ["FIJI_HOME"])/"jars"
-    for jar in [os.environ["FLASH_JAR"],*jars.glob("commons-text-*.jar"),
-                *jars.glob("commons-lang3-*.jar"),*jars.glob("ij-1*.jar")]:
-        j.addClassPath(str(jar))
-    if not j.isJVMStarted():
-        j.startJVM("-Djava.awt.headless=true")
-    model=j.JClass("flash.pipeline.project.ProjectManifestTableModel")()
-    for i,value in enumerate(values):
-        model.addFile(j.java.io.File(str(tmp_path/f"animal_{i}.tif")))
-        model.setValueAt(value,i,model.COL_CONDITION)
-    groups=[[str(v) for v in g] for g in model.fuzzyConditionGroups("condition",2)]
-    assert groups==similar_conditions(values)
-    assert model.renameConditionValue("condition","Control","Vehicle")==2
+    script=Path(__file__).parent/"reference"/"project_builder.py"
+    proc=subprocess.run([sys.executable,str(script),action],input=json.dumps(kwargs),
+                        capture_output=True,encoding="utf8",timeout=40,
+                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    assert proc.returncode==0,proc.stderr
+    # FLASH can log project import messages on standard output.
+    records=[line.removeprefix("REFERENCE ") for line in proc.stdout.splitlines() if line.startswith("REFERENCE ")]
+    assert len(records)==1,(proc.stdout,proc.stderr)
+    return json.loads(records[0])
+
+
+@pytest.fixture(scope="module")
+def flash_project(tmp_path_factory):
+    values=["Control","control","Ctrl","Contol","Drug","Drgu","Control","","A","B","ABCD"]
+    return values,flash_reference("project",folder=str(tmp_path_factory.mktemp("sections")),values=values)
+
+
+def test_excluded_series_matches_flash(flash_project):
+    _,result=flash_project
+    assert result["included"]==[True,False,True]
+    assert result["animals"]==["001","002","003"]
+
+
+def test_cleanup_matches_flash(flash_project):
+    from PyFLASH.imaging.project_inputs import similar_conditions
+    values,result=flash_project
+    assert similar_conditions(values)==[["Control","control","Contol"],["Drug","Drgu"],["A","B"]]
+    assert result["groups"]==similar_conditions(values)
+    assert result["renamed"]==2
 
 
 def test_condition_menu(app,tmp_path,monkeypatch):
@@ -140,17 +154,9 @@ def test_grammar(app,tmp_path,monkeypatch):
         assert b.table.visualItemRect(b.table.item(0,8)).right()<b.table.viewport().width()
         capture(b,"grammar-applied")
         if os.getenv("FLASH_JAR"):
-            import jpype as j
-            if not j.isJVMStarted():
-                j.startJVM("-Djava.awt.headless=true",classpath=[os.environ["FLASH_JAR"]])
-            prefix="flash.pipeline.intelligence.identity."
-            codec=j.JClass(prefix+"NamingGrammarCodec")
-            java=codec.fromJson(path.read_text())
-            native=validate(json.loads(str(codec.toJson(java))))
-            for src in paths:
-                identity=j.JClass(prefix+"GrammarInterpreter")().apply(java,src.name)
-                assert resolve(native,src.name)==dict(Animal=str(identity.animal().value),
-                    Hemisphere=str(identity.hemisphere().value),Treatment=str(identity.conditions().get("treatment").value))
+            reference=flash_reference("grammar",doc=doc,names=[src.name for src in paths])
+            native=validate(reference["document"])
+            assert [resolve(native,src.name) for src in paths]==reference["identities"]
     finally:
         b.close()
 

@@ -82,18 +82,99 @@ def read_roster(path):
 
 @dataclass(frozen=True)
 class SavedSource:
-    """One frame embedded in a portable project, independent of the original file."""
-    original: Field
-    count = 1
+    """An embedded frame, or a row that needs explicit reconnection before use."""
+    original: Field | None
+    reference: dict
 
     @property
     def path(self):
-        return Path(self.original.image)
+        # For display and grouping only. Never open paths supplied by a project.
+        return Path(self.reference.get("image",self.reference["name"]))
+
+    @property
+    def count(self):
+        return self.reference.get("count",1)
+
+    @property
+    def index(self):
+        return self.reference.get("index",0)
+
+    @property
+    def series_name(self):
+        return self.reference.get("series_name","")
 
     def field(self,frame,animal,condition,region):
-        if frame!=self.original.frame:
-            raise ValueError("Add the original image file to select another frame.")
+        if self.original is None or frame!=self.original.frame:
+            raise ValueError("Locate the original image file to select this frame.")
         return replace(self.original,subject=animal,condition=condition,region=region)
+
+
+def source_reference(src,group):
+    if isinstance(src,SavedSource):
+        return dict(src.reference,group=group)
+    return dict(group=group,name=src.path.name,index=src.index,count=src.count,
+                series_name=src.series_name,shape=list(src.shape),axes=src.axes,
+                frames=src.frames,size=src.path.stat().st_size)
+
+
+def selection_rows(project,path):
+    """Rebuild draft rows in file order. Active identities come from the current fields."""
+    selection=project.selection
+    if selection is None:
+        # Older archives have no raw source list. The archive can supply an omitted frame.
+        rows=[dict(field=i,source=dict(name=path.name,group=0,archive_index=i,
+                                      image=f.image,frame=f.frame,subject=f.subject))
+              for i,f in enumerate(project.fields)]
+    else:
+        rows=selection["rows"]
+        active=[row["field"] for row in rows if row["field"] is not None]
+        if active!=list(range(len(project.fields))):
+            raise ValueError("The saved scene list does not match the project images.")
+    for row in rows:
+        index=row["field"]
+        ref=row["source"]
+        if not ref["name"] or Path(ref["name"]).name!=ref["name"] or ref["name"] in (".",".."):
+            raise ValueError("Invalid filename in the saved scene list.")
+        f=None if index is None else project.fields[index]
+        if f is not None:
+            values=dict(Frame=str(f.frame),Animal=f.subject,Hemisphere=f.hemisphere,
+                        Region=f.region,Condition=f.condition,Notes=f.notes,**f.condition_axes)
+        else:
+            values=row["values"]
+        yield SavedSource(f,ref),values
+
+
+def reconnect_source(src,filename,cache):
+    """Use only a file explicitly picked by the user, once per group per save."""
+    ref=src.reference
+    group=ref["group"]
+    if group not in cache:
+        path=Path(filename)
+        if path.name!=ref["name"]:
+            raise ValueError(f"Choose {ref['name']} to restore this row.")
+        if "archive_index" in ref:
+            if path.suffix.lower()==".csv":
+                from .fields import read_manifest
+                cache[group]=read_manifest(path,channels=None)
+            else:
+                cache[group]=Project.load(path).fields
+        else:
+            if path.stat().st_size!=ref["size"]:
+                raise ValueError(f"{path.name} has changed size. Check the original source.")
+            cache[group]=inspect_file(path)
+    items=cache[group]
+    if "archive_index" in ref:
+        i=ref["archive_index"]
+        if 0<=i<len(items):
+            f=items[i]
+            if (f.image,f.frame,f.subject)==(ref["image"],ref["frame"],ref["subject"]):
+                return SavedSource(f,ref)
+        raise ValueError("The original project does not contain the expected image.")
+    if len(items)==src.count and 0<=src.index<len(items):
+        linked=items[src.index]
+        if source_reference(linked,group)==ref:
+            return linked
+    raise ValueError(f"Series {src.index+1} in {src.path.name} does not match the saved scene.")
 
 
 @dataclass(frozen=True)

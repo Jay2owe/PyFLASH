@@ -444,7 +444,7 @@ class Tasks:
             if intensity and choice.startswith("Restore"):
                 from .intensity_dialog import restoration_map
                 intensity.setdefault("restored",{}).update(restoration_map(list(prepared[0].channels),history))
-            self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks,self.aggregation),"Prepared fields",root=self.project_root)
+            self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks,self.aggregation,self.source_selection),"Prepared fields",root=self.project_root)
             self.lines=lines
             self.render()
             if choice.startswith("Spectral"):

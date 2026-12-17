@@ -126,6 +126,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.busy=True
         self.stage=0
         self.fields=[]
+        self.source_selection=None
         self.configuration=None
         self.region_sets={}
         self.intensity_settings=None
@@ -497,6 +498,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.pipeline.reset_recipes()
         self.fields=fields
         self.configuration=project.configuration
+        self.source_selection=project.selection
         self.region_sets=project.region_sets or {}
         self.intensity_settings=project.intensity
         self.landmarks=dict(project.landmarks or {})
@@ -623,10 +625,10 @@ class Workspace(Tasks,W.QMainWindow):
         intensity=self.intensity_settings if 1 in self.pipeline.selected() else None
         if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
-                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
+                                            z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation,self.source_selection)
         measurements=self.measurement_options(preparing=preparing)
         if self.method.currentIndex()==6:
-            return Project(self.fields,dict(method="labels",centroid_roi=self.centroid_roi,measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
+            return Project(self.fields,dict(method="labels",centroid_roi=self.centroid_roi,measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation,self.source_selection)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),
                       method=self.methods[self.method.currentIndex()],macro=self.editor.recipe,
                       **self.filters.options(),connectivity=self.connectivity)
@@ -634,7 +636,7 @@ class Workspace(Tasks,W.QMainWindow):
             settings["threshold"]=self.threshold.value()
         if settings["method"] in MODELS:
             settings["model_options"]=self.model_settings.options()
-        return Project(self.fields,dict(settings,centroid_roi=self.centroid_roi,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
+        return Project(self.fields,dict(settings,centroid_roi=self.centroid_roi,measurements=measurements),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation,self.source_selection)
 
     def reviewed(self):
         project=self.project()

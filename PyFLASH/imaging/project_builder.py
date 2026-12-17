@@ -7,6 +7,7 @@ from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 from MacroBuilder.image_selection import CONTAINERS
 from .editor import button, heading, note, row
 from .project_inputs import HEADERS, SavedSource, infer, inspect_file, make_project, normal, read_roster, similar_conditions, validate_axis
+from .project_inputs import reconnect_source, selection_rows, source_reference
 from .recipes import check_destination
 from .series_table import SeriesTable
 
@@ -36,8 +37,8 @@ class Builder(W.QDialog):
                           button("Open sample sheet...",self.sheet)))
         box.addWidget(row(button("Import roster...",self.import_roster),button("Export roster...",self.export_roster),
                           button("Edit grammar...",self.grammar),button("Infer...",self.infer),button("Add condition axis...",self.add_axis),button("Remove axis...",self.remove_axis)))
-        box.addWidget(note("Drop files or folders here. Check the suggested animal and condition for each image. "
-                           "Untick rows to exclude them. Select rows and right-click to edit them together."))
+        box.addWidget(note("Drop files or folders here. Right-click selected rows to edit them together. "
+                           "Unticked rows keep their names and labels. Only ticked images are saved for analysis."))
         self.series_hint=note("Click a file arrow to show its series. Untick the file to clear all series. Shift-click to select a range within a file.")
         self.series_hint.hide()
         box.addWidget(self.series_hint)
@@ -66,24 +67,76 @@ class Builder(W.QDialog):
         self.name.setText(path.stem+" edited")
         self.root.setText(str(path.parent))
         with Q.QSignalBlocker(self.table):
-            for key in dict.fromkeys(k for f in project.fields for k in f.condition_axes):
+            axes=(project.selection or {}).get("axes",[])
+            for key in dict.fromkeys([*axes,*(k for f in project.fields for k in f.condition_axes)]):
                 self.insert_axis(key)
-            self.table.setRowCount(len(project.fields))
-            for i,f in enumerate(project.fields):
-                values=["",f.image,"Saved",str(f.frame),f.subject,f.hemisphere,f.region,f.condition,
-                        *(f.condition_axes.get(k,"") for k in self.axes),f.notes]
-                for j,value in enumerate(values):
+            previous=None
+            for src,values in selection_rows(project,path):
+                name=src.reference.get("image",src.path.name)
+                if src.count>1 and src.reference["group"]!=previous:
+                    self.table.add_group(src,name)
+                previous=src.reference["group"]
+                i=self.table.rowCount()
+                self.table.insertRow(i)
+                label=name if src.count==1 else f"    Series {src.index+1}"
+                series="Saved" if "archive_index" in src.reference else self.series_label(src)
+                active=src.original is not None
+                tip=(f"{name} (saved frame {values['Frame']})" if active else
+                     f"Excluded. Tick this row and choose {src.reference['name']} when saving to restore it.")
+                for j,value in enumerate(["",label,series,*(values.get(k,"") for k in self.headers[3:])]):
                     cell=W.QTableWidgetItem(value)
-                    if j<4:
+                    if j<3 or j==3 and (active or "archive_index" in src.reference):
                         cell.setFlags(cell.flags() & ~Q.Qt.ItemIsEditable)
-                        cell.setToolTip(f"{f.image} (saved frame {f.frame}). Add the source file to choose another frame.")
-                    else:
+                    elif j>=3:
                         cell.setData(Q.Qt.UserRole,bool(value))
+                    cell.setToolTip(tip)
                     if j==0:
-                        cell.setData(Q.Qt.UserRole,SavedSource(f))
-                        cell.setCheckState(Q.Qt.Checked)
+                        cell.setData(Q.Qt.UserRole,src)
+                        cell.setCheckState(Q.Qt.Checked if active else Q.Qt.Unchecked)
                     self.table.setItem(i,j,cell)
         self.refresh()
+
+    def series_label(self,src):
+        series=str(src.index+1)
+        if src.series_name:
+            series+=f"   {src.series_name}"
+            width=self.table.fontMetrics().horizontalAdvance(series)+24
+            self.table.series_width=max(self.table.series_width,min(240,width))
+            self.table.setColumnWidth(2,self.table.series_width)
+        return series
+
+    def prepare_selection(self):
+        records=[]
+        selected=[]
+        group=-1
+        linked={}
+        for i in range(self.table.rowCount()):
+            if self.table.group(i):
+                group+=1
+                continue
+            item=self.table.item(i,0)
+            src=item.data(Q.Qt.UserRole)
+            if src.count==1:
+                group+=1
+            values={key:self.table.item(i,j).text().strip() for j,key in enumerate(self.headers) if j>=3}
+            record=dict(source=source_reference(src,group),field=None)
+            if item.checkState()==Q.Qt.Checked:
+                if isinstance(src,SavedSource) and src.original is None:
+                    key=src.reference["group"]
+                    filename=None
+                    if key not in linked:
+                        filename=W.QFileDialog.getOpenFileName(self,
+                            f"Locate {src.reference['name']} to include {values['Animal']} (series {src.index+1})",
+                            self.root.text(),"All files (*)")[0]
+                        if not filename:
+                            raise ValueError("No source selected. Choose the original file or untick the row.")
+                    src=reconnect_source(src,filename,linked)
+                record["field"]=len(selected)
+                selected.append((src,values))
+            else:
+                record["values"]=values
+            records.append(record)
+        return selected,dict(rows=records,axes=list(self.axes))
 
     def release_sources(self,*_):
         # A hidden dialog must not keep all the embedded image arrays alive.
@@ -120,7 +173,10 @@ class Builder(W.QDialog):
                              f"{len(self.pending)} missing animal or condition values")
         if self.axes:
             self.summary.setText(self.summary.text()+"    /    Extra groups: "+", ".join(self.axes))
-        self.status.clear()
+        needs_source={source.reference["group"] for _,source,_ in self.rows()
+                      if isinstance(source,SavedSource) and source.original is None}
+        self.status.setText("Choose the original files when saving to include previously unticked images."
+                            if needs_source else "")
 
     def review(self):
         if not self.pending:
@@ -335,12 +391,7 @@ class Builder(W.QDialog):
                     for src in sources:
                         i=self.table.rowCount()
                         self.table.insertRow(i)
-                        series=str(src.index+1)
-                        if src.series_name:
-                            series+=f"   {src.series_name}"
-                            width=self.table.fontMetrics().horizontalAdvance(series)+24
-                            self.table.series_width=max(self.table.series_width,min(240,width))
-                            self.table.setColumnWidth(2,self.table.series_width)
+                        series=self.series_label(src)
                         label=str(file.relative_to(root)) if len(sources)==1 else f"    Series {src.index+1}"
                         values=["",label,series,"1",animal,side,"Whole image",condition]
                         for j,text in enumerate(values+[""]*(len(self.axes)+1)):
@@ -486,7 +537,7 @@ class Builder(W.QDialog):
             path=root/(name if name.lower().endswith(".pyflash") else name+".pyflash")
             if path.exists():
                 raise ValueError("That project already exists. Choose another name.")
-            rows=[(src,v) for _,src,v in self.rows()]
+            rows,selection=self.prepare_selection()
             project=make_project(rows,self.axes)
             if self.original is not None:
                 fields=self.original.fields
@@ -510,6 +561,7 @@ class Builder(W.QDialog):
                     if ok!=W.QMessageBox.Yes:
                         return
                     project.fields=[replace(f,labels=None,roi=None,reviewed_regions={}) for f in project.fields]
+            project.selection=selection
             project.save(path)
             self.home.enter(project,path)
             self.accept()

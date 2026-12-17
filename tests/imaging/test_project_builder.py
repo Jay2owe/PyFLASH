@@ -85,6 +85,21 @@ def test_edit_saved_project(app,tmp_path,monkeypatch):
     assert len(subset.fields)==5 and subset.configuration is None
     assert all(f.roi is None and f.labels is None for f in subset.fields)
     h.workspace.close()
+    h.show()
+    h.action(h.list.item(0),"Edit project")
+    app.processEvents()
+    d=h.builder
+    assert d.table.rowCount()==6 and d.table.item(0,0).checkState()==Q.Qt.Unchecked
+    d.table.item(0,0).setCheckState(Q.Qt.Checked)
+    d.name.setText("Reinstated")
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(source),""))
+    click(d,"Save && Open")
+    assert not d.isVisible(),d.status.text()
+    reinstated=Project.load(tmp_path/"Reinstated.pyflash")
+    assert len(reinstated.fields)==6
+    assert reinstated.fields[0].hemisphere=="RH" and reinstated.fields[0].frame==3
+    assert reinstated.fields[0].condition_axes["Treatment"]=="Drug"
+    h.workspace.close()
     h.close()
 
 
@@ -175,6 +190,75 @@ def test_builder(app,tmp_path,monkeypatch):
         assert Project.load(saved).fields[0].condition=="A"
     finally:
         w.close()
+
+
+def test_restore_excluded_series(app,tmp_path,monkeypatch):
+    import zipfile
+    from PyFLASH.imaging.project_builder import Builder
+    monkeypatch.setattr(home,"settings",lambda:Q.QSettings(str(tmp_path/"recent.ini"),Q.QSettings.IniFormat))
+    h=home.Home()
+    b=Builder(h)
+    b.show()
+    src=tmp_path/"Sections.ome.tif"
+    with tifffile.TiffWriter(src,ome=True) as writer:
+        for index in range(3):
+            writer.write(np.full((16,22),index+1,np.uint16),metadata={"Name":f"Position {index+1}"})
+    b.add([src])
+    with Q.QSignalBlocker(b.table):
+        b.insert_axis("Treatment")
+    for i,s,v in b.rows():
+        for j,value in ((4,"00"+str(i)),(7,"Control"),(8,"Drug" if i==2 else "Vehicle"),(9,f"Section {i}")):
+            b.table.item(i,j).setText(value)
+    b.table.item(2,0).setCheckState(Q.Qt.Unchecked)
+    b.name.setText("Selected")
+    click(b,"Save && Open")
+    assert h.workspace.isVisible(),b.status.text()
+    assert [f.subject for f in h.workspace.fields]==["001","003"]
+    original=tmp_path/"Selected.pyflash"
+    with zipfile.ZipFile(original) as z:
+        assert len([p for p in z.namelist() if p.endswith(".npy")])==2
+        assert str(tmp_path).encode() not in z.read("project.json")
+    path=tmp_path/"Resaved.pyflash"
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",lambda *args:(str(path),""))
+    click(h.workspace,"Save project")
+    assert path.exists(),h.workspace.status.text()
+    h.workspace.close()
+    data=src.read_bytes()
+    src.unlink()
+    h.show()
+    h.action(h.list.item(0),"Edit project")
+    app.processEvents()
+    b=h.builder
+    t=b.table
+    assert t.rowCount()==4 and t.item(0,2).text()=="2/3"
+    assert t.item(2,0).checkState()==Q.Qt.Unchecked
+    assert [t.item(2,j).text() for j in (4,7,8,9)]==["002","Control","Drug","Section 2"]
+    assert [i for i,_,_ in b.rows()]==[1,3]
+    assert t.item(2,2).text().endswith("Position 2")
+    b.root.setText("Practice fields")
+    capture(b,"restored-scenes",sizes=((1100,640),))
+    b.root.setText(str(tmp_path))
+    b.name.setText("All scenes")
+    t.item(2,0).setCheckState(Q.Qt.Checked)
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:("",""))
+    click(b,"Save && Open")
+    assert "No source selected" in b.status.text()
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(src),""))
+    src.write_bytes(data+b"changed")
+    click(b,"Save && Open")
+    assert "changed size" in b.status.text()
+    assert not (tmp_path/"All scenes.pyflash").exists()
+    src.write_bytes(data)
+    monkeypatch.setattr(W.QMessageBox,"question",lambda *args:W.QMessageBox.Yes)
+    click(b,"Save && Open")
+    assert not b.isVisible(),b.status.text()
+    full=Project.load(tmp_path/"All scenes.pyflash")
+    assert [f.subject for f in full.fields]==["001","002","003"]
+    assert [int(next(iter(f.channels.values()))[0,0]) for f in full.fields]==[1,2,3]
+    assert full.fields[1].condition_axes["Treatment"]=="Drug"
+    assert len(Project.load(original).fields)==2
+    h.workspace.close()
+    h.close()
 
 
 def test_group_series(app,tmp_path,monkeypatch):

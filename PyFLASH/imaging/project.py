@@ -33,6 +33,7 @@ class Project:
     intensity: dict | None = None
     landmarks: dict | None = None
     aggregation: dict | None = None
+    selection: dict | None = None
 
     def object_scope(self):
         """Return one field per included image/region pair and the original image indices."""
@@ -195,7 +196,7 @@ class Project:
         return Project(reviewed,dict(signal=self.settings.get("signal","Signal"),method="labels",
                         detection=self.settings.get("detection",results.settings.get("detection") or next(iter(self.fields[0].channels))),
                         centroid_roi=self.settings.get("centroid_roi",False),
-                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity,self.landmarks,self.aggregation)
+                        measurements=self.settings.get("measurements")),results.settings,self.configuration,self.region_sets,self.intensity,self.landmarks,self.aggregation,self.selection)
 
     def save(self, path):
         """Save a new self-contained project including fields, regions and reviewed labels."""
@@ -210,6 +211,8 @@ class Project:
         records=[]
         meta=dict(schema="pyflash-images/1", version=__version__, settings=settings, fields=records, provenance=self.provenance, configuration=self.configuration, region_sets=self.region_sets, intensity=self.intensity, landmarks=self.landmarks, aggregation=self.aggregation,
                   macro=(macro if macro is not None else Macro()).to_dict(resolved=True))
+        if self.selection is not None:
+            meta["selection"]=self.selection
         dest.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
             file = Path(tmp)/"snapshot.zip"
@@ -261,7 +264,7 @@ class Project:
                 reviewed={name:read(ref) for name,ref in record.pop("reviewed_regions",{}).items()}
                 fields.append(Field(channels=channels,reviewed_regions=reviewed,labels=read(record.pop("labels")),
                                     roi=read(record.pop("roi")),**record))
-            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"),meta.get("landmarks"),meta.get("aggregation"))
+            return cls(fields,settings,meta.get("provenance"),meta.get("configuration"),meta.get("region_sets"),meta.get("intensity"),meta.get("landmarks"),meta.get("aggregation"),meta.get("selection"))
 
     @staticmethod
     def replay_script(path):
