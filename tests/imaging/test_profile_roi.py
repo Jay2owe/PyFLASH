@@ -30,6 +30,18 @@ def sample(folder):
     return objects,region
 
 
+def test_unsupported_curves(tmp_path):
+    spline=ImagejRoi.frompoints([[1,1],[9,2],[5,7]])
+    spline.options|=1
+    with pytest.raises(ValueError,match="spline"):
+        roi_map(archive(tmp_path/"Spline.zip",spline),(12,12))
+    path=np.array([0,1,1,2,3,2,4,3,4],np.float32)
+    curved=ImagejRoi(roitype=ROI_TYPE.RECT,left=1,top=1,right=5,bottom=4,
+                     shape_roi_size=len(path),multi_coordinates=path)
+    with pytest.raises(ValueError,match="curves"):
+        roi_map(archive(tmp_path/"Curved.zip",curved),(12,12))
+
+
 def test_regions(tmp_path):
     objects,region=sample(tmp_path)
     labels=roi_map(objects,(3,24,34))
@@ -56,6 +68,20 @@ def test_released_roi(tmp_path):
     J=jpype.JClass
     inputs=J("oip.OipRoiInputs")
     ref=J("ij.IJ").createImage("Reference","8-bit black",34,24,3)
+    # Use Fiji's own encoder, including absolute coordinates with a nonzero origin.
+    shape=J("ij.gui.ShapeRoi")
+    rectangle=J("ij.gui.Roi")
+    composite=shape(rectangle(2,3,16,14))
+    composite.not_(shape(rectangle(5,6,9,5)))
+    composite.or_(shape(rectangle(20,7,8,12)))
+    saved=tmp_path/"Composite.roi"
+    J("ij.io.RoiEncoder")(str(saved)).write(composite)
+    encoded=archive(tmp_path/"Composite.zip",ImagejRoi.frombytes(saved.read_bytes()))
+    image=inputs.labelsFromRoiSet(ref,str(encoded))
+    expected=np.stack([np.asarray(image.getStack().getPixels(z)).reshape(24,34)
+                       for z in (1,2,3)])
+    assert expected[0].sum()==16*14-9*5+8*12
+    np.testing.assert_array_equal(roi_map(saved,expected.shape),expected)
     objects,region=sample(tmp_path)
     result=inputs.labelsFromRoiSet(ref,str(objects))
     expected=np.stack([np.asarray(result.getStack().getPixels(z)).reshape(24,34)

@@ -154,7 +154,7 @@ def test_native_maps_intensity(suite):
 
 
 @pytest.mark.skipif(not os.getenv("PYFLASH_OCS_JAR"),reason="Use the released Fiji suite")
-@pytest.mark.parametrize("depth,notch",[(1,False),(3,False),(1,True)])
+@pytest.mark.parametrize("depth,notch",[(1,False),(3,False),(1,True),(1,"oval"),(3,"oval"),(1,"wide"),(1,"holes"),(3,"holes")])
 def test_regional_maps(suite,depth,notch):
     import tifffile
     from roifile import ImagejRoi,ROI_TYPE
@@ -170,7 +170,21 @@ def test_regional_maps(suite,depth,notch):
                 volume[1]+=50
             tifffile.imwrite(path,volume,photometric="minisblack",metadata={"axes":"ZYX"})
     # Left column of centroids is inside. Its object footprints extend beyond this rectangle.
-    if notch:
+    if notch=="holes":
+        def box(a,b,c,d):
+            return [0,a,b,1,c,b,1,c,d,1,a,d,4]
+        path=np.array(box(2,1,20,35)+box(4,14,15,19)+box(23,1,40,35),np.float32)
+        region=ImagejRoi(roitype=ROI_TYPE.RECT,left=2,top=1,right=40,bottom=35,
+                         shape_roi_size=len(path),multi_coordinates=path)
+        with ZipFile("Notch.zip","x") as z:
+            z.writestr("Holes.roi",region.tobytes())
+        depth=f"holes-{depth}"
+    elif notch in ("oval","wide"):
+        region=ImagejRoi(roitype=ROI_TYPE.OVAL,left=3,top=1,right=22 if notch=="oval" else 41,bottom=35)
+        with ZipFile("Notch.zip","x") as z:
+            z.writestr("Oval.roi",region.tobytes())
+        depth=f"{notch}-{depth}"
+    elif notch:
         region=ImagejRoi.frompoints([[6,3],[19,3],[19,16],[14,16],[14,33],[6,33]])
         region.roitype=ROI_TYPE.POLYGON
         with ZipFile("Notch.zip","x") as z:

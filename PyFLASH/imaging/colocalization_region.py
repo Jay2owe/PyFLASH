@@ -6,7 +6,7 @@ from ObjectColocalizationSuite.metrics import intensity, spatial_curves
 from ObjectColocalizationSuite import _nearest, _territory
 from ObjectSegmentation import measure_objects
 
-from .profile_roi import _area, _outlines
+from .profile_roi import _area, _outlines, _rings
 
 
 class Region:
@@ -48,13 +48,22 @@ class Region:
         sy,sx=self.pitch[-2:]
         parts=[]
         for roi in self.outlines:
-            if roi.roitype==ROI_TYPE.RECT:
+            if roi.shape_roi_size:
+                polygon=s.Polygon()
+                for ring in _rings(roi):
+                    polygon=polygon.symmetric_difference(s.Polygon(ring))
+            elif roi.roitype==ROI_TYPE.RECT:
                 polygon=s.box(roi.left,roi.top,roi.right,roi.bottom)
             elif roi.roitype==ROI_TYPE.OVAL:
-                polygon=scale(s.Point(0,0).buffer(1,quad_segs=64),
-                              (roi.right-roi.left)/2,(roi.bottom-roi.top)/2)
-                from shapely.affinity import translate
-                polygon=translate(polygon,(roi.right+roi.left)/2,(roi.bottom+roi.top)/2)
+                # ShapeRoi traces OvalRoi.getMask(). Each occupied scan line
+                # is one continuous span, with boundaries at pixel edges.
+                mask=_area(roi,*self.shape[-2:])
+                rows=np.flatnonzero(mask.any(axis=1))
+                if not len(rows):
+                    continue
+                left=mask.argmax(axis=1)[rows]
+                right=mask.shape[1]-mask[:,::-1].argmax(axis=1)[rows]
+                polygon=s.union_all(s.box(left,rows,right,rows+1))
             else:
                 polygon=s.Polygon(roi.coordinates())
             if not polygon.is_valid:
@@ -103,29 +112,39 @@ class Region:
         owner=np.full(len(target),-1,int)
         if len(self.shape)==2 or self.shape[0]==1:
             import shapely as s
-            domain=self._geometry()
+            geometry=self._geometry()
             def coords(points):
                 return ((points[:,-2:]+.5)*self.pitch[-2:])[:,::-1]
             a,b=coords(source),coords(target)
-            valid=np.flatnonzero(s.covers(domain,s.points(a)))
-            inside=s.covers(domain,s.points(b))
-            if len(valid):
-                sites=a[valid]
-                if len(np.unique(sites,axis=0))!=len(sites):
-                    raise ValueError("Two source centres coincide. Use the Fiji plugin for degenerate territories.")
-                if len(valid)==1:
-                    sizes[valid]=domain.area
-                else:
-                    voronoi=s.voronoi_polygons(s.MultiPoint(sites),extend_to=domain,ordered=True)
-                    sizes[valid]=s.area(s.intersection(s.get_parts(voronoi),domain))
-                owner[inside]=valid[_nearest(b[inside],sites)[1]]
+            for domain in s.get_parts(geometry):
+                if not domain.area:
+                    continue
+                valid=np.flatnonzero(s.covers(domain,s.points(a)))
+                inside=s.covers(domain,s.points(b))
+                if len(valid):
+                    sites=a[valid]
+                    if len(np.unique(sites,axis=0))!=len(sites):
+                        raise ValueError("Two source centres coincide. Use the Fiji plugin for degenerate territories.")
+                    if len(valid)==1:
+                        sizes[valid]=domain.area
+                    else:
+                        voronoi=s.voronoi_polygons(s.MultiPoint(sites),extend_to=domain,ordered=True)
+                        sizes[valid]=s.area(s.intersection(s.get_parts(voronoi),domain))
+                    owner[inside]=valid[_nearest(b[inside],sites)[1]]
         else:
-            mask=np.broadcast_to(self.plane,self.shape)
-            valid=np.flatnonzero(mask[tuple(np.floor(source+.5).astype(int).T)])
-            if len(valid):
+            from scipy.ndimage import label
+            # The same plane is repeated through depth. Face-connected
+            # components therefore have the same identity on every slice.
+            islands,_=label(self.plane)
+            source_ids=islands[tuple(np.floor(source[:,-2:]+.5).astype(int).T)]
+            target_pixels=tuple(np.floor(target+.5).astype(int).T)
+            for island in np.unique(source_ids[source_ids>0]):
+                valid=np.flatnonzero(source_ids==island)
+                mask=np.broadcast_to(islands==island,self.shape)
                 raster=_territory(valid+1,source[valid],self.pitch,self.shape,mask)
                 sizes[valid]=np.bincount(raster.ravel(),minlength=len(ids)+1)[valid+1]*self.pitch.prod()
-                owner=raster[tuple(np.floor(target+.5).astype(int).T)]-1
+                assigned=raster[target_pixels]
+                owner[assigned>0]=assigned[assigned>0]-1
         total=np.nansum(sizes)
         placed=np.count_nonzero(owner>=0)
         assigned={}
