@@ -106,6 +106,12 @@ def test_profile_controls(tmp_path):
         w.table_name.setCurrentText("Profile_classes")
         assert w.table.rowCount()==34 and w.table.columnCount()==10
         capture(w,"profile-class-results")
+        click(w,"Aggregate figures")
+        plots=w.figure_dialog
+        plots.scope.setCurrentIndex(plots.scope.count()-1)
+        assert "Shape classes" in plots.scope.currentText()
+        capture(plots,"profile-figure-classes")
+        plots.close()
     finally:
         w.close()
         app.processEvents()
@@ -184,6 +190,17 @@ def test_individual_profiles(tmp_path,monkeypatch):
         assert w.table_name.currentText()=="Profiles"
         if use_roi:
             assert Path("Results/profiles.csv").is_file()
+            assert len(list(Path("Results/Figures").glob("*.png")))==10
+            assert len(list(Path("Results/Figures").glob("*.csv")))==10
+            plots=w.figure_dialog
+            assert plots.isVisible() and plots.axis.count()==10
+            capture(plots,"profile-figure-radial")
+            click(plots,"Next")
+            assert plots.axis.currentText()=="Marginal X"
+            plots.axis.setCurrentText("Shell overlap")
+            plots.resize(720,500)
+            capture(plots,"profile-figure-overlap")
+            click(plots,"Close")
             capture(w,"profile-selected")
             saved=w.project().save(tmp_path/"Selected.pyflash")
             records=Project.load(saved).run().objects
@@ -264,6 +281,7 @@ def test_folder_profile(tmp_path,monkeypatch):
             return
         seen.append((dialog.signal.currentText(),dialog.raw[0].currentText()))
         dialog.reference.setCurrentIndex(1)
+        dialog.figures.setChecked(False)
         dialog.resize(910,770)
         capture(dialog,"folder-analysis")
         dialog.confirm.click()
@@ -281,6 +299,14 @@ def test_folder_profile(tmp_path,monkeypatch):
     assert w.table_name.currentText()=="Profiles"
     assert w.run_result.settings["measurements"]["profiles"]["curve_bins"]==50
     app.processEvents()
+    assert not (out/"Figures").exists()
+    plots=w.figure_dialog
+    assert plots.scope.count()==2
+    plots.scope.setCurrentIndex(1)
+    click(plots,"Next")
+    assert plots.axis.currentText()=="Marginal X"
+    capture(plots,"profile-figure-batch")
+    click(plots,"Close")
     capture(w,"folder-results")
     w.close()
     home.close()

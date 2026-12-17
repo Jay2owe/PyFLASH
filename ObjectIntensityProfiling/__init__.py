@@ -1,5 +1,5 @@
 """Calibrated intensity profiles of labelled objects. No viewer required."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 from scipy import ndimage as ndi
@@ -18,6 +18,7 @@ class ProfileResult:
     profiles: pd.DataFrame
     objects: pd.DataFrame
     settings: dict
+    shell_overlap: pd.DataFrame = field(default_factory=pd.DataFrame)
 
     @property
     def aggregate(self):
@@ -30,8 +31,8 @@ class ProfileResult:
             NormalizedObjects=("Normalized","count"))
 
     def to_dataframe(self,table="profiles"):
-        if table not in ("profiles","objects","aggregate"):
-            raise ValueError("Choose profiles, objects or aggregate")
+        if table not in ("profiles","objects","aggregate","shell_overlap"):
+            raise ValueError("Choose profiles, objects, aggregate or shell_overlap")
         return getattr(self,table).copy()
 
     def to_csv(self,path=None,*,table="profiles"):
@@ -152,6 +153,7 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
             raise ValueError("Choose a finite quantization range for each selected channel")
         limits[name]=tuple(map(float,bounds))
     rows=[]
+    overlaps=[]
     summary=[]
     details=[]
     ids=result.measurements.Label.to_numpy()
@@ -224,6 +226,14 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
                     continue
                 norm=(means[axis]-origin)/divisor if divisor!=0 else np.where(count>0,0.,np.nan)
                 rows.extend((label,name,axis,j,(j+.5)/n,count[j],means[axis][j],norm[j]) for j in range(n))
+                if axis=="shell":
+                    # Fiji measures the signed overlap coefficient independently of Pearson output.
+                    cross=np.bincount(index,weights=ref*values,minlength=n)
+                    scale=np.sqrt(np.bincount(index,weights=ref*ref,minlength=n)*
+                                  np.bincount(index,weights=values*values,minlength=n))
+                    overlap=np.divide(cross,scale,out=np.full(n,np.nan),where=scale>0)
+                    overlaps.extend((label,name,reference,j,(j+.5)/n,count[j],overlap[j])
+                                for j in range(n))
             m=means["radial"]
             inner=_mean(m[:max(1,bins//3)])
             outer=_mean(m[min(bins-1,2*bins//3):])
@@ -264,7 +274,8 @@ def profile(labels,intensity,*,spacing_um=None,bins=20,angular_bins=12,shells=3,
                               partner_threshold=partner_threshold,correlation=correlation,
                               normalization=normalization,padding_percent=padding_percent,
                               curve_bins=curve_bins,radial_profile=radial_profile,marginal=marginal,
-                              principal=principal,angular=angular,concentric=concentric,ranges=limits,**options))
+                              principal=principal,angular=angular,concentric=concentric,ranges=limits,**options),
+                         pd.DataFrame(overlaps,columns=["Label","Channel","Reference","Bin","Position","Samples","Overlap"]))
 
 
 def demo_data():

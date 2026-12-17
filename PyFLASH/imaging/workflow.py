@@ -125,6 +125,10 @@ class ImagingResult:
             out.mkdir()
             for name in self.table_names:
                 self.to_csv(out/(name+".csv"), table=name)
+            profiles=(self.settings.get("measurements") or {}).get("profiles") or {}
+            if profiles.get("save_figures",False):
+                from .profile_figures import save_panels
+                save_panels(self,out/"Figures")
             if excel:
                 with pd.ExcelWriter(out/"tables.xlsx", engine="xlsxwriter",
                     engine_kwargs={"options":{"strings_to_formulas":False, "strings_to_urls":False}}) as writer:

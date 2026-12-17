@@ -68,18 +68,48 @@ def test_released_roi(tmp_path):
     from PyFLASH.imaging.profile_batch import profile_field,profile_project
     raw=np.arange(labels.size,dtype=np.uint16).reshape(labels.shape)
     tifffile.imwrite(tmp_path/"Signal.tif",raw,photometric="minisblack",metadata={"axes":"ZYX"})
-    field=profile_field("cells",[objects,tmp_path/"Signal.tif"],["Signal"],"Single image",True,region)
-    profiles=profile_project([field],["Signal"]).run().tables["profiles"]
+    marker=(raw%13)*6
+    tifffile.imwrite(tmp_path/"Marker.tif",marker,photometric="minisblack",metadata={"axes":"ZYX"})
+    field=profile_field("cells",[objects,tmp_path/"Signal.tif",tmp_path/"Marker.tif"],
+                        ["Signal","Marker"],"Single image",True,region)
+    run=profile_project([field],["Signal","Marker"]).run()
+    profiles=run.tables["profiles"]
     stack=J("ij.ImageStack")(34,24)
     for plane in raw:
         stack.addSlice("",jpype.JArray(jpype.JShort)(plane.astype("int16").ravel()))
     builder=J("oip.OipParameters").builder(result)
     builder.addRawImage("Signal",J("ij.ImagePlus")("Signal",stack))
+    second=J("ij.ImageStack")(34,24)
+    for plane in marker:
+        second.addSlice("",jpype.JArray(jpype.JShort)(plane.astype("int16").ravel()))
+    builder.addRawImage("Marker",J("ij.ImagePlus")("Marker",second))
+    builder.referenceChannel("Signal")
     builder.regionRois(inputs.regionRois(str(region)))
     measured=J("oip.ObjectIntensityProfiling").run(builder.build()).getProfiles()
     assert {int(obj.label) for obj in measured}==set(profiles.Label)=={1,5}
     for obj in measured:
-        radial=profiles[(profiles.Label==obj.label)&(profiles.Axis=="radial")]
+        radial=profiles[(profiles.Label==obj.label)&(profiles.Axis=="radial")&(profiles.Channel=="Signal")]
         expected=obj.byPartner.get("Signal")
         np.testing.assert_allclose(radial.Mean,list(expected.radialRaw),atol=1e-8)
         np.testing.assert_allclose(radial.Normalized,list(expected.radialNorm),atol=1e-8)
+    from PyFLASH.imaging.profile_figures import panels
+    aggregate=J("oip.profile.ProfileAggregator")()
+    for obj in measured:
+        aggregate.addAll(obj,"cells")
+    curves={(str(a.partner),str(a.profileType).lower()):a for a in aggregate.results()}
+    figures=list(panels(run))
+    assert len(figures)==10 and len(curves)==20
+    for _,title,axis,stem,data in figures:
+        for channel,part in data.groupby("Series"):
+            curve=curves[channel,title.lower().replace(" ","")]
+            for col,expected in (("Position",curve.x),("Value",curve.mean),("SEM",curve.sem),("Count",curve.n)):
+                np.testing.assert_allclose(part[col],list(expected),atol=1e-8,err_msg=f"{axis} {channel} {col}")
+
+    if os.getenv("IMAGING_CAPTURE"):
+        import pandas as pd
+        from PyFLASH.imaging.profile_figures import save_panels
+        folder=Path(os.environ["IMAGING_CAPTURE"])
+        save_panels(run,folder)
+        saved=pd.read_csv(folder/"OIP_0001__Radial.csv")
+        assert saved.SEM.max()>0
+        np.testing.assert_allclose(saved.Value,figures[0][-1].Value,atol=1e-8)

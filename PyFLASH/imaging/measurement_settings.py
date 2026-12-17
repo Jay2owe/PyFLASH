@@ -206,6 +206,10 @@ class MeasurementSettings(W.QDialog):
         if index!=2:
             root.addStretch()
         buttons=W.QHBoxLayout()
+        if index==2:
+            self.figures=W.QCheckBox("Save aggregate figures")
+            self.figures.setChecked(previous.get("save_figures",True))
+            buttons.addWidget(self.figures)
         buttons.addStretch()
         buttons.addWidget(button("Cancel",self.reject))
         self.confirm=button("OK",self.apply,True)
@@ -248,6 +252,7 @@ class MeasurementSettings(W.QDialog):
             settings.update({key:box.isChecked() for key,box in self.outputs.items()})
             settings.update({key:box.isChecked() for key,box in self.flags.items()})
             settings.update({key:widget.value() for key,widget in self.values.items()})
+            settings["save_figures"]=self.figures.isChecked()
             settings["save_texture_maps"]=self.maps.isChecked()
             ranges={}
             for raw,limits in zip([self.signal,*self.raw],self.ranges):

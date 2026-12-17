@@ -102,6 +102,8 @@ class Home(W.QWidget):
             self.workspace=dialog.workspace
             self.workspace.show()
             self.hide()
+            if self.workspace.profile_plots.isVisible():
+                self.workspace.show_profile_figures()
         dialog.accepted.connect(show_results)
         dialog.open()
 

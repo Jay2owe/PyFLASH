@@ -451,7 +451,10 @@ class Workspace(Tasks,W.QMainWindow):
         self.table.setMinimumHeight(165)
         layout.addWidget(self.table,1)
         layout.addWidget(note("The preview shows up to 500 rows. Export includes every row, label map and analysis setting."))
-        layout.addWidget(row(button("Compare groups",self.statistics),button("Build image panels",self.panels)))
+        self.profile_plots=button("Aggregate figures",self.show_profile_figures)
+        self.profile_plots.hide()
+        layout.addWidget(row(button("Compare groups",self.statistics),self.profile_plots,
+                             button("Build image panels",self.panels)))
         layout.addWidget(button("Open FigurePanelBuilder editor",self.choose_figure))
         layout.addWidget(button("Save project and Python replay",self.replay))
 
@@ -768,6 +771,8 @@ class Workspace(Tasks,W.QMainWindow):
             self.latest_stats=None
             self.excluded.clear()
             self.nav[3].setEnabled(bool(self.run_result.segmentation))
+            means=self.run_result.tables.get("profile_means")
+            self.profile_plots.setVisible(means is not None and not means.empty)
             self.table_name.blockSignals(True)
             self.table_name.clear()
             self.table_name.addItems([name.capitalize() for name in self.run_result.table_names])
@@ -786,6 +791,11 @@ class Workspace(Tasks,W.QMainWindow):
         if any(self.excluded.values()):
             return self.reviewed().run()
         return self.run_result
+
+    def show_profile_figures(self):
+        from .profile_figure_dialog import ProfileFigures
+        self.figure_dialog=ProfileFigures(self,self.current_result())
+        self.figure_dialog.show()
 
     def show_table(self,*_):
         if self.run_result is None:

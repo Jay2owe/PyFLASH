@@ -52,6 +52,7 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,o
     if profiles is not None:
         config=dict(profiles)
         channels=config.pop("channels",[signal])
+        config.pop("save_figures",None)
         save_maps=config.pop("save_texture_maps",True)
         if (not isinstance(channels,(tuple,list)) or not channels or len(set(channels))!=len(channels)
                 or any(k not in f.channels for k in channels for f in fields)):
@@ -85,6 +86,8 @@ def analyze(fields,result,*,profiles=None,spatial=None,lines=None,planes=False,o
             add("profiles",p.profiles)
             add("profile_metrics",p.objects)
             add("profile_means",p.aggregate)
+            if hasattr(p,"shell_overlap") and not p.shell_overlap.empty:
+                add("shell_overlap",p.shell_overlap)
         for landmark,paths in paths_by_name.items():
             distances=line_distance(seg,paths[index])
             if named:
