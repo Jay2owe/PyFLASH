@@ -41,6 +41,7 @@ def open_editor(images,channels,identities,pitch,ready=None,*,choice=None):
             if ready:
                 ready(None)
             return
+        window.flash_export=True
         for i,name in enumerate(channels):
             window.channels.item(i,0).setText(name)
         for cell,text in metadata_cells(window.meta,identities):
