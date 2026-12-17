@@ -29,6 +29,31 @@ def test_extended_selection():
         measure_objects(a,extended="unknown")
 
 
+def test_morphology_ranges():
+    from ObjectSegmentation.extended import apply_extended
+    labels=np.zeros((4,6,10),np.uint16)
+    labels[:2,1:3,1:3]=23
+    labels[3,5,9]=61
+    raw=np.zeros_like(labels)
+    raw[labels==23]=np.arange(8)
+    raw[labels==61]=38
+    result=measure_objects(labels,raw,spacing_um=(2,1,.5))
+    apply_extended(result,["morphology"],dict(max_intensity=(7,7),mean_intensity=(3.5,3.5),
+                    volume_calibrated=(8,8),surface_area=(28,28)))
+    assert result.count==1 and set(np.unique(result.labels))=={0,23}
+    r=result.measurements.iloc[0]
+    assert r.Min==0 and r.Max==7 and r.StdDev==pytest.approx(np.arange(8).std())
+    assert r.elongation==pytest.approx(4) and r.surface_voxels==8
+    assert r.compactness==pytest.approx(r.sphericity**3)
+    assert r.feret_diameter_max==pytest.approx(3/np.sqrt(2))
+    plane=measure_objects(labels[3],extended="morphology")
+    assert np.isnan(plane.measurements.elongation.item())
+    assert np.isnan(plane.measurements.sphericity.item())
+    assert plane.measurements.feret_diameter_max.item()==0
+    assert np.isnan(plane.measurements.Min.item())
+    assert measure_objects(labels*0,raw,extended=True).measurements.empty
+
+
 def test_counter_java():
     pytest.importorskip("jpype")
     if not os.getenv("FIJI_HOME") or not os.getenv("COUNTER_JAR"):
@@ -66,7 +91,22 @@ def compare():
         imp=jp.JClass("ij.ImagePlus")("objects",stack)
         imp.setCalibration(cal)
         inp=cls("CompositeInputMeasurements").measure(imp).get(jp.JInt(1))
-        r=measure_objects(data,spacing_um=(2,1,1),extended=True).measurements.iloc[0]
+        signal=(np.arange(data.size).reshape(data.shape)%103).astype(np.uint8)
+        raw=jp.JClass("ij.ImageStack")(x,y)
+        for plane in signal:
+            raw.addSlice("",jp.JArray(jp.JByte)(plane.ravel()))
+        image=jp.JClass("ij.ImagePlus")
+        scan=engine.class_.getDeclaredMethod("scan",image.class_,image.class_,cal.getClass())
+        scan.setAccessible(True)
+        result=scan.invoke(None,imp,image("raw",raw),cal)
+        accessor=result.getClass().getDeclaredMethod("valuesForLabel",jp.JInt.class_)
+        accessor.setAccessible(True)
+        item=accessor.invoke(result,jp.JInt(1))
+        def read(name):
+            fn=item.getClass().getDeclaredMethod(name)
+            fn.setAccessible(True)
+            return float(fn.invoke(item))
+        r=measure_objects(data,signal,spacing_um=(2,1,1),extended=True).measurements.iloc[0]
         padded=np.pad(mask,1)
         points=np.argwhere(padded)
         exposed=np.stack([~padded[tuple((points+sign*d).T)] for d in np.eye(3,dtype=int) for sign in (-1,1)],axis=1)
@@ -74,7 +114,10 @@ def compare():
         sphere=np.cbrt(36*np.pi*float(data.sum())**2)/area
         comp=cls("CompositeShapeMeasurements").compute(sphere,inp.distanceMean,inp.distanceStandardDeviation,
                     inp.spareness,inp.elongation,inp.flatness,inp.feretDiameter,inp.volume,int(data.sum()))
-        expected=dict(fractal_dim_xy=fract.fractalDimension(),fractal_r2_xy=fract.rSquared(),
+        expected=dict(sphericity=sphere,compactness=sphere**3,elongation=read("elongation"),
+           feret_diameter_max=read("feretDiameterMax"),surface_voxels=exposed.any(axis=1).sum(),
+           StdDev=read("intensityStdDev"),Min=read("intensityMin"),Max=read("intensityMax"),
+           fractal_dim_xy=fract.fractalDimension(),fractal_r2_xy=fract.rSquared(),
            lacunarity_mean_xy=fract.lacunarityMean(),lacunarity_spread_xy=fract.lacunaritySpread(),
            skeleton_branches=arbor.skeletonBranches,skeleton_junctions=arbor.skeletonJunctions,
            skeleton_endpoints=arbor.skeletonEndpoints,skeleton_voxels=arbor.skeletonVoxels,

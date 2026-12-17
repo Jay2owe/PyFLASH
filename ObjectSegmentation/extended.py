@@ -1,9 +1,18 @@
 """Optional per-label measurements for 3D Objects Counter Plus."""
+from itertools import product
+
 import numpy as np
 from scipy import ndimage as ndi
 from scipy.spatial import ConvexHull, distance
 
+DIRECTIONS=tuple(np.asarray(v)/np.linalg.norm(v) for v in product((-1,0,1),repeat=3)
+                 if v>(0,0,0))
+# Standard columns can be filtered without adding duplicate measurements.
+STANDARD_LIMITS={"volume_calibrated":("Volume (","Area ("),"surface_area":("Surface (","Perimeter ("),
+                 "mean_intensity":"Mean","max_intensity":"Max"}
+
 GROUPS={
+    "morphology":("sphericity","compactness","elongation","feret_diameter_max","surface_voxels"),
     "fractal":("fractal_dim_xy","fractal_r2_xy","lacunarity_mean_xy","lacunarity_spread_xy"),
     "composite":("ri","sri","pb","mp","vsd"),
     "arborization":("sholl_critical_radius_um","sholl_critical_intersections",
@@ -97,10 +106,8 @@ def arborization(mask,pitch):
     return out
 
 
-def composite(mask,pitch):
+def shape_features(mask,pitch,groups):
     n=int(mask.sum())
-    if n<8:
-        return {}
     padded=np.pad(mask,1)
     points=np.argwhere(padded)
     faces=np.zeros(n,int)
@@ -114,9 +121,21 @@ def composite(mask,pitch):
     weights[(faces==3)&opposing]=2
     scale=np.ones(3) if pitch is None else np.array(pitch)
     xyz=(points-points.mean(0))*scale
+    out={}
+    if "morphology" in groups:
+        out["surface_voxels"]=int(np.count_nonzero(faces))
+        if weights.sum()>0:
+            sphere=np.cbrt(36*np.pi*n*n)/weights.sum()
+            out.update(sphericity=sphere,compactness=sphere**3)
+        eigen=np.linalg.eigvalsh(xyz.T@xyz/n)
+        if eigen[0]>1e-12:
+            out["elongation"]=np.sqrt(eigen[-1]/eigen[0])
+        # Counter+ estimates the span of voxel centres along 13 unoriented axes.
+        out["feret_diameter_max"]=max(np.ptp(xyz@direction) for direction in DIRECTIONS)
+    if "composite" not in groups or n<8:
+        return out
     surface=xyz[faces>0]
     distances=np.linalg.norm(surface,axis=1)
-    out={}
     if weights.sum()>0:
         out["ri"]=weights.sum()/np.cbrt(36*np.pi*n*n)
     if distances.mean()>0:
@@ -140,18 +159,23 @@ def composite(mask,pitch):
 
 
 def append_columns(data,dense,boxes,pitch,keys):
-    groups=[(group,fn) for group,fn in (("fractal",fractal),("composite",composite),
-            ("arborization",arborization)) if set(keys).intersection(GROUPS[group])]
+    groups={group for group,columns in GROUPS.items() if set(keys).intersection(columns)}
+    scale=pitch if dense.ndim==3 or pitch is None else (1,*pitch)
     data.update({key:np.full(len(boxes),np.nan) for key in keys})
     for i,box in enumerate(boxes):
         mask=dense[box]==i+1
         if mask.ndim==2:
             mask=mask[None]
-        for group,fn in groups:
-            values=fn(mask) if group=="fractal" else fn(mask,pitch if dense.ndim==3 else None)
-            for key in keys:
-                if key in values:
-                    data[key][i]=values[key]
+        values={}
+        if groups.intersection(("morphology","composite")):
+            values.update(shape_features(mask,scale,groups))
+        if "fractal" in groups:
+            values.update(fractal(mask))
+        if "arborization" in groups:
+            values.update(arborization(mask,pitch if dense.ndim==3 else None))
+        for key in keys:
+            if key in values:
+                data[key][i]=values[key]
 
 
 def apply_extended(result,features,limits=None):
@@ -176,14 +200,20 @@ def apply_extended(result,features,limits=None):
         table[key]=column[positions]
     keep=np.ones(len(table),bool)
     for key,(low,high) in (limits or {}).items():
-        if key not in keys or (low is None and high is None):
+        column=key
+        if key in STANDARD_LIMITS and set(GROUPS["morphology"]).intersection(keys):
+            source=STANDARD_LIMITS[key]
+            column=source if isinstance(source,str) else next(c for c in table if c.startswith(source))
+        elif key not in keys:
+            raise ValueError(f"Select {key} before setting limits")
+        if low is None and high is None:
             raise ValueError(f"Select {key} and supply at least one bound")
         if any(v is not None and not np.isfinite(v) for v in (low,high)) or (low is not None and high is not None and low>high):
             raise ValueError(f"Check the limits for {key}")
         if low is not None:
-            keep&=table[key]>=low
+            keep&=table[column]>=low
         if high is not None:
-            keep&=table[key]<=high
+            keep&=table[column]<=high
     result.measurements=table.loc[keep].reset_index(drop=True)
     if not keep.all():
         result.labels=np.where(np.isin(result.labels,result.measurements.Label),result.labels,0)

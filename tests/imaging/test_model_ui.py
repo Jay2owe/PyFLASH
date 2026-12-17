@@ -224,6 +224,42 @@ def test_extended_dialog(tmp_path,monkeypatch):
         assert {"ri","lacunarity_mean_xy","skeleton_voxels"}<=set(results.objects)
         assert w.preview_result.count==results.segmentation[w.current().key].count
         assert (results.objects.skeleton_voxels>=1).all()
+        w.measure()
+        w.goto(4)
+        w.table_name.setCurrentText("Morphology")
+        w.resize(1200,790)
+        capture(app,w,"morphology-table")
+        w.goto(2)
+        def filter_signal(dialog):
+            dialog.show()
+            app.processEvents()
+            low,high=dialog.bounds["max_intensity"][-2:]
+            low.setText("31")
+            high.setText("31")
+            assert dialog.apply.isEnabled()
+            QTest.mouseClick(dialog.apply,C.Qt.LeftButton)
+            return dialog.result()
+        monkeypatch.setattr(ExtendedMeasurements,"exec",filter_signal)
+        w.extended_button.click()
+        assert w.advanced["extended"]["limits"]["max_intensity"]==[31,31]
+        w.preview_field()
+        assert w.preview_result.count==1 and w.preview_result.measurements.Max.item()==31
+        filtered=w.project().run()
+        assert filtered.segmentation[w.current().key].count==1
+        summary=filtered.to_dataframe("morphology")
+        assert len(summary)==len(w.fields) and summary.iloc[0].MeanMaxIntensity==31
+        assert summary.iloc[0].Threshold==100 and summary.iloc[0].Signal=="Signal"
+        assert summary.iloc[0].MeanSphericity==w.preview_result.measurements.sphericity.item()
+        assert summary.loc[summary.Count==0,"MeanMaxIntensity"].isna().all()
+        w.measure()
+        w.goto(4)
+        w.table_name.setCurrentText("Morphology")
+        assert w.table.model().frame.equals(summary)
+        assert "One row per field" in w.table_help.text()
+        filtered.export(tmp_path/"measured")
+        assert (tmp_path/"measured"/"morphology.csv").is_file()
+        w.goto(2)
+        assert w.thresholds([50,100]).table.Count.tolist()==[1,1]
         w.advanced["extended"]["limits"]["skeleton_voxels"]=[999999,None]
         w.preview_field()
         assert w.preview_result.count==0 and not w.preview_result.labels.any()

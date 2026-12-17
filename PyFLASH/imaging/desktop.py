@@ -431,7 +431,7 @@ class Workspace(Tasks,W.QMainWindow):
         f=self.object_preview(project.scoped_fields()[self.field.currentIndex()])
         data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
         cfg.pop("measurements",None)
-        cfg.pop("signal")
+        cfg["intensity"]=f.channels[cfg.pop("signal")]
         from .region_filter import split_region
         crop,_=split_region(f.roi,cfg.pop("centroid_roi",False) and cfg["method"] not in MODELS)
         if crop is not None:
@@ -477,7 +477,9 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addStretch()
 
     def make_results(self):
-        layout=self.section("Results","Read the tables or save the full results. Each subject contributes once per condition.")
+        layout=self.section("Results","")
+        self.table_help=note("")
+        layout.addWidget(self.table_help)
         self.table_name=combo(["Summary","Fields","Objects"])
         self.table_name.currentTextChanged.connect(self.show_table)
         layout.addWidget(self.table_name)
@@ -840,7 +842,14 @@ class Workspace(Tasks,W.QMainWindow):
     def show_table(self,*_):
         if self.run_result is None:
             return
-        data=self.current_result().to_dataframe(self.table_name.currentText().lower())
+        key=self.table_name.currentText().lower()
+        data=self.current_result().to_dataframe(key)
+        self.table_help.setText({
+            "morphology":"One row per field and region. Means use retained objects. Scroll right for units and settings.",
+            "summary":"One row per subject in each condition and region.",
+            "fields":"One row per image and region, including fields with no objects.",
+            "objects":"One row per retained object. Label identifies the object in its image and region."
+        }.get(key,"Read the table or save the full results."))
         self.table.show_frame(data)
 
     def goto(self,i):

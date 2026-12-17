@@ -247,6 +247,23 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
                   detection=None if labels_only else detection,signal=signal,fields=records,centroid_roi=centroid_roi,
                   macro=macro.to_dict(resolved=True),aggregation="equal_field_means")
     run=ImagingResult(pd.concat(tables,ignore_index=True),field_table,summary,results,settings)
+    if extended and "sphericity" in run.objects:
+        # Keep the Counter+ means for each field separate from the subject summary.
+        counter=[]
+        for key,result in results.items():
+            table=result.measurements
+            names={"sphericity":"MeanSphericity","compactness":"MeanCompactness",
+                   "elongation":"MeanElongation","feret_diameter_max":"MeanFeretDiameter",
+                   "Voxels":"MeanVoxels","Mean":"MeanObjectIntensity","Max":"MeanMaxIntensity"}
+            means={title:table[c].mean() for c,title in names.items() if c in table}
+            means.update({"Mean "+c:table[c].mean() for c in table
+                          if c.startswith(("Volume (","Area (","Surface (","Perimeter ("))})
+            counter.append(dict(zip(IDENTITY,key),Count=result.count,**means,
+                            DistanceUnit="µm" if result.calibration is not None else "px",
+                            Signal=signal,Detection=None if labels_only else detection,
+                            Threshold=result.settings.get("threshold"),
+                            MinSize=None if labels_only else min_size,MaxSize=None if labels_only else max_size))
+        run.tables["morphology"]=pd.DataFrame(counter)
     if measurements:
         from .analysis import analyze
         run=analyze(fields,run,**measurements)

@@ -91,7 +91,7 @@ def _surface(labels, count, spacing):
 def measure_objects(labels, intensity=None, *, spacing_um=None, extended=None):
     """Measure each positive integer ID once, optionally using an aligned raw channel.
 
-    Pass extended=True for all optional columns, or select "fractal",
+    Pass extended=True for all optional columns, or select "morphology", "fractal",
     "composite", "arborization" or a list of individual measurement names.
     Sholl distances need calibrated ZYX spacing. Undefined values are NaN.
     """
@@ -137,6 +137,16 @@ def measure_objects(labels, intensity=None, *, spacing_um=None, extended=None):
     data = {"Label": ids.astype(np.uint64), "Voxels": sizes, "IntDen": integrated, "Mean": integrated/sizes,
             quantity("Volume" if dim == 3 else "Area", dim): sizes * np.prod(pitch),
             quantity("Surface" if dim == 3 else "Perimeter", dim-1): _surface(dense, n, pitch)}
+    if weights is not None:
+        low,high=np.full(n,np.inf),np.full(n,-np.inf)
+        np.minimum.at(low,index-1,weights)
+        np.maximum.at(high,index-1,weights)
+        # Population spread of the raw measurement channel, including zeroes.
+        residual=weights-data["Mean"][index-1]
+        data.update(Min=low,Max=high,StdDev=np.sqrt(sums(residual*residual)/sizes))
+    else:
+        for name in ("Min","Max","StdDev"):
+            data[name]=np.full(n,np.nan)
     box_size = np.ones(n, dtype=np.int64)
     for ax, (key, extent) in enumerate(zip("XYZ", ("width", "height", "depth"))):
         if ax < dim:
