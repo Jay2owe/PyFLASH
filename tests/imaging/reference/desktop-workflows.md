@@ -4,6 +4,19 @@ Working checklist for the Python ports. The first review compared PyFLASH at `91
 
 Four reviewers traced the workflows in source. **Open** means a difference needs a fix or a narrower comparison. **Checked** requires exercising the action and inspecting its outcome. For visible changes inspect a populated window after the action, including compact width where it matters. Keep original files untouched and compare measured values with a Java fixture before claiming numerical agreement.
 
+## Remaining comparisons
+
+Work from the top. Close each item with a reproducible action and evidence from both applications. A missing check does not establish a defect.
+
+| Priority | Workflow | Current evidence and next comparison |
+|---|---|---|
+| 1 | Draw an oval and compare territories | Python approximates the outline. Compare edge pixels, territory area and occupancy with the same Fiji selection. |
+| 2 | Measure complex selections | Check composite and spline regions against Fiji. Confirm that unsupported shapes are identified before measurements run. |
+| 3 | Finish a figure from FLASH | Follow a measured field through the figure editor to exported files. Compare labels, chosen fields, contrast and output structure. |
+| 4 | Open vendor microscopy files in PyFLASH and Macro Builder | Compare series names, axes, channel selection and calibrated filter widths with Fiji on the same vendor file. The existing microscopy-container check used OME-TIFF. |
+| 5 | Transfer open images and recorded commands from Fiji | Exercise the visible Script Editor handoff. The existing tests invoked the script and recorder directly. |
+| 6 | Compare FigurePanelBuilder windows on a physical display | Check placement, focus and close behaviour across monitors. The two populated editors have been inspected offscreen. |
+
 ## First fixes
 
 | State | User action and consequence | Reference to compare | Acceptance check |
