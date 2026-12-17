@@ -394,7 +394,11 @@ Use channel 1 as the primary image and C2, C3 and higher for additional channels
 
 The practice filter ends with a cutoff of 65. Save it as **Fiji Macro Builder (*.ijm)** to edit the blur and cutoff in Fiji. A fixed threshold includes both endpoints. Fiji stores foreground as 255 and Python returns a Boolean mask. Use **JSON recipe** if further steps depend on the mask values.
 
-This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min, Max, AND and OR combinations. AND takes the pixel minimum and OR takes the maximum. Use **JSON recipe** for shared outputs, custom channel names, filters after a merge, nested selections and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
+This exchange supports Gaussian blur, rolling background, rank filters, unsharp mask, constant arithmetic, bit-depth conversion, 3D Gaussian blur, 3D median, 3D minimum and ordered Add, Subtract, Difference, Average, Min, Max, AND and OR combinations. AND takes the pixel minimum and OR takes the maximum. A completed filter line can feed more than one combination. Use **JSON recipe** for intermediate outputs inside a filter line, extra filters on a shared reference, custom channel names, filters after a merge, nested selections and other commands. Unsupported exports stop before creating a file. Fiji and Python can round or scale pixels differently.
+
+In this example, **Multiply** produces **Shared output 1**. The final addition uses it twice, alongside the original image plus 12. Double-click **Multiply**, change the value to 2 and choose **Replace selected**. A pixel that started at 10 now gives 20 + 22 + 20 = 62. Save as **.ijm** to carry that link into Fiji.
+
+![The three branches share a multiplication result and update the preview after an edit](imaging-assets/filter-shared.png)
 
 In **Create Macro Variations**, **Copy IJM** copies the displayed variants in order. Paste into the ImageJ macro editor and run one labelled block at a time on fresh copies of the same input. **Save preset** saves only the selected variant.
 
