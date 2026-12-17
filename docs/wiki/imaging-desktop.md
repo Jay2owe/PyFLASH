@@ -17,11 +17,30 @@ For real measurements choose **Open TIFF** or **Open CSV**. A sample sheet needs
 ## Create a project from folders
 
 1. In **FLASH Home** choose **+ New project → Add folder...**. Nested folders are included. For a file with multiple scenes, check the **Series** number and name, then enter the **Frame** number starting at 1. Hover over a row for dimensions and the available frames. Use **Add files...** for individual images or **Open sample sheet...** if you already have a CSV with path, subject and condition columns.
-2. Check the table. For a folder organised as condition, animal and then image, the two enclosing folder names suggest **Condition** and **Animal**. The table lists each series separately. **Frame** starts at 1. Untick unwanted rows. Use matching channels across the selected images. Region names can differ.
+2. Check the table. For a folder organised as condition, animal and then image, the two enclosing folder names suggest **Condition** and **Animal**. [Select scenes by file or range](#choose-scenes-from-one-file). **Frame** starts at 1. Untick unwanted rows. Use matching channels across the selected images. Region names can differ.
 3. Check the animal identifiers, especially leading zeros. **Review next** jumps to a missing animal or condition. Double-click a cell to edit it. To copy a value, select rows, right-click the column and choose **Fill down** or **Fill blanks (from above)**.
 4. Set **Output root** to an existing writable folder. Give the project a new name and choose **Save & Open**. The project contains the selected image data. The original files stay in place.
 
 ![Six fields from four animals with an extra Treatment column](imaging-assets/project-builder.png)
+
+### Choose scenes from one file
+
+Click the arrow beside the filename to hide or show its scenes. The count beside the file shows how many scenes you selected. A tick on the file means at least one scene is selected.
+
+- Untick the file to clear every scene. Tick it again to include them all.
+- Click one scene’s checkbox, then Shift-click another in the same file to change the whole range to the second checkbox’s new state.
+- **Review next** opens the file if a selected scene needs an animal or condition. Collapsing a file keeps the current selection.
+
+![One scene selected in the expanded file and three selected in the collapsed file](imaging-assets/series-selection.png)
+
+**Save & Open** stores the ticked scenes and frames. To add a scene you left out, add the source file again and select the missing scene.
+
+### Correct group names
+
+Right-click a value in **Condition** or an extra grouping column such as **Treatment**. Changes apply to that column across the draft, including unticked rows and collapsed files.
+
+- **Rename condition value...** replaces every exact match. For example, rename `Control` to `Vehicle`.
+- **Merge similar values...** suggests spellings within two letter edits, ignoring case. Choose the spelling to keep or select **Cancel** to skip that group. Short labels such as `A` and `B` may be distinct groups even when the editor suggests combining them.
 
 ### Edit a saved project
 
