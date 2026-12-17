@@ -279,9 +279,28 @@ For intensity comparisons, use the first three label images again and supply `Si
 
 ![Whole-image intensity measurements](imaging-assets/suite-whole.png)
 
+### Measure a selected region
+
+1. Use the first two **Cells** images and their matching **Signal** images. Clear any other channels. Choose **Left.zip** under **Region**. Leave this inner archive zipped.
+2. Select **Python**. Open **Methods...** and select only **Volume Overlap**, **Territory Occupancy**, **Whole Image Intensity** and **Per Object Intensity**. Choose **OK** and **Run**.
+
+![Two matched channels with the left region and four methods selected](imaging-assets/suite-region.png)
+
+3. Select **whole**. The rectangle covers 390 pixels. Read `VoxelsAnalyzed` for the sample count and `Pearson` for the correlation between the two signals. Here it is approximately 0.7631. Reversing the channels keeps the correlation unchanged.
+
+![Whole-image correlation for 390 selected pixels in both directions](imaging-assets/suite-region-results.png)
+
+4. Switch to **spatial**. All four source objects remain in each direction. Overlap and per-object correlation use complete objects, including pixels outside the rectangle. Only the two source centres inside the rectangle have territories. Each has a `TerritorySize` of 195 square pixels. `Targets` counts target centres assigned to that territory. `Expected` gives the count expected from its share of the total area. `Occupancy` divides the observed count by the expected count.
+
+For a stack, whole-image intensity respects ordinary ImageJ slice positions. Territories extend the combined outlines through the stack. Spatial curves use the bounding rectangle of the outlines and the centres projected onto the image plane. For an irregular outline, that rectangle can include centres outside the outline.
+
+Use plain ImageJ area selections in a `.roi` file or a `.zip` collection. Python approximates oval territory boundaries with line segments. Use **Fiji plugin** for composite shapes.
+
+Reopening the window restores the last successful run's inputs and methods. Replace or clear missing paths. Choose a fresh output folder for each export. Closing without running leaves your previous choices intact.
+
 ### Use the installed Fiji plugin
 
-Choose **Fiji plugin** for the plugin's own tables, ImageJ region files and optional checks. With the three label images and the **Object colocalization** preset, **per-object** shows the same source and target identifiers. To restrict whole-image intensity measurements to the practice region, supply the three matching intensity images and choose the intact `Tissue.zip` under **Region**. Select **Intensity colocalization** and run again.
+Choose **Fiji plugin** for the plugin's own tables and optional checks. With the three label images and the **Object colocalization** preset, **per-object** shows the same source and target identifiers. To restrict whole-image intensity measurements to the practice region, supply the three matching intensity images and choose the intact `Tissue.zip` under **Region**. Select **Intensity colocalization** and run again.
 
 ![The Fiji plugin's per-object table](imaging-assets/suite-fiji.png)
 
