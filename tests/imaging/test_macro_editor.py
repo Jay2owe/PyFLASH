@@ -443,6 +443,82 @@ def test_merge_order(studio):
     assert e.recipe.to_dict() == recipe.to_dict()
 
 
+def test_drag_slots_and_grouped_moves(studio):
+    from qtpy import QtCore as C, QtGui as G, QtWidgets as W
+    editor=studio.editor
+    canvas=editor.canvas
+    studio.resize(1200,790)
+    start=Macro().add(value=1).multiply(value=2).add(value=3)
+    editor.set_recipe(start,reset=True)
+    studio.process()
+    W.QApplication.processEvents()
+    np.testing.assert_allclose(studio.output, start.run(studio.input))
+
+    def drag(source,point,shot=None,cancel=False):
+        diagram=canvas.diagram
+        card=diagram.cards[source]
+        canvas.select(source)
+        mime=C.QMimeData()
+        mime.setText(card.accessibleName())
+        for kind in (G.QDragEnterEvent,G.QDragMoveEvent,G.QDropEvent):
+            class Event(kind):
+                def source(self):
+                    return card
+            event=Event(point,C.Qt.MoveAction,mime,C.Qt.LeftButton,C.Qt.NoModifier)
+            W.QApplication.sendEvent(diagram,event)
+            assert event.isAccepted()
+            if kind is G.QDragMoveEvent:
+                assert diagram.marker.isVisible()
+                if shot:
+                    capture(studio,shot)
+                if cancel:
+                    W.QApplication.sendEvent(diagram,G.QDragLeaveEvent())
+                    break
+        W.QApplication.processEvents()
+        assert not canvas.diagram.marker.isVisible()
+
+    def point(key,offset):
+        rect=canvas.diagram.cards[key].geometry()
+        return C.QPoint(rect.center().x(),rect.bottom()+offset)
+
+    drag((0,),point((2,),6),cancel=True)
+    assert editor.recipe.to_dict()==start.to_dict() and not editor.history
+    drag((0,),point((2,),72),"macro-drag")
+    assert [s.params["value"] for s in editor.recipe.steps]==[2,3,1]
+    assert canvas.key==(2,)
+    studio.process()
+    expected=Macro().multiply(value=2).add(value=3).add(value=1).run(studio.input)
+    np.testing.assert_allclose(studio.output,expected)
+    assert not np.array_equal(studio.output,start.run(studio.input))
+    drag((2,),point((0,),6))
+    assert [s.params["value"] for s in editor.recipe.steps]==[2,1,3]
+    drag((1,),point((0,),-18))
+    assert editor.recipe.to_dict()==start.to_dict()
+    grouped=(Macro().add(value=1)
+             .combine("@input",operation="subtract",branch=Macro().add(value=2))
+             .combine("@input",operation="subtract",branch=Macro().add(value=3))
+             .multiply(value=4))
+    editor.set_recipe(grouped,reset=True)
+    W.QApplication.processEvents()
+    assert canvas.diagram.destination((0,),point((0,),6)) is None
+    assert canvas.diagram.destination((3,),point((1,),-12))[0]==(1,)
+    canvas.select((0,))
+    editor.move(1)
+    assert [s.name for s in editor.recipe.steps]==["subtract","subtract","add","multiply"]
+    assert canvas.key==(2,)
+    editor.move(-1)
+    assert editor.recipe.to_dict()==grouped.to_dict()
+    W.QApplication.processEvents()
+    drag((3,),point((1,0),6))
+    assert canvas.key==(1,1)
+    assert editor.recipe.steps[1].branch.steps[-1].name=="multiply"
+    studio.process()
+    np.testing.assert_allclose(studio.output,editor.recipe.run(studio.input))
+    capture(studio,"macro-drag-branch")
+    editor.undo()
+    assert editor.recipe.to_dict()==grouped.to_dict()
+
+
 def test_visual_branches(studio, monkeypatch):
     from qtpy import QtCore as C, QtWidgets as W
     from qtpy.QtTest import QTest

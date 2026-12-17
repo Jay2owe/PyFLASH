@@ -21,7 +21,6 @@ class _Card(W.QFrame):
         self.grouped = False
         self.start = None
         self.setObjectName("stepCard")
-        self.setAcceptDrops(True)
         self.setCursor(C.Qt.PointingHandCursor)
         hint = "Double-click to rename." if key[-1] == -1 else "Double-click to edit."
         self.setToolTip(title + "\n" + detail + "\n" + (hint if key != (-1,) else "") + " Right-click for actions.")
@@ -82,18 +81,8 @@ class _Card(W.QFrame):
         mime.setText(self.accessibleName())
         drag.setMimeData(mime)
         drag.setPixmap(self.grab())
+        drag.setHotSpot(C.QPoint(self.width()//2,self.height()+10))
         drag.exec(C.Qt.MoveAction)
-
-    def dragEnterEvent(self, event):
-        source = event.source()
-        if isinstance(source, _Card) and source.canvas is self.canvas and self.key != source.key:
-            event.acceptProposedAction()
-
-    def dropEvent(self, event):
-        source = event.source()
-        if isinstance(source, _Card) and source.canvas is self.canvas:
-            event.acceptProposedAction()
-            self.canvas.drop(source.key, self.key)
 
     def contextMenuEvent(self, event):
         self.canvas.select(self.key)
@@ -117,10 +106,78 @@ class _Diagram(W.QWidget):
         self.edges = []
         self.columns = 0
         self.setStyleSheet("background:#fafafa;")
+        self.setAcceptDrops(True)
         self.line(canvas.editor.recipe, ())
         self.widgets = [(child, child.x()//210) for child in self.children() if isinstance(child, W.QWidget)]
         self.setMinimumHeight(max(child.geometry().bottom() for child, _ in self.widgets)+8)
+        self.marker = W.QFrame(self)
+        self.marker.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        self.marker.setStyleSheet("background:#2369b4;")
+        self.marker.hide()
         self.fit(canvas.viewport().width())
+
+    def dragEnterEvent(self, event):
+        source = event.source()
+        if (isinstance(source, _Card) and source.parentWidget() is self
+                and source.key[-1]>=0 and not source.grouped):
+            event.acceptProposedAction()
+
+    def destination(self, source, point):
+        # Compute an insertion slot before removal. A combined merge has one
+        # visible card but spans several adjacent recipe entries.
+        for key,header in self.cards.items():
+            if key[-1]!=-1 or not header.x()<=point.x()<header.x()+header.width():
+                continue
+            path = key[:-1]
+            if path[:len(source)]==source:
+                return None
+            index = 0
+            y = header.geometry().bottom()+6
+            for loc,card in self.cards.items():
+                if loc!=card.key or loc[:-1]!=path or loc[-1]<0:
+                    continue
+                rect = card.geometry()
+                if point.y() < rect.top():
+                    break
+                if point.y() <= rect.bottom():
+                    # On the same line move to the target card's original index.
+                    if source[:-1]!=path or source[-1]>=index:
+                        break
+                index = loc[-1]+1
+                y = rect.bottom()+6
+            if source[:-1]==path:
+                if source[-1]<index:
+                    index -= 1
+                if index==source[-1]:
+                    return None
+            return path+(index,), C.QRect(header.x(),y,header.width(),3)
+        return None
+
+    def drag_target(self,event):
+        point = event.position().toPoint() if hasattr(event,"position") else event.pos()
+        return self.destination(event.source().key,point)
+
+    def dragMoveEvent(self,event):
+        result = self.drag_target(event)
+        if result is None:
+            self.marker.hide()
+            event.ignore()
+            return
+        self.marker.setGeometry(result[1])
+        self.marker.show()
+        event.acceptProposedAction()
+
+    def dragLeaveEvent(self,event):
+        self.marker.hide()
+        event.accept()
+
+    def dropEvent(self,event):
+        self.marker.hide()
+        source = event.source().key
+        result = self.drag_target(event)
+        if result is not None:
+            event.acceptProposedAction()
+            self.canvas.drop(source,result[0])
 
     def fit(self, available):
         width = max(128, min(210, (available-2)//self.columns))
@@ -329,7 +386,13 @@ class ChainCanvas(W.QScrollArea):
             return
         n = len(_chain(self.editor.recipe.to_dict(), self.key[:-1]))
         if 0 <= index+delta < n:
-            self.drop(self.key, self.key[:-1]+(index+delta,))
+            target = self.key[:-1]+(index+delta,)
+            card = self.diagram.cards[target]
+            if card.grouped:
+                # Jump over the whole merge, never between its inputs.
+                keys = [key for key,node in self.diagram.cards.items() if node is card]
+                target = max(keys) if delta>0 else min(keys)
+            self.drop(self.key,target)
 
     def drop(self, source, target):
         if source[-1] < 0 or target[:-1][:len(source)] == source:
