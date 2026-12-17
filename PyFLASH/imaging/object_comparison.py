@@ -100,11 +100,36 @@ def directional(a,b,source,partner,settings):
     return pd.DataFrame(rows) if rows else pd.DataFrame({"Label":pd.Series(dtype=int)})
 
 
+def object_sources(channels, history, saved):
+    """Resolve recorded restorations by name. A similar channel name alone is not evidence."""
+    restored = {name: target for name, target in saved.get("restored", {}).items()
+                if name in channels and target in channels}
+    while isinstance(history, dict):
+        name = history.get("detection")
+        if (str(history.get("operation", "")).startswith("Restore") and name in channels
+                and name+" restored" in channels):
+            restored[name] = name+" restored"
+        history = history.get("previous", history.get("before_review"))
+    return dict(deconvolved=saved.get("deconvolved", True), restored=restored)
+
+
+def object_field(field, options):
+    """Use available restorations for this analysis without changing the input project."""
+    if not options.get("deconvolved") or not options.get("restored"):
+        return field
+    from dataclasses import replace
+    channels = dict(field.channels)
+    for name, target in options["restored"].items():
+        if name in channels and target in field.channels:
+            channels[name] = field.channels[target]
+    return replace(field, channels=channels)
+
+
 def compare_objects(field,seg,primary,cfg,centroid_roi=False):
     from ObjectSegmentation import segment
     if primary!=cfg["primary"]:
         raise ValueError("Reopen 3D Object Analysis settings for the new detection channel.")
-    if not cfg["methods"] or set(cfg["methods"])-{"volume","centroid","box","inside","fill"}:
+    if not cfg["methods"] or set(cfg["methods"])-{"volume","centroid","box","inside","fill","intensity"}:
         raise ValueError("Choose supported object comparison methods.")
     labels={primary:seg.labels}
     for key,threshold in cfg["partners"].items():
@@ -125,8 +150,15 @@ def compare_objects(field,seg,primary,cfg,centroid_roi=False):
             raise ValueError("Select process channels distinct from the nuclear marker.")
         nucleus=skeleton(labels[nuclear]>0)
     for source,a in labels.items():
-        tables=[directional(a,b,source,partner,cfg).set_index("Label")
-                for partner,b in labels.items() if partner!=source]
+        tables=[]
+        for partner,b in labels.items():
+            if partner==source:
+                continue
+            table=directional(a,b,source,partner,cfg)
+            if "intensity" in cfg["methods"]:
+                from .object_intensity import intensity_columns
+                intensity_columns(table,a,field,source,partner,centroid_roi)
+            tables.append(table.set_index("Label"))
         if tables:
             frame=pd.concat(tables,axis=1).reset_index()
             if source in process.get("channels",[]):

@@ -183,11 +183,26 @@ class Tasks:
         self.partner_cut.setValue(detection.get("threshold",10))
         self.radii.setText(", ".join(map(str,spatial.get("radii") or [])))
 
+    def object_input(self):
+        from .object_comparison import object_sources
+        return object_sources(self.fields[0].channels,self.provenance,self.advanced.get("object_input",{}))
+
+    def object_preview(self,field):
+        if 0 not in self.pipeline.selected():
+            return field
+        from .object_comparison import object_field
+        return object_field(field,self.object_input())
+
     def measurement_options(self):
         active=self.pipeline.selected()
         opts=self.advanced.copy()
         if 0 not in active:
             opts.pop('object_comparison',None)
+            opts.pop('object_input',None)
+        else:
+            inputs=self.object_input()
+            if inputs["restored"] or "object_input" in opts:
+                opts["object_input"]=inputs
         for index,key in self.pipeline.keys.items():
             if index not in active:
                 opts.pop(key,None)

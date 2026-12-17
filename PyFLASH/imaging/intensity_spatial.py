@@ -123,11 +123,11 @@ def _seed(base,*fields):
     return (value^(value>>33))&((1<<53)-1)
 
 
-def _permutations(values,seed,n):
+def _java_shuffle(seed):
     """Fisher-Yates using java.util.Random's bounded integer sequence."""
     state=(seed^0x5deece66d)&((1<<48)-1)
-    shuffled=values.tolist()
-    for _ in range(n):
+    def shuffle(shuffled):
+        nonlocal state
         for bound in range(len(shuffled),1,-1):
             while True:
                 state=(state*0x5deece66d+11)&((1<<48)-1)
@@ -139,6 +139,14 @@ def _permutations(values,seed,n):
                 if sample-target+bound-1<1<<31:
                     break
             shuffled[bound-1],shuffled[target]=shuffled[target],shuffled[bound-1]
+    return shuffle
+
+
+def _permutations(values,seed,n):
+    shuffle=_java_shuffle(seed)
+    shuffled=values.tolist()
+    for _ in range(n):
+        shuffle(shuffled)
         yield np.asarray(shuffled)
 
 

@@ -142,6 +142,11 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
         filters["threshold"]=threshold
     elif threshold is not None or method=="labels":
         raise ValueError("Use threshold only for the counter or watershed and provide labels for label mode")
+    measurements=dict(measurements or {})
+    inputs=measurements.pop("object_input",None)
+    if inputs:
+        from .object_comparison import object_field
+        fields=[object_field(f,inputs) for f in fields]
     tables,rows,results,records=[],[],{},[]
     for f in fields:
         raw=f.channels[signal]
@@ -184,6 +189,8 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
     if measurements:
         from .analysis import analyze
         run=analyze(fields,run,**measurements)
+    if inputs:
+        run.settings.setdefault("measurements",{})["object_input"]=inputs
     if output is not None:
         run.export(output)
     return run

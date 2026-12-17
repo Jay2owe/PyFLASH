@@ -342,7 +342,7 @@ class Workspace(Tasks,W.QMainWindow):
     def preview_field(self):
         try:
             project=self.project()
-            field=project.scoped_fields()[self.field.currentIndex()]
+            field=self.object_preview(project.scoped_fields()[self.field.currentIndex()])
             opts=dict(project.settings)
             opts.pop("measurements",None)
             self.preview_result=measure_project(self,Project([field],opts)).segmentation[field.key]
@@ -369,7 +369,7 @@ class Workspace(Tasks,W.QMainWindow):
     def sweep_input(self):
         project=self.project()
         cfg=project.settings.copy()
-        f=project.scoped_fields()[self.field.currentIndex()]
+        f=self.object_preview(project.scoped_fields()[self.field.currentIndex()])
         data=cfg.pop("macro").run(f.channels[cfg.pop("detection")],channels=f.channels)
         cfg.pop("measurements",None)
         cfg.pop("signal")
@@ -593,7 +593,9 @@ class Workspace(Tasks,W.QMainWindow):
         mode=self.view.currentText()
         try:
             if self.processed is None:
-                self.processed=raw if self.intensity_only() else self.editor.recipe.run(raw,channels=f.channels)
+                source=self.object_preview(f)
+                self.processed=raw if self.intensity_only() else self.editor.recipe.run(
+                    source.channels[self.detection.currentText()],channels=source.channels)
             if self.stage==2 and self.threshold.isEnabled():
                 lo,hi=float(self.processed.min()),float(self.processed.max())
                 with Q.QSignalBlocker(self.threshold_slider):

@@ -2,8 +2,10 @@
 from qtpy import QtWidgets as W
 from .editor import heading, note, row, button, combo
 from .setup_dialog import number
+from .intensity_spatial_dialog import _Switch
 
 METHODS={"volume":"Volumetric overlap (%)","centroid":"Centroid coincidence (CPC)",
+         "intensity":"Intensity Colocalization",
          "box":"Bounding-box overlap (% / BBColoc)","inside":"Bounding-box centroid coincidence (BB-CPC)",
          "fill":"Bounding-box volume fill (BBVolColoc)"}
 
@@ -58,22 +60,34 @@ class Objects(W.QDialog):
         layout.addWidget(heading("3D Object Analysis"))
         layout.addWidget(row(note(f"Primary objects   /   {self.primary}   /   {w.method.currentText()}"),
                              button("Detection settings...",self.detection)))
-        scroll=W.QScrollArea()
+        self.scroll=scroll=W.QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(W.QFrame.NoFrame)
         body=W.QWidget()
         scroll.setWidget(body)
         layout.addWidget(scroll)
+        body.setStyleSheet("QDoubleSpinBox:disabled {background:#ebeff1; color:#6b757b; border-color:#d9dfe2;}")
         content=W.QVBoxLayout(body)
+        content.addWidget(heading("Input"))
+        self.inputs=w.object_input()
+        self.deconvolved=_Switch("Use deconvolved stacks if available")
+        self.deconvolved.setChecked(self.inputs["deconvolved"])
+        content.addWidget(self.deconvolved)
+        self.sources=note("")
+        content.addWidget(self.sources)
         self.methods={}
         for key,text in METHODS.items():
             if key in ("volume","box"):
                 content.addWidget(heading("Colocalization Method" if key=="volume" else "Bounding-box Colocalization"))
-            toggle=W.QCheckBox(text)
+            toggle=_Switch(text)
             toggle.setChecked(key in cfg.get("methods",["volume","centroid"]))
             toggle.toggled.connect(self.enable)
             self.methods[key]=toggle
             content.addWidget(toggle)
+            if key=="intensity":
+                self.intensity_help=note("Pearson and Manders use unfiltered intensities inside each source object. "
+                                         "Costes thresholds and p-values are reported per object and per region.")
+                content.addWidget(self.intensity_help)
         content.addWidget(heading("Colocalisation Thresholds (%)"))
         content.addWidget(note("Select partner channels to compare in both directions. Partner objects use "
                                "3D Objects Counter+. The primary channel uses your detection settings."))
@@ -121,12 +135,29 @@ class Objects(W.QDialog):
         self.spatial.setChecked(3 in w.pipeline.selected())
         content.addWidget(row(self.profiles,self.spatial))
         content.addStretch()
-        self.status=note("Select a partner to calculate overlap. Leave only the primary selected for counts alone.")
+        self.status=note("")
         layout.addWidget(self.status)
         layout.addWidget(row(button("Cancel",self.reject),button("Apply",self.apply,True)))
+        self.deconvolved.toggled.connect(self.enable)
         self.enable()
 
     def enable(self):
+        restored=self.inputs["restored"]
+        if self.deconvolved.isChecked() and restored:
+            self.sources.setText("Restored inputs: " + ", ".join(restored) + ". Other channels use their original stacks.")
+        elif restored:
+            self.sources.setText("Original stacks selected. Restored inputs available for " + ", ".join(restored) + ".")
+        else:
+            self.sources.setText("No restored stacks prepared. Original stacks will be used.")
+        intensity=self.methods["intensity"].isChecked()
+        self.intensity_help.setVisible(intensity)
+        count=sum(controls[0].isChecked() for controls in self.rows.values())
+        if count>1:
+            self.status.setText(f"{count} channels selected. Each pair is measured in both directions.")
+        elif intensity:
+            self.status.setText("Select at least one partner channel for intensity colocalization.")
+        else:
+            self.status.setText("Select a partner to compare channels. Leave only the primary selected for counts alone.")
         for key,(selected,threshold,volume,box) in self.rows.items():
             self.targets[key].setVisible(self.marker.currentIndex()>0 and key!=self.marker.currentText())
             self.targets[key].setEnabled(selected.isChecked() and key!=self.marker.currentText())
@@ -141,6 +172,14 @@ class Objects(W.QDialog):
     def apply(self):
         partners={k:r[1].value() for k,r in self.rows.items() if k!=self.primary and r[0].isChecked()}
         methods=[k for k,t in self.methods.items() if t.isChecked()]
+        if "intensity" in methods and not partners:
+            self.status.setText("Select at least one partner channel for intensity colocalization.")
+            return
+        if self.deconvolved.isChecked():
+            sources=[self.inputs["restored"].get(k,k) for k in (self.primary,*partners)]
+            if len(set(sources))!=len(sources):
+                self.status.setText("Both channels use the same restored stack. Select another partner or use original stacks.")
+                return
         if partners and not methods:
             self.status.setText("Select a comparison method or clear the partner channels.")
             return
@@ -163,6 +202,7 @@ class Objects(W.QDialog):
     def commit(self,partners,methods,marker,targets,process):
         w=self.w
         w.centroid_roi=self.centroid.isChecked()
+        w.advanced["object_input"]=dict(self.inputs,deconvolved=self.deconvolved.isChecked())
         if partners:
             thresholds={k:[v.value(),b.value()] for k,(_,_,v,b) in self.rows.items()}
             w.advanced["object_comparison"]=dict(primary=self.primary,partners=partners,
