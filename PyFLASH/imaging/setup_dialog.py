@@ -345,13 +345,16 @@ class Setup(W.QDialog):
             config["windows"]=[list(self.bounds(i)) for i in range(len(self.fields))]
         fields=[replace(f,channels={names[k]:a for k,a in f.channels.items()}) for f in self.fields]
         w=self.w
-        project=w.project()
+        project=w.project(preparing=True)
         opts=project.settings.copy()
         for key in ("detection","signal"):
             if key in opts:
                 opts[key]=names[opts[key]]
         if "macro" in opts:
             opts["macro"]=rename_recipe(opts["macro"],names)
+        model=opts.get("model_options") or {}
+        if "companion_channel" in model:
+            opts["model_options"]=dict(model,companion_channel=names[model["companion_channel"]])
         opts.pop("z_range",None)
         if self.detect.isChecked():
             opts.update(threshold=self.cut.value(),min_size=self.size.value())
@@ -419,6 +422,8 @@ class Setup(W.QDialog):
                                 with Q.QSignalBlocker(box):
                                     for idx in range(box.count()):
                                         box.setItemText(idx,names.get(box.itemText(idx),box.itemText(idx)))
+                            w.model_settings.configure(w.methods[w.method.currentIndex()],
+                                                       self.pending.settings.get("model_options"))
                             w.editor.set_channels(list(names.values()))
                             w.editor.set_recipe(recipe,reset=True)
                         if self.detect.isChecked():

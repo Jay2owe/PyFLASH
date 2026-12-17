@@ -575,7 +575,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.message("Settings changed. Measure all fields to update the results.")
         self.render()
 
-    def project(self):
+    def project(self,*,preparing=False):
         aggregation=self.aggregation
         if self.intensity_only() and aggregation:
             aggregation=dict(aggregation,output="raw")
@@ -583,7 +583,7 @@ class Workspace(Tasks,W.QMainWindow):
         if self.intensity_only():
             return Project(self.fields,dict(method="intensity",signal=self.signal.currentText(),
                                             z_range=self.z_range),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
-        measurements=self.measurement_options()
+        measurements=self.measurement_options(preparing=preparing)
         if self.method.currentIndex()==6:
             return Project(self.fields,dict(method="labels",centroid_roi=self.centroid_roi,measurements=measurements,signal=self.signal.currentText(),detection=self.detection.currentText()),self.provenance,self.configuration,self.region_sets,intensity,self.landmarks,aggregation)
         settings=dict(detection=self.detection.currentText(),signal=self.signal.currentText(),

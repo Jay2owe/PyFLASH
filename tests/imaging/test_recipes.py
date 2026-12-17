@@ -162,3 +162,115 @@ def test_truncated_tiff(tmp_path):
         out.truncate(path.stat().st_size-10)
     with pytest.raises(ValueError,match="Incomplete"):
         read_tiff(path,subject="01",condition="A")
+
+
+@pytest.mark.parametrize("name",[key for key in BUILTINS if key!="Quick cell count"])
+def test_run_bundled(app,tmp_path,monkeypatch,name):
+    from qtpy import API_NAME
+    if API_NAME!="PySide6":
+        pytest.skip("Exercise the integrated figure editor in PySide6")
+    w=Workspace()
+    w.show()
+    w.load_demo()
+    w.show_pipeline(True)
+    p=w.pipeline
+    app.processEvents()
+    p.pick_recipe(p.recipe.findText(name))
+    selected=normalize(BUILTINS[name])
+    if "LineDistance" in selected:
+        with pytest.raises(ValueError,match="reference line"):
+            w.project()
+    seen=[]
+    errors=[]
+    timer=Q.QTimer()
+    def destination(parent,title,*a,**kw):
+        return str(tmp_path/("result.xlsx" if "Excel" in title else "images")),""
+    monkeypatch.setattr(W.QFileDialog,"getSaveFileName",destination)
+    def points(dialog,coords):
+        for x,y in coords:
+            pos=dialog.canvas.mapFromScene(x+.5,y+.5)
+            QTest.mouseClick(dialog.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+            app.processEvents()
+    def handle():
+        d=app.activeModalWidget()
+        if not d:
+            return
+        timer.stop()
+        kind=type(d).__name__
+        seen.append(kind)
+        try:
+            if kind=="Setup":
+                for _ in range(6):
+                    if not d.isVisible():
+                        break
+                    click(d,d.next.text())
+            elif kind=="Regions":
+                d.name.setText("Tissue")
+                click(d,d.next.text())
+                for _ in w.fields:
+                    points(d,[(1,1),(94,1),(94,78),(1,78)])
+                    click(d,d.next.text())
+            elif kind=="Presentation":
+                click(d,"Make images...")
+            elif kind=="LineDialog":
+                click(d,d.next.text())
+                for _ in w.fields:
+                    points(d,[(2,2),(2,75)])
+                    click(d,d.next.text())
+                click(d,d.next.text())
+            elif kind=="AggregationDialog":
+                click(d,"Combine")
+            elif kind=="Statistics":
+                click(d,"Run")
+                assert d.data is not None,d.info.text()
+                click(d,"Close")
+            elif kind=="ExcelDialog":
+                click(d,"Export workbook...")
+            elif kind=="FigureChoice":
+                d.options[2].click()
+                click(d,"Assign conditions")
+            else:
+                raise AssertionError(kind)
+            assert not d.isVisible(),[l.text() for l in d.findChildren(W.QLabel)][-5:]
+        except BaseException as exc:
+            errors.append(exc)
+            d.reject()
+        timer.start(25)
+    timer.timeout.connect(handle)
+    timer.start(25)
+    try:
+        click(p,"Run")
+        if errors:
+            raise errors[0]
+        assert p.last_run==selected,(seen,w.status.text(),p.recipe_help.text())
+        assert (tmp_path/"images").is_dir() and any((tmp_path/"images").iterdir())
+        if "Excel" in selected:
+            from openpyxl import load_workbook
+            book=load_workbook(tmp_path/"result.xlsx",read_only=True)
+            assert book.sheetnames
+            book.close()
+        if "Statistics" in selected:
+            assert w.latest_stats is not None
+        if "RepresentativeFigure" in selected:
+            w.figure_window.resize(900,650)
+            for _ in range(400):
+                QTest.qWait(25)
+                if (w.figure_window.meta.rowCount()==6 and w.figure_window.preview.scene().items()
+                        and w.figure_window.status.text()=="Ready"):
+                    break
+            assert w.figure_window.meta.rowCount()==6,w.figure_window.status.text()
+            assert w.figure_window.preview.scene().items()
+            assert w.figure_window.status.text()=="Ready"
+            capture(w.figure_window,"handoff-"+name.split()[0],sizes=((900,650),))
+        if "ThreeDObject" in selected:
+            assert len(w.run_result.fields)==6
+        if "LineDistance" in selected:
+            assert "LineDialog" in seen
+            assert len(w.run_result.tables["line_distance"])==len(w.run_result.objects)>0
+            assert "partners" in w.run_result.tables
+        capture(w,"recipe-"+name.split()[0])
+    finally:
+        timer.stop()
+        if getattr(w,"figure_window",None):
+            w.figure_window.close()
+        w.close()

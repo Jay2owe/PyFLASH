@@ -194,7 +194,7 @@ class Tasks:
         from .object_comparison import object_field
         return object_field(field,self.object_input())
 
-    def measurement_options(self):
+    def measurement_options(self,*,preparing=False):
         active=self.pipeline.selected()
         opts=self.advanced.copy()
         if 0 not in active:
@@ -253,6 +253,9 @@ class Tasks:
                         "discovery":self.spatial_checks["discovery"] and len(methods)==13}
         if 4 in active:
             if any(len(self.lines.get(i,[]))<2 for i in range(len(self.fields))):
+                if preparing:
+                    opts.pop("lines",None)
+                    return opts
                 raise ValueError("Draw a reference line for each field first")
             current=[self.lines[i] for i in range(len(self.fields))]
             if self.selected_landmarks:
