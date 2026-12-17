@@ -75,6 +75,28 @@ def remember(path,project=None):
     settings().setValue("recent",json.dumps(rows[:20]))
 
 
+class CardBackground(W.QStyledItemDelegate):
+    """Keep the full list text accessible. The card draws the visible labels."""
+    def initStyleOption(self,option,index):
+        super().initStyleOption(option,index)
+        if index.data(Q.Qt.UserRole):
+            option.text=""
+
+
+class CardLabel(W.QLabel):
+    def __init__(self,value):
+        super().__init__()
+        self.value=value
+        self.setTextFormat(Q.Qt.PlainText)
+        self.setToolTip(value)
+        self.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Preferred)
+        self.setAttribute(Q.Qt.WA_TransparentForMouseEvents)
+
+    def resizeEvent(self,event):
+        self.setText(self.fontMetrics().elidedText(self.value,Q.Qt.ElideMiddle,event.size().width()))
+        super().resizeEvent(event)
+
+
 class Home(W.QWidget):
     def __init__(self):
         super().__init__()
@@ -85,7 +107,7 @@ class Home(W.QWidget):
         self.resize(880,530)
         self.setStyleSheet(STYLE+"""
           QListWidget {background:white;border:1px solid #d7dbdd;}
-          QListWidget::item {padding:10px;border-bottom:1px solid #e2e5e5;}
+          QListWidget::item {padding:4px 10px;border-bottom:1px solid #e2e5e5;}
           QListWidget::item:selected {background:#e6f1ff;color:#203342;}
           QFrame#drop {background:#fff;border:1px dashed #8293a1;border-radius:5px;}
           QPushButton {min-height:24px;}
@@ -100,6 +122,7 @@ class Home(W.QWidget):
         columns.addLayout(right,3)
         left.addWidget(heading("RECENT PROJECTS"))
         self.list=W.QListWidget()
+        self.list.setItemDelegate(CardBackground(self.list))
         self.list.setContextMenuPolicy(Q.Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self.menu)
         self.list.itemActivated.connect(lambda item:self.open_path(item.data(Q.Qt.UserRole)))
@@ -180,7 +203,28 @@ class Home(W.QWidget):
             item=W.QListWidgetItem(text)
             item.setToolTip(str(path))
             item.setData(Q.Qt.UserRole,str(path))
+            card=W.QWidget()
+            layout=W.QGridLayout(card)
+            layout.setContentsMargins(12,8,12,8)
+            layout.setSpacing(3)
+            layout.setColumnStretch(0,1)
+            name=CardLabel(title)
+            name.setStyleSheet("font-size:14px;color:#354752;"+("font-weight:bold;" if index==0 else ""))
+            layout.addWidget(name,0,0)
+            time_label=W.QLabel(when)
+            time_label.setToolTip(f"Last opened {when}")
+            layout.addWidget(time_label,0,1,Q.Qt.AlignRight)
+            detail=CardLabel(f"{path.parent.name}/{path.name}")
+            layout.addWidget(detail,1,0)
+            summary=CardLabel(text.splitlines()[-1] if "\nSaved:" in text else status)
+            layout.addWidget(summary,2,0,1,2 if status=="Available" else 1)
+            if status=="Missing":
+                summary.setStyleSheet("color:#a43b19;")
+                locate=button("Locate...",lambda checked=False,it=item:self.action(it,"Locate..."))
+                layout.addWidget(locate,1,1,2,1)
+            item.setSizeHint(Q.QSize(0,max(88,layout.sizeHint().height()+10)))
             self.list.addItem(item)
+            self.list.setItemWidget(item,card)
         if not self.list.count():
             item=W.QListWidgetItem("No recent projects. Open a project or try the practice images.")
             item.setFlags(Q.Qt.NoItemFlags)

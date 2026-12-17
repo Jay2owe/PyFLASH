@@ -59,12 +59,28 @@ def test_home(tmp_path,monkeypatch):
     h.refresh()
     assert "Saved:" not in h.list.item(0).text()
     import json
-    old={"label":"Old project","path":str(tmp_path/"Old.pyflash")}
+    old={"label":"Old project","path":str(folder/"Old.pyflash")}
     home.settings().setValue("recent",json.dumps(home.recent()+[old]))
     h.refresh()
     assert "Continue" not in h.list.item(1).text()
     assert "Missing" in h.list.item(1).text() and "unknown" in h.list.item(1).text()
-    h.action(h.list.item(1),"Remove from list")
+    app.processEvents()
+    if os.getenv("IMAGING_CAPTURE"):
+        assert h.grab().save(str(Path(os.environ["IMAGING_CAPTURE"])/"locate-project.png"))
+    found=tmp_path/"Found.pyflash"
+    found.write_bytes(saved.read_bytes())
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:(str(found),""))
+    click(h.list.itemWidget(h.list.item(1)),"Locate...")
+    assert home.recent()[1]["path"]==str(found)
+    assert "Available" in h.list.item(1).text()
+    pos=h.list.visualItemRect(h.list.item(1)).center()
+    QTest.mouseClick(h.list.viewport(),Q.Qt.LeftButton,pos=pos)
+    QTest.mouseDClick(h.list.viewport(),Q.Qt.LeftButton,pos=pos)
+    app.processEvents()
+    assert h.workspace.isVisible() and h.workspace.origin.text()==found.name
+    h.workspace.close()
+    h.show()
+    h.action(h.list.item(0),"Remove from list")
     monkeypatch.setattr(W.QInputDialog,"getText",lambda *a,**kw:("Practice fields",True))
     h.action(h.list.item(0),"Edit name")
     h.action(h.list.item(0),"Remove from list")
