@@ -10,8 +10,7 @@ Work from the top. Close each item with a reproducible action and evidence from 
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Default subject and section labels in Layout | Same 12-image dataset and picks. Java shows the subject and section on separate lines, Python shows both on one line. Compare PanelWriter and the Python label editor for custom and rotated labels before changing this. |
-| 2 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
+| 1 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
 
 ## Repeated Windows checks
 
@@ -115,6 +114,8 @@ Installed build baf537a (20261217-135132-c63432f0) checked 20 tests. The live Fi
 | Checked with the hidden ImageJ Recorder | Standalone actions, Open sample, seed-preserving reset and opt-in capture of new Fiji commands. Installed 3a5ab00 passed 20261217-124301-7838c8a4 with ImageJ 1.54p and Groovy 4.0.23. Tested via the Recorder API. The later Script Editor test covers opening and running the connector. Unsupported third-party filters remain outside that check. | `RecorderDialog` and `MacroBuilder/recorder.Recorder` | Distinguish application-local recording from Fiji-wide capture. Validate any optional Fiji bridge separately. Keep standalone recording independent of Java. |
 
 ## Findings that should not trigger a rewrite
+
+- **Subject and section wrapping.** In the Java guide layout M04 and S1 occupy two lines. In the installed Python layout they fit on one. Released FigurePanelBuilder 0.4.0 PanelRecord.imageLabel joins them with a space (bytecode 32). PanelWriter.tightRowLabelWidth and fitWrappedLines wrap based on measured width, as do arrange and row_lines in Python. Preserve editable text and automatic wrapping. Font metrics and line breaks can differ.
 
 - **Line distances.** `LineDistanceAnalysis.resolveSectionIndex` reads the trailing number of Region, SCN or ROI. It does not select by the object's Z coordinate. Python now resolves archive lines by the Region suffix on import, before attaching paths to individual fields. It also offers explicit image order. Installed build 9218d42 passed reversed region order, unnumbered regions, archive order, review, measurement and project reload checks (20261217-132628-5264ad7a). The Python field has no separate SCN or ROI fallback columns. The test used generated ImageJ archives.
 - **Representative picks and contrast.** Both chooser implementations provide display ranges, cohort histograms, statistic-guided suggestions and group picks. The Python editor also opens individual files and distinguishes mixed channel counts. Keep those conveniences. In FigurePanelBuilder `d2feaa8`, `test_java_wizard_example` opens the 12 Java practice images. Press Auto for all three channels and switch groups, return via Current picks and open Layout. The Java and Python previews show the same picks and limits (DAPI 137–14711, Iba1 107–63984, GFAP 145–42325). Short row captions fit on one line in Python and wrap in the Java preview. The group scroll test also returns to a pick before the requested group finishes loading.
