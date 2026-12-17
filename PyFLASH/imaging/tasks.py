@@ -428,7 +428,8 @@ class Tasks:
                     from .intensity_dialog import default_channel
                     intensity["channels"].append(default_channel())
             if intensity and choice.startswith("Restore"):
-                intensity.setdefault("restored",{})[str(list(self.fields[0].channels).index(detection))]=len(prepared[0].channels)-1
+                from .intensity_dialog import restoration_map
+                intensity.setdefault("restored",{}).update(restoration_map(list(prepared[0].channels),history))
             self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks,self.aggregation),"Prepared fields",root=self.project_root)
             self.lines=lines
             self.render()

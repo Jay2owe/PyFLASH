@@ -26,6 +26,17 @@ def default_channel():
     return dict(source="No filter",recipe=Macro().to_dict(),binarize=False,threshold=0.)
 
 
+def restoration_map(keys,history):
+    mapping={}
+    while isinstance(history,dict):
+        if str(history.get("operation","")).startswith("Restore"):
+            for key in history.get("restoration_channels") or [history.get("detection")]:
+                if key in keys and key+" restored" in keys:
+                    mapping[str(keys.index(key))]=keys.index(key+" restored")
+        history=history.get("previous")
+    return mapping
+
+
 class IntensityDialog(W.QDialog):
     def __init__(self,w):
         super().__init__(w)
@@ -36,13 +47,7 @@ class IntensityDialog(W.QDialog):
         previous=deepcopy(w.intensity_settings or {})
         self.spatial=previous.get("spatial")
         self.restored=previous.get("restored",{})
-        history=w.provenance
-        while isinstance(history,dict):
-            key=history.get("detection")
-            if (str(history.get("operation","")).startswith("Restore") and key in self.keys
-                    and key+" restored" in self.keys):
-                self.restored[str(self.keys.index(key))]=self.keys.index(key+" restored")
-            history=history.get("previous")
+        self.restored.update(restoration_map(self.keys,w.provenance))
         outer=W.QVBoxLayout(self)
         self.title=heading("Analysis Options")
         outer.addWidget(self.title)
