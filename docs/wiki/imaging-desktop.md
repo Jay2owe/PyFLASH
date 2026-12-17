@@ -213,7 +213,7 @@ Repeat the exercise with **Objects from → Label image** and `Labels.tif`. Posi
 
 ![A label image with the same region and channels](imaging-assets/profile-labels.png)
 
-Use matching single-channel TIFFs and plain rectangular, oval, polygon or freehand area selections. A numbered selection applies to its slice only. With multiple regions an object qualifies if its centre lies inside any one of them. **Save project** retains the selected labels. To change which objects qualify, reopen the original inputs.
+Use matching single-channel TIFFs and rectangular, oval, polygon, freehand or straight-edged composite selections. A hole in a composite selection stays empty. Convert splines to polygon outlines in Fiji before loading them. A numbered selection applies to its slice only. With multiple regions an object qualifies if its centre lies inside any one of them. **Save project** retains the selected labels. To change which objects qualify, reopen the original inputs.
 
 ### Profile objects from Fiji's ROI Manager
 
@@ -316,7 +316,7 @@ The picker copies single-channel images and depth stacks. Split multi-channel im
 
 For a stack, whole-image intensity respects ordinary ImageJ slice positions. Territories extend the combined outlines through the stack. Spatial curves use the bounding rectangle of the outlines and the centres projected onto the image plane. For an irregular outline, that rectangle can include centres outside the outline.
 
-Use plain ImageJ area selections in a `.roi` file or a `.zip` collection. Python approximates oval territory boundaries with line segments. Use **Fiji plugin** for composite shapes.
+Choose an ImageJ `.roi` file or a `.zip` collection. For ovals, territories follow the edges of the selected pixels. Straight-edged composite selections preserve holes and separate islands. Each island gets its own territories, so a cell across a gap cannot claim part of another island. For splines or composite paths with curved segments, choose **Fiji plugin**.
 
 Reopening the window restores the last successful run's inputs and methods. Replace or clear missing paths. Choose a fresh output folder for each export. Closing without running leaves your previous choices intact.
 
