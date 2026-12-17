@@ -44,6 +44,20 @@ QSlider::handle:horizontal {width:14px;margin:-5px 0;background:#478ebd;border-r
 """
 
 
+def _map_points(seg,suffix,z):
+    """Locate each table label on its Fiji map plane, rounding halves up."""
+    table=seg.measurements
+    if table.empty:
+        return
+    size=np.array((*seg.labels.shape[::-1],1)[:3])
+    coords=table[[axis+suffix for axis in "XYZ"]].to_numpy(dtype=float)
+    rounded=np.floor(coords+.5)
+    valid=np.isfinite(rounded).all(axis=1)&(rounded>=0).all(axis=1)&(rounded<=size).all(axis=1)
+    for label,(x,y,depth) in zip(table.Label[valid],np.minimum(rounded[valid],size-1).astype(int)):
+        if depth==z and label>0:
+            yield int(label),int(x),int(y)
+
+
 class Canvas(W.QGraphicsView):
     clicked=Q.Signal(int,int)
 
@@ -68,6 +82,18 @@ class Canvas(W.QGraphicsView):
         if self.zoom==1:
             self.fit()
 
+    def number_objects(self,points):
+        font=G.QFont("Arial")
+        font.setPixelSize(14)
+        font.setBold(True)
+        for label,(x,y) in points.items():
+            item=self.scene().addSimpleText(str(label),font)
+            item.setBrush(G.QColor("#ff3030"))
+            item.setPen(G.QPen(G.QColor("#210000"),.45))
+            item.setFlag(W.QGraphicsItem.ItemIgnoresTransformations)
+            item.setAcceptedMouseButtons(Q.Qt.NoButton)
+            item.setPos(x+.5,y+.5)
+
     def fit(self):
         self.zoom=1.
         self.fitInView(self.sceneRect(),Q.Qt.KeepAspectRatio)
@@ -91,7 +117,7 @@ class Canvas(W.QGraphicsView):
 
     def mouseReleaseEvent(self,event):
         super().mouseReleaseEvent(event)
-        if self.down is not None and (event.pos()-self.down).manhattanLength()<4:
+        if event.button()==Q.Qt.LeftButton and self.down is not None and (event.pos()-self.down).manhattanLength()<4:
             p=self.mapToScene(event.pos())
             if p.x()>=0 and p.y()>=0:
                 self.clicked.emit(int(p.x()),int(p.y()))
@@ -198,7 +224,12 @@ class Workspace(Tasks,W.QMainWindow):
         self.slice.valueChanged.connect(self.slice_number.setValue)
         self.slice.valueChanged.connect(self.render)
         self.slice_text=W.QLabel("")
-        preview.addWidget(row(W.QLabel("Slice"),self.slice,self.slice_number,self.slice_text))
+        self.numbers=W.QCheckBox("Label numbers")
+        self.numbers.setToolTip("Numbers match Label in the Objects table on the slice containing each center.")
+        self.numbers.setChecked(True)
+        self.numbers.hide()
+        self.numbers.toggled.connect(self.render)
+        preview.addWidget(row(W.QLabel("Slice"),self.slice,self.slice_number,self.slice_text,self.numbers))
         self.info=note("")
         preview.addWidget(self.info)
         self.pages=W.QStackedWidget()
@@ -701,6 +732,9 @@ class Workspace(Tasks,W.QMainWindow):
         signal=f.channels[self.signal.currentText()]
         self.slice_text.setText(f"of {self.slice.maximum()}")
         mode=self.view.currentText()
+        points={}
+        self.numbers.setVisible(self.stage in (2,3) and mode=="Overlay")
+        self.numbers.setEnabled(False)
         try:
             if self.processed is None:
                 source=self.object_preview(f)
@@ -732,14 +766,19 @@ class Workspace(Tasks,W.QMainWindow):
                         rgb[labels>0]=.25+.75*((ids[:,None]*[.17,.41,.63])%1)
                     if self.stage!=2 or self.outputs[1].isChecked():
                         rgb[edges]=[.35,1.,.74]
-                    if self.stage==2:
-                        for checkbox,suffix,color in ((self.outputs[2],"",[1,1,0]),(self.outputs[3],"M",[1,0,1])):
-                            if checkbox.isChecked():
-                                coords=seg.measurements[[axis+suffix for axis in "XYZ"]].to_numpy()
-                                for x,y,depth in np.rint(coords[np.isfinite(coords).all(axis=1)]).astype(int):
-                                    if depth==z and 0<=x<labels.shape[1] and 0<=y<labels.shape[0]:
-                                        rgb[y,max(0,x-2):x+3]=color
-                                        rgb[max(0,y-2):y+3,x]=color
+                    if self.stage in (2,3):
+                        maps=[c.isChecked() for c in self.outputs] if self.stage==2 else [False,True,False,False]
+                        self.numbers.setEnabled(any(maps))
+                        annotate=self.numbers.isChecked()
+                        for suffix,mark,color in (("",maps[2],[1,1,0]),("M",maps[3],[1,0,1])):
+                            if not mark and not (annotate and not suffix and any(maps[:2])):
+                                continue
+                            for label,x,y in _map_points(seg,suffix,z):
+                                if annotate:
+                                    points.setdefault(label,(x,y))
+                                if mark:
+                                    rgb[y,max(0,x-2):x+3]=color
+                                    rgb[max(0,y-2):y+3,x]=color
                     if self.run_result is not None and f.key in self.run_result.partners:
                         other_labels=_plane(self.run_result.partners[f.key].labels,z)
                         boundary=(other_labels!=0)&(ndi.minimum_filter(other_labels,size=3,mode="constant")!=
@@ -768,6 +807,7 @@ class Workspace(Tasks,W.QMainWindow):
                 rgb[~mask]*=.45
                 rgb[mask&~ndi.binary_erosion(mask)]=[.96,.82,.36]
             self.canvas.display(np.clip(255*rgb,0,255))
+            self.canvas.number_objects(points)
             self.overlay_geometry()
             self.info.setText(f"{a.shape[-1]} × {a.shape[-2]} px  ·  {a.dtype}  ·  {f.region}  ·  {len(self.editor.recipe.steps)} filter step{'s' if len(self.editor.recipe.steps)!=1 else ''}")
             if self.run_result is not None and self.run_result.segmentation:
@@ -793,7 +833,7 @@ class Workspace(Tasks,W.QMainWindow):
         if key not in self.run_result.segmentation:
             return
         labels=_plane(self.run_result.segmentation[key].labels,self.slice.value()-1)
-        if y<labels.shape[0] and x<labels.shape[1] and labels[y,x]:
+        if 0<=y<labels.shape[0] and 0<=x<labels.shape[1] and labels[y,x]:
             ids=self.excluded.setdefault(key,set())
             ids.symmetric_difference_update({int(labels[y,x])})
             self.latest_stats=None

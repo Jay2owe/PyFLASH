@@ -1276,6 +1276,75 @@ def test_studio(app):
         w.close()
 
 
+def test_counter_numbers(app,tmp_path):
+    from dataclasses import replace
+    import pandas as pd
+    import tifffile
+    from PyFLASH.imaging.project import Project
+    w=Workspace()
+    def numbers():
+        return {i.text():(i.x(),i.y()) for i in w.canvas.scene().items()
+                if isinstance(i,W.QGraphicsSimpleTextItem)}
+    w.load_demo()
+    w.show()
+    try:
+        field=w.fields[0]
+        w.advanced["extended"]={"features":["morphology"],"limits":{}}
+        w.goto(2)
+        w.threshold.setValue(100)
+        click(w,"Preview")
+        assert set(numbers())=={"1","2"},w.status.text()
+        w.numbers.click()
+        assert not numbers()
+        w.numbers.click()
+        w.slice_number.setValue(1)
+        assert not numbers()
+        w.slice_number.setValue(3)
+        w.view.setCurrentText("Signal")
+        assert not numbers() and not w.numbers.isVisible()
+        w.view.setCurrentText("Overlay")
+        click(w,"Measure all fields")
+        w.goto(3)
+        app.processEvents()
+        pos=w.canvas.mapFromScene(22.5,22.5)
+        QTest.mouseClick(w.canvas.viewport(),Q.Qt.RightButton,pos=pos)
+        assert not any(w.excluded.values())
+        QTest.mouseClick(w.canvas.viewport(),Q.Qt.LeftButton,pos=pos)
+        assert w.excluded[field.key]=={1}
+        assert set(numbers())=={"1","2"}
+        capture(w,"review-numbers")
+        edited=w.current_result()
+        assert edited.segmentation[field.key].measurements.Label.tolist()==[2]
+        assert edited.to_dataframe("morphology").iloc[0].Count==1
+        saved=Project.load(w.reviewed().save(tmp_path/"numbered.pyflash"))
+        w.load(saved,"Reopened")
+        w.measure()
+        w.goto(3)
+        assert set(numbers())=={"2"},w.status.text()
+        out=tmp_path/"numbers"
+        w.current_result().export(out)
+        assert pd.read_csv(out/"objects.csv").Label.iloc[0]==2
+        assert set(np.unique(tifffile.imread(out/"labels-0001.tif")))=={0,2}
+        labels=np.zeros_like(field.channels["Nuclei"],dtype=np.uint16)
+        labels[1:3,4,2:4]=37
+        signal=np.zeros_like(labels)
+        signal[1,4,2]=10
+        sparse=replace(field,labels=labels,channels={**field.channels,"Signal":signal})
+        w.load(Project([sparse],dict(method="labels",signal="Signal",detection="Nuclei")),"Sparse")
+        w.measure()
+        w.goto(3)
+        w.slice_number.setValue(3)
+        assert numbers()=={"37":(3.5,4.5)},w.status.text()
+        w.goto(2)
+        w.outputs[1].setChecked(False)
+        w.outputs[3].setChecked(True)
+        assert not numbers()
+        w.slice_number.setValue(2)
+        assert numbers()=={"37":(2.5,4.5)},w.status.text()
+    finally:
+        w.close()
+
+
 def test_counter_slice_and_threshold(app):
     from dataclasses import replace
     w=Workspace()

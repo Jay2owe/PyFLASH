@@ -89,6 +89,17 @@ def compare():
         for plane in data:
             stack.addSlice("",jp.JArray(jp.JByte)(plane.ravel()))
         imp=jp.JClass("ij.ImagePlus")("objects",stack)
+        if i==0:
+            builder=jp.JClass("sc.fiji.oc3dplus.internal.core.map.ObjectMapBuilder")
+            stats=jp.JClass("ij.measure.ResultsTable")()
+            stats.incrementCounter()
+            for key,value in dict(Label=37,X=2.5,Y=4,Z=1.5,XM=7,YM=6.5,ZM=0).items():
+                stats.addValue(key,float(value))
+            for method,col,row,plane in [(builder.centroidMap,3,4,3),(builder.centerOfMassMap,7,7,1)]:
+                result=method(imp,stats,"objects")
+                marker=result.getOverlay().get(0)
+                assert marker.getName()=="37" and marker.getPosition()==plane
+                assert result.getStack().getProcessor(plane).getf(col,row)==37
         imp.setCalibration(cal)
         inp=cls("CompositeInputMeasurements").measure(imp).get(jp.JInt(1))
         signal=(np.arange(data.size).reshape(data.shape)%103).astype(np.uint8)
