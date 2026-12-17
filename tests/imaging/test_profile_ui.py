@@ -140,24 +140,14 @@ def test_multifield_classes_and_map_export(tmp_path):
 
 
 def test_individual_profiles(tmp_path,monkeypatch):
-    import tifffile
-    from roifile import ImagejRoi, ROI_TYPE
     from zipfile import ZipFile
     from PyFLASH.imaging.home import Home
-    from PyFLASH.imaging.fields import demo_data
     from PyFLASH.imaging.project import Project
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("PyFLASH.imaging.home.recent",lambda:[])
     app=W.QApplication.instance() or W.QApplication([])
-    f=demo_data(labelled=True)[0]
-    for name,a in [("Labels",f.labels),*f.channels.items()]:
-        tifffile.imwrite(name+".tif",a,photometric="minisblack",metadata={"axes":"ZYX"})
-    with ZipFile("Cells.zip","w") as z:
-        for x in (22,66):
-            roi=ImagejRoi(roitype=ROI_TYPE.OVAL,left=x-8,right=x+9,top=14,bottom=31)
-            z.writestr(f"Cell{x}.roi",roi.tobytes())
-    roi=ImagejRoi(roitype=ROI_TYPE.RECT,left=65,right=68,top=21,bottom=24,z_position=3)
-    Path("Right.roi").write_bytes(roi.tobytes())
+    with ZipFile(Path(__file__).resolve().parents[2]/"docs/wiki/imaging-assets/profile-regions.zip") as z:
+        z.extractall(tmp_path)
     for use_roi in (True,False):
         home=Home()
         home.show()
@@ -196,7 +186,10 @@ def test_individual_profiles(tmp_path,monkeypatch):
             assert Path("Results/profiles.csv").is_file()
             capture(w,"profile-selected")
             saved=w.project().save(tmp_path/"Selected.pyflash")
-            assert Project.load(saved).run().objects.Label.tolist()==[2]
+            records=Project.load(saved).run().objects
+            assert records.Label.tolist()==[2] and records.Region.tolist()==["Right.roi"]
+            profiles=w.run_result.tables["profiles"]
+            assert profiles.Region.unique().tolist()==["Right.roi"] and profiles.iloc[0].Mean==32
         else:
             assert {p.name for p in tmp_path.iterdir() if p.is_dir()}=={"Results"}
         w.close()

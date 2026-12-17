@@ -80,7 +80,8 @@ def profile_field(key,paths,names,condition,object_rois=False,region=None):
         if not np.any(labels):
             raise ValueError("No object centres fall inside the selected region. Check its slice and position.")
     try:
-        return Field(key,key,condition,channels,labels=labels,spacing_um=spacing)
+        return Field(key,key,condition,channels,labels=labels,spacing_um=spacing,
+                     region=Path(region).name if region else "Whole image")
     except ValueError as exc:
         raise ValueError(f"{key}: {exc}") from exc
 
