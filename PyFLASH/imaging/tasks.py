@@ -354,7 +354,7 @@ class Tasks:
     def prepare(self):
         choice,ok=W.QInputDialog.getItem(self,"Prepare all fields","Operation",
               ["Set pixel spacing","Rotate left","Mirror horizontally","Restore detection channel",
-               "Unmix two channels (experimental)"],0,False)
+               "Unmix two channels (experimental)","Spectral Decontamination (Experimental)"],0,False)
         if not ok:
             return
         try:
@@ -370,6 +370,16 @@ class Tasks:
                     return
                 values=[float(t) for t in text.replace(","," ").split()]
                 options["values"]=values
+            if choice.startswith("Spectral"):
+                from .spectral_dialog import SpectralDialog
+                dialog=SpectralDialog(self)
+                try:
+                    if not dialog.exec_():
+                        return
+                    prepared=dialog.prepared
+                    options["spectral"]=dialog.settings
+                finally:
+                    dialog.deleteLater()
             if choice.startswith("Restore"):
                 from .restoration_dialog import RestoreDialog
                 dialog=RestoreDialog(self)
@@ -422,7 +432,12 @@ class Tasks:
             self.load(Project(prepared,cfg,history,config,sets,intensity,landmarks,self.aggregation),"Prepared fields",root=self.project_root)
             self.lines=lines
             self.render()
-            self.message("Inspect the channels and choose which to measure.")
+            if choice.startswith("Spectral"):
+                output=options["spectral"]["output"]
+                self.message((f"Added {output}. " if output else "")+
+                             "Measure all fields to see the spectral tables in Results.")
+            else:
+                self.message("Inspect the channels and choose which to measure.")
         except Exception as e:
             self.fail(e)
 

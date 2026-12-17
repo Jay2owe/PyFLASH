@@ -60,6 +60,27 @@ class Project:
             fields.append(replace(f,roi=mask))
         return fields
 
+    def spectral_tables(self):
+        """Return the last spectral preparation report, before region or slice selection."""
+        import pandas as pd
+        history=self.provenance
+        while isinstance(history,dict):
+            cfg=history.get("spectral")
+            if cfg is not None:
+                fields,objects=[],[]
+                for record in cfg["results"]:
+                    info=dict(Image=record["image"],AnimalName=record["subject"],
+                              Condition=record["condition"],Region=record["region"],
+                              Target=cfg["target"],Frame=record.get("frame",1))
+                    fields.append({**info,**record["metrics"]})
+                    objects.extend({**info,**score} for score in record["scores"])
+                tables={"spectral_fields":pd.DataFrame(fields)}
+                if objects:
+                    tables["spectral_objects"]=pd.DataFrame(objects)
+                return tables
+            history=history.get("previous",history.get("before_review"))
+        return {}
+
     def run(self, *, output=None):
         only=self.settings.get("method")=="intensity"
         if self.intensity and only:
@@ -96,6 +117,7 @@ class Project:
             result=combine(result,self.scoped_fields(),self.aggregation)
         if self.provenance is not None:
             result.settings["before_review"]=self.provenance
+            result.tables.update(self.spectral_tables())
         if output is not None:
             result.export(output)
         return result
