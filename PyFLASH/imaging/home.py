@@ -76,6 +76,7 @@ class Home(W.QWidget):
         start.addSpacing(16)
         start.addWidget(button("+ New project",self.create,True))
         start.addWidget(button("Use practice images",lambda:self.enter(None,None)))
+        start.addWidget(button("Profile a folder batch...",self.profile_folder))
         start.addStretch()
         self.status=note("")
         bottom=W.QHBoxLayout()
@@ -84,6 +85,16 @@ class Home(W.QWidget):
         bottom.addWidget(button("Help",self.help))
         root.addLayout(bottom)
         self.refresh()
+
+    def profile_folder(self):
+        from .profile_batch import FolderBatch
+        self.batch=FolderBatch(self)
+        def show_results():
+            self.workspace=self.batch.workspace
+            self.workspace.show()
+            self.hide()
+        self.batch.accepted.connect(show_results)
+        self.batch.open()
 
     def refresh(self):
         self.list.clear()

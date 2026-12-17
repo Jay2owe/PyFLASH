@@ -208,7 +208,8 @@ class MeasurementSettings(W.QDialog):
         buttons=W.QHBoxLayout()
         buttons.addStretch()
         buttons.addWidget(button("Cancel",self.reject))
-        buttons.addWidget(button("OK",self.apply,True))
+        self.confirm=button("OK",self.apply,True)
+        buttons.addWidget(self.confirm)
         root.addLayout(buttons)
         self.resize(*((730,460) if index==3 else (810,695)))
 

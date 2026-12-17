@@ -137,3 +137,79 @@ def test_multifield_classes_and_map_export(tmp_path):
         np.testing.assert_equal(tifffile.imread(path),np.full(lab.shape,expected))
     opts["save_texture_maps"]=False
     assert not run_pipeline(fields,measurements={"profiles":opts}).overlays
+
+
+def test_folder_profile(tmp_path,monkeypatch):
+    monkeypatch.setattr('PyFLASH.imaging.home.recent',lambda:[])
+    import tifffile
+    from PyFLASH.imaging.home import Home
+    from PyFLASH.imaging.fields import demo_data
+    app=W.QApplication.instance() or W.QApplication([])
+    home=Home()
+    home.show()
+    app.processEvents()
+    f=demo_data(labelled=True)[0]
+    def write(name,a):
+        tifffile.imwrite(tmp_path/name,a,photometric="minisblack",metadata={"axes":"ZYX"})
+    for key in ("B","A"):
+        write(key+"_labels.tif",f.labels.astype("float32"))
+        write(key+"_raw1.tif",f.channels["Signal"])
+    write("A_blue.tif",f.channels["Nuclei"])
+    capture(home,"folder-home")
+    click(home,"Profile a folder batch...")
+    d=home.batch
+    d.rows[0][2].setText(str(tmp_path))
+    d.rows[2][0].setText("Blue")
+    d.rows[2][1].setText(r"(.*)_blue\.tif")
+    click(d,d.next)
+    assert "missing raw image for B" in d.message.text(),d.message.text()
+    write("B_blue.tif",f.channels["Nuclei"])
+    write("B_label.tiff",f.labels)
+    click(d,d.next)
+    assert "two files" in d.message.text()
+    d.rows[0][1].setText(r"(.*)_labels\.tif")
+    d.output.setText(str(tmp_path))
+    click(d,d.next)
+    assert d.table.item(0,0).text()=="A"
+    assert d.table.item(1,3).text()=="B_blue.tif"
+    click(d,d.next)
+    assert "protected" in d.message.text()
+    click(d,d.back)
+    assert d.rows[2][0].text()=="Blue"
+    out=tmp_path/"Results"
+    d.output.setText(str(out))
+    monkeypatch.chdir(tmp_path)
+    d.rows[0][2].setText('.')
+    d.output.setText('Results')
+    capture(d,"folder-settings")
+    click(d,d.next)
+    capture(d,"folder-pairs")
+    seen=[]
+    def run():
+        dialog=app.activeModalWidget()
+        if not isinstance(dialog,MeasurementSettings):
+            if dialog:
+                dialog.reject()
+            return
+        seen.append((dialog.signal.currentText(),dialog.raw[0].currentText()))
+        dialog.reference.setCurrentIndex(1)
+        dialog.resize(910,770)
+        capture(dialog,"folder-analysis")
+        dialog.confirm.click()
+        if dialog.isVisible():
+            seen.append(dialog.message.text())
+            dialog.reject()
+    Q.QTimer.singleShot(80,run)
+    click(d,d.next)
+    assert seen==[("Raw1","Blue")],(seen,d.message.text())
+    assert not home.isVisible(),d.message.text()
+    w=home.workspace
+    assert (out/"profiles.csv").exists(),list(out.iterdir())
+    assert w.run_result.settings["measurements"]["profiles"]["reference"]=="Blue"
+    assert w.pages.currentIndex()==4
+    assert w.table_name.currentText()=="Profiles"
+    assert w.run_result.settings["measurements"]["profiles"]["curve_bins"]==50
+    app.processEvents()
+    capture(w,"folder-results")
+    w.close()
+    home.close()
