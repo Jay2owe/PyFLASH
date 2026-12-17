@@ -33,7 +33,17 @@ Click the arrow beside the filename to hide or show its scenes. The count beside
 
 ![One scene selected in the expanded file and three selected in the collapsed file](imaging-assets/series-selection.png)
 
-**Save & Open** stores the ticked scenes and frames. To add a scene you left out, add the source file again and select the missing scene.
+**Save & Open** stores pixels for the ticked scenes and frames. Unticked rows keep their filenames, identifiers, group labels and notes in the project. Choose **Remove selected** before saving if you also want to leave those details out.
+
+### Bring back an excluded scene
+
+1. In **Recent projects**, right-click the project and choose **Edit project**. In this example, animal `002` is still listed. Only `001` and `003` are included in the analysis.
+2. Tick **Position 2**, give the copy a new name and choose **Save & Open**. Select the original `Sections.ome.tif` when prompted. For a row from an older project, the builder may ask for the original project file instead.
+3. Confirm the new image selection to start a fresh analysis. The original project still contains two images. The copy includes all three.
+
+![Three named scenes restored in file order with animal 002 unticked and its treatment and notes intact](imaging-assets/restored-scenes.png)
+
+If you no longer have the source, leave the row unticked. You can still work with the images already saved in the project. Older projects cannot recover rows that were never saved.
 
 ### Correct group names
 
