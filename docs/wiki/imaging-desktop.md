@@ -552,6 +552,14 @@ Each output folder contains the processed TIFFs, a JSON recipe and equivalent Py
 
 After [installing the optional models](install-imaging.md#trained-models), open **Objects**. Select **StarDist · 2D** for a single plane, **StarDist · 3D** for a network that sees the volume, or **Cellpose** for a plane or stack. The default model depends on the method.
 
+#### Give Cellpose a second image
+
+Choose **Cellpose · 2D or 3D** and **cyto3** or **cyto2**. Use the cell-body image for detection and an aligned nuclear image as **Companion channel**. Leave **None** selected for single-channel detection. The companion controls are disabled for **nuclei** and **cpsam**.
+
+**Default** processes the companion with the default Macro Builder filter. Choose **Raw** to pass it through unchanged. The measurement channel stays independent. **Save project** keeps the companion and filter choices for replay.
+
+![Companion channel and filter controls on the practice stack before measurement](imaging-assets/cellpose-companion.png)
+
 ![StarDist with TrackMate distances and maximum frame gap](imaging-assets/controls.png)
 
 For slice-by-slice detection select **StarDist · 2D + TrackMate**. Confirm the horizontal calibration. **Linking max distance** limits motion between adjacent planes. **Gap closing max distance** limits connections across missing detections. The example uses a maximum frame gap of 2 to allow one empty plane. The default is 1. Increase **Probability** to retain fewer candidates. **Min. slices per object** counts planes with detections, excluding empty gaps. Lower **Overlap (NMS)** to suppress more overlapping detections. Scroll to set size and edge exclusions, then select **Measure and review**. Inspect the boundaries at several depths.
