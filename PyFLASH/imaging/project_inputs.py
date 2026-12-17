@@ -17,6 +17,34 @@ def normal(name):
     return re.sub(r"[\s_-]","",name.casefold())
 
 
+def similar_conditions(values):
+    """FLASH groups later values within two edits of the first unused label."""
+    def close(a,b):
+        if abs(len(a)-len(b))>2:
+            return False
+        previous=list(range(len(b)+1))
+        for i,x in enumerate(a,1):
+            row=[i]
+            for j,y in enumerate(b,1):
+                row.append(min(row[-1]+1,previous[j]+1,previous[j-1]+(x!=y)))
+            if min(row)>2:
+                return False
+            previous=row
+        return previous[-1]<=2
+
+    remaining=dict.fromkeys(v.strip() for v in values if v.strip())
+    groups=[]
+    while remaining:
+        first=next(iter(remaining))
+        del remaining[first]
+        matches=[v for v in remaining if close(first.lower(),v.lower())]
+        if matches:
+            groups.append([first,*matches])
+            for value in matches:
+                del remaining[value]
+    return groups
+
+
 def validate_axis(name,axes):
     if not name or normal(name) in IDS or normal(name) in {normal(k) for k in (*HEADERS,"Notes",*axes)}:
         raise ValueError("Give the condition axis a unique name.")

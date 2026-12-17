@@ -10,6 +10,75 @@ from PyFLASH.imaging.project_builder import Builder
 from PyFLASH.imaging.naming_grammar import validate,resolve
 
 
+def test_cleanup_matches_flash(tmp_path):
+    from PyFLASH.imaging.project_inputs import similar_conditions
+    values=["Control","control","Ctrl","Contol","Drug","Drgu","Control","","A","B","ABCD"]
+    assert similar_conditions(values)==[["Control","control","Contol"],["Drug","Drgu"],["A","B"]]
+    if not os.getenv("FLASH_JAR"):
+        pytest.skip("FLASH reference not installed")
+    import jpype as j
+    from pathlib import Path
+    jars=Path(os.environ["FIJI_HOME"])/"jars"
+    for jar in [os.environ["FLASH_JAR"],*jars.glob("commons-text-*.jar"),
+                *jars.glob("commons-lang3-*.jar"),*jars.glob("ij-1*.jar")]:
+        j.addClassPath(str(jar))
+    if not j.isJVMStarted():
+        j.startJVM("-Djava.awt.headless=true")
+    model=j.JClass("flash.pipeline.project.ProjectManifestTableModel")()
+    for i,value in enumerate(values):
+        model.addFile(j.java.io.File(str(tmp_path/f"animal_{i}.tif")))
+        model.setValueAt(value,i,model.COL_CONDITION)
+    groups=[[str(v) for v in g] for g in model.fuzzyConditionGroups("condition",2)]
+    assert groups==similar_conditions(values)
+    assert model.renameConditionValue("condition","Control","Vehicle")==2
+
+
+def test_condition_menu(app,tmp_path,monkeypatch):
+    from qtpy.QtTest import QTest
+    from dataclasses import replace
+    from PyFLASH.imaging.fields import demo_data
+    from PyFLASH.imaging.project import Project
+    b=Builder(None)
+    values=["Control","Contol","Drug","Drgu","Control","control"]
+    fields=[replace(f,condition_axes={"Treatment":value}) for f,value in zip(demo_data(),values)]
+    b.restore(Project(fields,{}),tmp_path/"Practice.pyflash")
+    b.root.setText("Fields")
+    b.show()
+    app.processEvents()
+    def pick(row,label):
+        def choose():
+            menu=app.activePopupWidget()
+            try:
+                action=next(a for a in menu.actions() if a.text()==label)
+                QTest.mouseClick(menu,Q.Qt.LeftButton,pos=menu.actionGeometry(action).center())
+            finally:
+                menu.close()
+        Q.QTimer.singleShot(40,choose)
+        b.menu(b.table.visualItemRect(b.table.item(row,8)).center())
+    try:
+        b.table.item(4,0).setCheckState(Q.Qt.Unchecked)
+        before=b.condition_values(7)
+        answers=[]
+        def choose_group(parent,title,prompt,options,*args):
+            answers.append(list(options))
+            return options[0],len(answers)==1
+        monkeypatch.setattr(W.QInputDialog,"getItem",choose_group)
+        pick(1,"Merge similar values...")
+        assert answers==[["Control","Contol","control"],["Drug","Drgu"]]
+        assert b.condition_values(8)==["Control","Control","Drug","Drgu","Control","Control"]
+        monkeypatch.setattr(W.QInputDialog,"getText",lambda *a,**k:("Vehicle",True))
+        pick(5,"Rename condition value...")
+        assert b.condition_values(8)==["Vehicle","Vehicle","Drug","Drgu","Vehicle","Vehicle"]
+        assert b.condition_values(7)==before and b.table.item(4,0).checkState()==Q.Qt.Unchecked
+        assert b.table.item(4,8).data(Q.Qt.UserRole)
+        capture(b,"condition-cleanup",sizes=((1100,620),))
+        monkeypatch.setattr(W.QMessageBox,"question",lambda *a:W.QMessageBox.Yes)
+        pick(4,"Remove this condition axis")
+        assert not b.axes and b.condition_values(7)==before
+    finally:
+        b.close()
+
+
 def test_grammar(app,tmp_path,monkeypatch):
     b=Builder(None)
     b.show()
@@ -59,8 +128,9 @@ def test_grammar(app,tmp_path,monkeypatch):
         click(d,"Update preview")
         assert "Ambiguous" in d.status.text() and not d.ok.isEnabled()
         click(d,"Load...")
+        assert d.ok.isEnabled(),d.status.text()
         click(d,"OK")
-        assert b.axes==["Treatment"]
+        assert b.axes==["Treatment"],d.status.text()
         assert [b.table.item(i,8).text() for i in range(3)]==["Control","Drug",""]
         assert [b.table.item(i,4).text() for i in range(2)]==["Mouse 01","M02"]
         assert b.table.item(1,5).text()=="RH"

@@ -6,7 +6,7 @@ from pathlib import Path
 from qtpy import QtCore as Q, QtGui as G, QtWidgets as W
 from MacroBuilder.image_selection import CONTAINERS
 from .editor import button, heading, note, row
-from .project_inputs import HEADERS, SavedSource, infer, inspect_file, make_project, normal, read_roster, validate_axis
+from .project_inputs import HEADERS, SavedSource, infer, inspect_file, make_project, normal, read_roster, similar_conditions, validate_axis
 from .recipes import check_destination
 
 FORMATS=(".tif",".tiff",*CONTAINERS,".ics",".ids")
@@ -171,18 +171,77 @@ class Builder(W.QDialog):
                 cell(i).setData(Q.Qt.UserRole,True)
         self.refresh()
 
+    def condition_values(self,column):
+        return [self.table.item(i,column).text().strip() for i in range(self.table.rowCount())]
+
+    def replace_values(self,column,sources,target):
+        changed=0
+        with Q.QSignalBlocker(self.table):
+            for i,value in enumerate(self.condition_values(column)):
+                if value and value in sources:
+                    cell=self.table.item(i,column)
+                    cell.setText(target)
+                    cell.setData(Q.Qt.UserRole,True)
+                    changed+=int(value!=target)
+        self.refresh()
+        return changed
+
+    def rename_value(self,column,index):
+        values=self.condition_values(column)
+        value=values[index]
+        if not value:
+            self.status.setText("Choose a non-empty group label to rename.")
+            return
+        target,ok=W.QInputDialog.getText(self,"Rename condition value",
+            f'Change "{value}" in {self.headers[column]} on all {values.count(value)} matching rows, including unticked rows, to:',text=value)
+        if ok:
+            changed=self.replace_values(column,{value},target.strip())
+            self.status.setText(f"Changed {changed} rows in {self.headers[column]}.")
+
+    def merge_values(self,column):
+        groups=similar_conditions(self.condition_values(column))
+        axis=self.headers[column]
+        if not groups:
+            self.status.setText(f"No similar values found for {axis}.")
+            return
+        changed=0
+        for group in groups:
+            target,ok=W.QInputDialog.getItem(self,"Merge similar values",
+                f"Combine these {axis} values on all rows, including unticked rows?\n"
+                +", ".join(group)+"\nChoose the spelling to keep or cancel to skip this group.",group,0,False)
+            if ok:
+                changed+=self.replace_values(column,set(group),target)
+        self.status.setText(f"Changed {changed} rows in {axis}.")
+
     def menu(self,point):
+        index=self.table.rowAt(point.y())
+        if index<0:
+            return
+        if not self.table.selectionModel().isRowSelected(index,Q.QModelIndex()):
+            self.table.selectRow(index)
         menu=W.QMenu(self)
         saved=any(isinstance(self.table.item(idx.row(),0).data(Q.Qt.UserRole),SavedSource)
                   for idx in self.table.selectionModel().selectedRows())
         first=4 if saved else 3
         options={menu.addAction("Set "+key+"..."):j for j,key in enumerate(self.headers) if j>=first}
         j=self.table.columnAt(point.x())
+        cleanup={}
+        if 7<=j<len(self.headers)-1:
+            menu.addSeparator()
+            cleanup[menu.addAction("Rename condition value...")]=lambda:self.rename_value(j,index)
+            cleanup[menu.addAction("Merge similar values...")]=lambda:self.merge_values(j)
+            if j>7:
+                cleanup[menu.addAction("Remove this condition axis")]=lambda:self.remove_axis(self.headers[j])
         fills={}
         if j>=first:
             menu.addSeparator()
             fills={menu.addAction(k):k for k in ("Fill down","Fill blanks (from above)","Apply cell to same animal")}
+        menu.addSeparator()
+        cleanup[menu.addAction("Remove")]=self.remove
         action=menu.exec(self.table.viewport().mapToGlobal(point))
+        if action in cleanup:
+            cleanup[action]()
+            return
         if action in fills:
             self.fill(j,fills[action])
             return
@@ -300,11 +359,16 @@ class Builder(W.QDialog):
             except ValueError as exc:
                 self.status.setText(str(exc))
 
-    def remove_axis(self):
+    def remove_axis(self,axis=None):
         if not self.axes:
             self.status.setText("Add an extra axis first. Condition is the primary grouping.")
             return
-        name,ok=W.QInputDialog.getItem(self,"Remove condition axis","Remove from this draft",self.axes,0,False)
+        if isinstance(axis,str):
+            name=axis
+            ok=W.QMessageBox.question(self,"Remove condition axis",f"Remove {axis} from this draft?",
+                                      W.QMessageBox.Yes|W.QMessageBox.No,W.QMessageBox.No)==W.QMessageBox.Yes
+        else:
+            name,ok=W.QInputDialog.getItem(self,"Remove condition axis","Remove from this draft",self.axes,0,False)
         if ok:
             j=self.headers.index(name)
             self.axes.remove(name)
