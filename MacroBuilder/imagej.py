@@ -54,7 +54,30 @@ def _check_masks(graph):
                 raise ValueError("Use JSON for operations after a binary mask to preserve foreground scaling")
 
 
-def _read_shared(graph,lines,uses):
+def _copied_prefixes(lines):
+    """Reconnect copies only while channel and every copied filter still agree."""
+    by_number={}
+    copies={}
+    for key,(source,recipe,_) in lines.items():
+        match=re.fullmatch(r"mb_line_([0-9]+)(?:_from_([0-9]+)_at_([0-9]+))?",key)
+        if not match:
+            continue
+        number,parent,count=match.groups()
+        if number in by_number:
+            return {}
+        by_number[number]=key
+        if parent not in by_number or parent==number or len(count)>6:
+            continue
+        origin=by_number[parent]
+        channel,upstream,_=lines[origin]
+        n=int(count)
+        if (source==channel and 0<n<=min(len(upstream.steps),len(recipe.steps))
+                and n>copies.get(origin,("",0))[1] and upstream.steps[:n]==recipe.steps[:n]):
+            copies[key]=(origin,n)
+    return copies
+
+
+def _read_shared(graph,lines,uses,copies):
     """Visit in evaluation order so a later reference reads a saved result."""
     merges={}
     for row in graph["combiners"]:
@@ -65,6 +88,14 @@ def _read_shared(graph,lines,uses):
     active=set()
     done=set()
     saved={}
+    prefixes={}
+    needed=set(copies.values())
+    next_id=0
+
+    def allocate():
+        nonlocal next_id
+        next_id+=1
+        return next_id
 
     def visit(key):
         if key in active:
@@ -73,7 +104,17 @@ def _read_shared(graph,lines,uses):
             return f"@node:{saved[key]}",Macro(),""
         active.add(key)
         if key in lines:
-            source,recipe,label=lines[key]
+            source,original,label=lines[key]
+            offset=0
+            if key in copies and copies[key] in prefixes:
+                source=f"@node:{prefixes[copies[key]]}"
+                offset=copies[key][1]
+            recipe=Macro()
+            for i,step in enumerate(original.steps[offset:],offset+1):
+                recipe=recipe._append(step)
+                if (key,i) in needed:
+                    prefixes[key,i]=allocate()
+                    recipe=recipe.share(prefixes[key,i])
         else:
             row=merges[key]
             first,*others=row["inputs"]
@@ -89,7 +130,7 @@ def _read_shared(graph,lines,uses):
         active.remove(key)
         done.add(key)
         if uses[key]>1 and recipe.steps:
-            saved[key]=len(saved)+1
+            saved[key]=recipe.steps[-1].node or allocate()
             recipe=recipe.share(saved[key])
         return source,recipe,label
 
@@ -122,8 +163,9 @@ def read_graph(text):
             recipe = from_imagej(calls) if calls else Macro()
             known[line["id"]] = source, recipe, line.get("name", "")
         uses=Counter(key for row in graph["combiners"] for key in row["inputs"])
-        if any(n>1 for n in uses.values()):
-            return _read_shared(graph,known,uses)
+        copies=_copied_prefixes(known)
+        if copies or any(n>1 for n in uses.values()):
+            return _read_shared(graph,known,uses,copies)
         for merge in graph["combiners"]:
             inputs = merge["inputs"]
             if not isinstance(inputs, list) or len(inputs) < 2 or merge["id"] in known:
@@ -196,31 +238,45 @@ def _graph(recipe):
 
     shared={}
 
-    def visit(chain, channel, label):
+    def visit(chain, channel, label, prefix=None):
         line = f"mb_line_{len(graph['lines'])+1}"
         nodes = []
-        graph["lines"].append(dict(id=line, name=label, sourceChannel=channel, ops=nodes))
+        if prefix is not None:
+            parent,count=prefix
+            line+=f"_from_{parent['id'].split('_')[2]}_at_{count}"
+            channel=parent["sourceChannel"]
+            nodes=[dict(op,id=f"{line}_op_{i}") for i,op in enumerate(parent["ops"][:count],1)]
+        current=dict(id=line, name=label, sourceChannel=channel, ops=nodes)
+        graph["lines"].append(current)
         result = line
         for step in chain.steps:
             if not step.included or step.primary_position != 1:
                 raise ValueError("Save this merge selection as JSON")
             if step.branch is None:
-                if result in shared.values():
-                    raise ValueError("Save filters after a shared intermediate step as JSON")
                 if result != line:
                     raise ValueError("Save filters after a combination as JSON")
                 nodes.append(_node(step, f"{line}_op_{len(nodes)+1}"))
                 if step.node:
-                    shared[f"@node:{step.node}"]=result
+                    shared[f"@node:{step.node}"]=(current,len(nodes))
                 continue
             if step.name not in _MERGE:
                 raise ValueError(f"Save the {step.name} combination as JSON")
             if step.name == "avg" and result != line and graph["combiners"][-1]["op"] == "AVG":
                 raise ValueError("Save consecutive averages as JSON to preserve equal weighting")
             if step.channel.startswith("@node:"):
-                if step.branch.steps:
-                    raise ValueError("Save a filtered shared reference as JSON")
-                right=shared[step.channel]
+                saved=shared[step.channel]
+                if isinstance(saved,tuple):
+                    parent,count=saved
+                    if not step.branch.steps and count==len(parent["ops"]):
+                        right=parent["id"]
+                    else:
+                        if any(s.branch is not None for s in step.branch.steps):
+                            raise ValueError("Save nested merges on a shared reference as JSON")
+                        right=visit(step.branch,channel,step.branch_name,saved)
+                else:
+                    if step.branch.steps:
+                        raise ValueError("Save filters after a shared combination as JSON")
+                    right=saved
             else:
                 other=channel
                 if step.channel!="@input":
@@ -300,6 +356,15 @@ def to_imagej(recipe):
                 body.append(f'run("Divide...", "value={len(merge["inputs"])} stack");')
         body.append(f'selectImage({graph["output"]});')
     return "\n".join(body)+"\n"
+
+
+def save_with_status(recipe,path):
+    """Save once and explain how Fiji represents a shared part of a filter line."""
+    recipe.save(path)
+    if Path(path).suffix.lower()==".ijm":
+        if any("_from_" in line["id"] for line in _graph(recipe)["lines"]):
+            return "Saved. Fiji edits repeated filters independently. Use JSON to keep live links."
+    return "Saved "+Path(path).name
 
 
 def save_dialog(parent):

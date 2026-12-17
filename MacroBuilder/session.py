@@ -340,7 +340,7 @@ class Session(W.QWidget,ImageSelection):
         self.save(True)
 
     def save(self,batch=False):
-        from .imagej import save_dialog
+        from .imagej import save_dialog,save_with_status
         path=(W.QFileDialog.getSaveFileName(self,"Save new macro","batch.py","Python (*.py)")[0]
               if batch else save_dialog(self))
         if not path:
@@ -352,8 +352,8 @@ class Session(W.QWidget,ImageSelection):
                 with Path(path).open("x",encoding="utf8") as stream:
                     stream.write(batch_program(self.recipe))
             else:
-                self.recipe.save(path)
+                status=save_with_status(self.recipe,path)
                 self.history(path)
-            self.status.setText("Saved "+Path(path).name)
+            self.status.setText("Saved "+Path(path).name if batch else status)
         except Exception as exc:
             self.status.setText(str(exc))

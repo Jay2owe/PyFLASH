@@ -374,11 +374,11 @@ class Variations(W.QDialog):
 
     def save(self):
         if self.grid.currentRow()>=0:
-            from .imagej import save_dialog
+            from .imagej import save_dialog,save_with_status
             path=save_dialog(self)
             if path:
                 try:
-                    self.variants[self.grid.currentRow()].save(path)
+                    self.info.setText(save_with_status(self.variants[self.grid.currentRow()],path))
                 except Exception as exc:
                     self.info.setText(str(exc))
 

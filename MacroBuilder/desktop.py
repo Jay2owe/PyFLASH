@@ -104,6 +104,7 @@ class Studio(W.QWidget,ImageSelection):
         self.timer.timeout.connect(self.process)
         self.editor.changed.connect(lambda:self.timer.start(100))
         self.editor.error.connect(self.status.setText)
+        self.editor.saved.connect(self.status.setText)
         self.editor.canvas.pointChanged.connect(lambda:self.timer.start(100) if self.prefix.isChecked() else None)
         self.editor.canvas.previewRequested.connect(lambda:self.preview(True))
         shortcut=getattr(G,"QShortcut",None) or W.QShortcut

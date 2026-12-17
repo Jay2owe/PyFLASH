@@ -77,6 +77,7 @@ def fiji_commands():
 class MacroEditor(W.QWidget):
     changed=QtCore.Signal()
     error=QtCore.Signal(str)
+    saved=QtCore.Signal(str)
 
     def __init__(self, *, split=False):
         super().__init__()
@@ -525,6 +526,7 @@ class MacroEditor(W.QWidget):
         layout.addWidget(scroll)
         status=note("")
         editor.error.connect(status.setText)
+        editor.saved.connect(status.setText)
         layout.addWidget(status)
         layout.addWidget(row(button("OK",dialog.accept,True),button("Cancel",dialog.reject)))
         dialog.resize(400,630)
@@ -542,11 +544,11 @@ class MacroEditor(W.QWidget):
                 self.error.emit(str(exc))
 
     def save(self):
-        from .imagej import save_dialog
+        from .imagej import save_dialog,save_with_status
         path=save_dialog(self)
         if path:
             try:
-                self.recipe.save(path)
+                self.saved.emit(save_with_status(self.recipe,path))
             except Exception as exc:
                 self.error.emit(str(exc))
 

@@ -208,6 +208,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.editor.setObjectName("editor")
         self.editor.changed.connect(self.invalidate)
         self.editor.error.connect(self.fail)
+        if hasattr(self.editor,'saved'):
+            self.editor.saved.connect(self.message)
         self.editor.layout().insertWidget(1,button("Open Filter Builder...",self.filter_builder))
         self.editor.layout().insertWidget(self.editor.layout().count()-1,button("Export processed TIFFs",self.process_images))
         self.add_page(self.editor)
