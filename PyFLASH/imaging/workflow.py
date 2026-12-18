@@ -201,8 +201,11 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
     if inputs:
         from .object_comparison import object_field
         fields=[object_field(f,inputs) for f in fields]
+    from .execution import active, report
+    session=active.get()
     tables,rows,results,records=[],[],{},[]
-    for f in fields:
+    for index,f in enumerate(fields):
+        report(f"Measuring {f.image} ({index+1} of {len(fields)})",index,len(fields))
         raw=f.channels[signal]
         mask=f.roi
         from .region_filter import split_region,retain_centers
@@ -211,13 +214,18 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
             lab = f.labels if crop is None else np.where(crop,f.labels,0)
             result = segmentation.measure_objects(lab,raw,spacing_um=f.spacing_um)
         else:
-            im=macro.run(f.channels[detection],channels=f.channels)
+            im=(session.cache.filtered(macro,f.channels,detection) if session else
+                macro.run(f.channels[detection],channels=f.channels))
             if crop is not None:
                 im=np.where(crop,im,0)
             if method in segmentation.MODELS:
                 filters.update(model_inputs(f,detection,model_options),roi=mask)
-            result=segmentation.segment(im,method=method,spacing_um=f.spacing_um,
-                                        intensity=raw,**filters)
+            if session:
+                report(f"Detecting objects in {f.image}",index,len(fields))
+                result=session.cache.segment(segmentation,im,method,f.spacing_um,raw,filters)
+            else:
+                result=segmentation.segment(im,method=method,spacing_um=f.spacing_um,
+                                            intensity=raw,**filters)
         if model_options and "companion_channel" in model_options:
             result.settings.update(companion_channel=model_options["companion_channel"],
                                    companion_filter=model_options.get("companion_filter","Raw"))
@@ -237,6 +245,7 @@ def run_pipeline(fields, *, detection="Nuclei", signal="Signal", threshold=None,
                          ForegroundFraction=float((result.mask if mask is None else result.mask[mask]).sum()/values.size),
                          LabelFile=f"labels-{len(rows)+1:04}.tif"))
         records.append(dict(**identity,Frame=f.frame,shape=list(raw.shape),segmentation=result.settings))
+    report("Combining measurements",len(fields),len(fields))
     field_table=pd.DataFrame(rows)
     subject_keys=["Condition","AnimalName"]+(["Region"] if by_region else [])
     summary=field_table.groupby(subject_keys,sort=False,as_index=False).agg(

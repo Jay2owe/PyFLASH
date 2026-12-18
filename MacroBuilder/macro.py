@@ -161,6 +161,10 @@ class Macro:
             raise ValueError("Select a valid step")
         return chain._run(image, channels, path[-1]+1, shared)
 
+    def __deepcopy__(self,memo):
+        # A recipe is immutable and its parameter maps are read-only.
+        return self
+
     def _run(self,image,channels,until,shared):
         result = _array(image).copy()
         if until is not None and (type(until) is not int or not 0 <= until <= len(self.steps)):
@@ -168,7 +172,9 @@ class Macro:
         average_count=1
         deferred = None
         remaining = 0
+        from .progress import report
         for i, step in enumerate(self.steps[:until],1):
+            report(step.name,i-1,len(self.steps[:until]))
             if not step.included:
                 continue
             if step.branch is None or step.name!="avg":

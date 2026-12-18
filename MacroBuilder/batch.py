@@ -31,7 +31,9 @@ def run_pipeline(source,recipe,*,channels=None,output=None,until=None,progress=N
     if not sources:
         raise ValueError("Supply an image")
     result={}
+    from .progress import report
     for name,raw in sources.items():
+        report("Processing "+name,len(result),len(sources))
         if not isinstance(name,str) or not name or Path(name).name!=name or "/" in name or "\\" in name or ":" in name:
             raise ValueError("Use simple image names")
         mapping=(channels or {}).get(name,{}) if batch else (channels or {})
@@ -44,9 +46,11 @@ def run_pipeline(source,recipe,*,channels=None,output=None,until=None,progress=N
             folder=Path(temp)/"processed"
             folder.mkdir()
             for i,(name,data) in enumerate(result.items(),1):
+                report("Writing "+name,i-1,len(result))
                 tifffile.imwrite(folder/f"{i:04}-{name}.tif",data.astype(np.uint8) if data.dtype.kind=="b" else data,
                                  photometric="minisblack",metadata={"axes":"ZYX"[-data.ndim:]})
             recipe.save(folder/"recipe.json")
             (folder/"recipe.py").write_text(recipe.to_python(),encoding="utf8")
+            report("Finishing export",len(result),len(result))
             folder.rename(output)
     return result if batch else result["image"]

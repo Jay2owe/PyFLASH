@@ -3,6 +3,7 @@ from pathlib import Path
 from qtpy import QtWidgets as W, QtCore as C, QtGui as G
 from . import demo_data, read_image, run_pipeline, Macro
 from .editor import MacroEditor, button, row, note
+from .operation import perform
 from .display import DisplayDialog, LargeView, paint_image, read_luts
 from .image_selection import ImageSelection, FILTER
 
@@ -102,8 +103,20 @@ class Studio(W.QWidget,ImageSelection):
         self.timer=C.QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.process)
+        self.draft_timer=C.QTimer(self)
+        self.draft_timer.setSingleShot(True)
+        self.draft_timer.timeout.connect(self.preview_draft)
+        self.editor.draft_changed.connect(self.schedule_trial)
+        self.editor.command.currentIndexChanged.connect(self.clear_trial)
+        self.editor.canvas.pointChanged.connect(self.clear_trial)
+        self.editor.recover_groups=self.recover_groups
+        self.draft_path=None
+        self.editor.changed.connect(self.save_recovery)
+        self.help_key=(getattr(G,"QShortcut",None) or W.QShortcut)(G.QKeySequence("F1"),self)
+        self.help_key.activated.connect(self.builder_help)
+        self.editor.changed.connect(self.draft_timer.stop)
         self.editor.changed.connect(lambda:self.timer.start(100))
-        self.editor.error.connect(self.status.setText)
+        self.editor.error.connect(self.editor_error)
         self.editor.saved.connect(self.status.setText)
         self.editor.canvas.pointChanged.connect(lambda:self.timer.start(100) if self.prefix.isChecked() else None)
         self.editor.canvas.previewRequested.connect(lambda:self.preview(True))
@@ -117,6 +130,46 @@ class Studio(W.QWidget,ImageSelection):
         self.slice.valueChanged.connect(self.draw)
         self.editor.set_recipe(Macro().gaussian(sigma=1).threshold(value=65),reset=True)
         self.load(image)
+
+    def save_recovery(self):
+        from uuid import uuid4
+        from .groups import library
+        if not self.editor.history and not self.editor.future:
+            return
+        try:
+            folder=library().parent/"Recovery"
+            folder.mkdir(parents=True,exist_ok=True)
+            path=folder/(uuid4().hex+".json")
+            self.editor.recipe.save(path)
+            if self.draft_path:
+                self.draft_path.unlink(missing_ok=True)
+            self.draft_path=path
+        except (OSError,ValueError) as exc:
+            self.status.setText(f"Recovery unavailable. {exc}")
+
+    def recover_groups(self,menu):
+        from datetime import datetime
+        from .groups import library
+        drafts=menu.addMenu("Recover recipe")
+        for path in (library().parent/"Recovery").glob("*.json"):
+            if path!=self.draft_path:
+                stamp=datetime.fromtimestamp(path.stat().st_mtime).strftime("%d %b %H:%M:%S")
+                item=drafts.addAction(stamp)
+                item.triggered.connect(lambda checked=False,p=path:self.recover_recipe(p))
+        if not drafts.actions():
+            drafts.addAction("No interrupted recipes").setEnabled(False)
+
+    def recover_recipe(self,path):
+        try:
+            self.editor.set_recipe(Macro.load(path))
+        except (OSError,ValueError) as exc:
+            self.status.setText(str(exc))
+
+    def closeEvent(self,event):
+        if self.draft_path:
+            self.draft_path.unlink(missing_ok=True)
+            self.draft_path=None
+        super().closeEvent(event)
 
     def builder_help(self):
         W.QMessageBox.information(self,"Filter Builder",
@@ -263,17 +316,51 @@ class Studio(W.QWidget,ImageSelection):
         self.limits.show()
         self.limits.raise_()
 
+    def editor_error(self,text):
+        self.timer.stop()
+        self.draft_timer.stop()
+        self.status.setText(text)
+
+    def schedule_trial(self):
+        self.timer.stop()
+        self.draft_timer.start(150)
+
+    def clear_trial(self,*_):
+        self.draft_timer.stop()
+        if getattr(self,"trial",False):
+            self.timer.start(0)
+
+    def evaluate(self,fn):
+        if self.input.nbytes>4*1024**2:
+            return perform(self,"Preview filters",fn)
+        return fn()
+
+    def preview_draft(self):
+        if not hasattr(self,"input"):
+            return
+        try:
+            draft=self.editor.draft_recipe()
+            self.timer.stop()
+            self.output=self.evaluate(lambda:draft.run(self.input,channels=self.channels))
+            self.trial=True
+            self.status.setText("Trial preview · choose Add step or Replace selected to keep it. Exports use saved steps.")
+            self.draw()
+        except Exception as exc:
+            self.status.setText(str(exc))
+
     def process(self,*_):
+        self.trial=False
+        self.draft_timer.stop()
         try:
             self.timer.stop()
             recipe=self.editor.recipe
             if self.prefix.isChecked():
                 path=self.editor.canvas.key
-                self.output=recipe.preview(self.input,path,channels=self.channels)
+                self.output=self.evaluate(lambda:recipe.preview(self.input,path,channels=self.channels))
                 point=".".join(str(i+1) if i>=0 else "input" for i in path)
                 title=f"Preview to {point}"
             else:
-                self.output=recipe.run(self.input,channels=self.channels)
+                self.output=self.evaluate(lambda:recipe.run(self.input,channels=self.channels))
                 title=f"Full filter   \u00b7   {len(recipe.steps)} steps"
             self.status.setText(f"{title}   \u00b7   {self.output.dtype}   \u00b7   Range {self.output.min():.4g} to {self.output.max():.4g}\nDisplay limits affect previews only. Export runs every step.")
         except Exception as exc:
@@ -323,7 +410,8 @@ class Studio(W.QWidget,ImageSelection):
             try:
                 if not name.strip() or name in (".","..") or Path(name).name!=name:
                     raise ValueError("Enter a new folder name")
-                run_pipeline(source,self.editor.recipe,channels=channels,output=Path(folder)/name)
+                recipe=self.editor.recipe
+                perform(self,"Export processed images",lambda:run_pipeline(source,recipe,channels=channels,output=Path(folder)/name))
                 self.status.setText(f"Saved TIFFs and both recipes in {name}")
             except Exception as exc:
                 self.status.setText(str(exc))

@@ -1,6 +1,6 @@
 # ObjectSegmentation agent guide
 
-Package version: `0.1.1`
+Package version: `0.1.2rc1`
 
 Read-only usage guide generated from the package's public context module.
 

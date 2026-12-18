@@ -140,12 +140,89 @@ class ModelOptions(W.QWidget):
             for key in ("low","high"):
                 self.params[key].setEnabled(not self.folder.text())
         self.form.addRow(self.gpu)
-        self.form.addRow(note("First use downloads the selected weights. Review predictions before measuring."))
+        self.model_note=note("")
+        self.form.insertRow(1,self.model_note)
+        self.check_device=button("Check hardware",self.probe_hardware)
+        self.form.insertRow(2,self.check_device)
+        self.selector.currentTextChanged.connect(self.describe_model)
+        self.selector.currentTextChanged.connect(lambda *_:self.check_device.setText("Check hardware"))
+        if method=="stardist_3d":
+            self.folder.textChanged.connect(self.describe_model)
+        self.describe_model()
         self.ensurePolished()
         self.form.invalidate()
         self.form.activate()
         self.sync_height()
         C.QTimer.singleShot(0,self.sync_height)
+
+    def describe_model(self,*_):
+        from ObjectSegmentation.models import weight_file
+        if self.method not in MODELS or not hasattr(self,"model_note"):
+            return
+        name=self.selector.currentText()
+        custom=self.method=="stardist_3d" and self.folder.text()
+        target=weight_file(self.method,name)
+        state=("Local model folder" if custom else
+               f"Weights on disk ({target.stat().st_size/1024**2:.1f} MiB)." if target else
+               "Weights not found locally. First use may download them.")
+        guidance={"stardist_2d":"One plane of fluorescent nuclei.",
+                  "stardist_trackmate":"Detect nuclei per plane, then link through depth.",
+                  "stardist_3d":"Detect whole nuclei in a 3D volume.",
+                  "cellpose":"Segment nuclei." if name=="nuclei" else "Segment cells with optional companion signal."}
+        extra=""
+        if getattr(self,"field_source",None):
+            try:
+                image=next(iter(self.field_source().channels.values()))
+                # Float input and an int32 label volume. No assumption about the network.
+                size=image.size*8/1024**2
+                extra=f" Input and label estimate {size:.2f} MiB, plus model and working memory."
+            except (IndexError,StopIteration):
+                pass
+        self.model_note.setText(guidance[self.method]+" "+state+extra)
+        self.sync_height()
+
+    def probe_hardware(self):
+        import os,sys,subprocess
+        from ObjectSegmentation.models import model_runtime
+        method=self.method
+        name=self.selector.currentText()
+        python,_=model_runtime(dict(method=method,model=name))
+        probe=("import torch; print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU only')"
+               if method=="cellpose" else
+               "import tensorflow as tf; print(', '.join(d.name for d in tf.config.list_physical_devices('GPU')) or 'CPU only')")
+        self.check_device.setEnabled(False)
+        self.check_device.setText("Checking model runtime…")
+        try:
+            process=subprocess.Popen([python or sys.executable,"-I","-c",probe],
+                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,
+                env=dict(os.environ,OMP_NUM_THREADS="1",TF_NUM_INTRAOP_THREADS="1",TF_NUM_INTEROP_THREADS="1"),
+                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        except OSError as exc:
+            self.check_device.setText("Runtime unavailable")
+            self.check_device.setToolTip(str(exc))
+            self.check_device.setEnabled(True)
+            return
+        timer=C.QTimer(self)
+        button_ref=self.check_device
+        import time
+        deadline=time.monotonic()+45
+        def poll():
+            if process.poll() is None:
+                if time.monotonic()>deadline:
+                    process.kill()
+                return
+            timer.stop()
+            timer.deleteLater()
+            output=process.stdout.read().strip()
+            process.stdout.close()
+            if self.method==method and self.check_device is button_ref:
+                button_ref.setEnabled(True)
+                if name==self.selector.currentText():
+                    button_ref.setText(output.splitlines()[-1] if output and not process.returncode else "Check model installation")
+                button_ref.setToolTip("Hardware visible to the selected model runtime. Click to check again.")
+                self.sync_height()
+        timer.timeout.connect(poll)
+        timer.start(150)
 
     def refresh_channels(self,*_):
         if self.method!="cellpose":
@@ -240,22 +317,44 @@ class ModelOptions(W.QWidget):
 
 
 def measure_project(parent,project):
-    if project.settings.get("method") not in MODELS:
-        return project.run()
-    dialog=W.QProgressDialog("Loading the model and measuring images…",None,0,0,parent)
+    from threading import Event
+    from .execution import Execution,StageCache
+    stop=Event()
+    cache=getattr(parent,"stage_cache",None)
+    session=Execution(cache if cache is not None else StageCache(),stop)
+    dialog=W.QProgressDialog("Preparing images","Stop",0,0,parent)
     dialog.setWindowTitle("PyFLASH Imaging")
     dialog.setWindowModality(C.Qt.ApplicationModal)
-    dialog.setMinimumDuration(0)
-    dialog.show()
+    dialog.setAutoClose(False)
+    dialog.setAutoReset(False)
+    dialog.setMinimumDuration(350)
+    dialog.canceled.connect(stop.set)
+    dialog.setValue(0)
     loop=C.QEventLoop()
     timer=C.QTimer()
     try:
         with ThreadPoolExecutor(max_workers=1) as executor:
-            job=executor.submit(project.run)
-            timer.timeout.connect(lambda:loop.quit() if job.done() else None)
-            timer.start(80)
+            job=executor.submit(session.run,project)
+            def update():
+                if job.done():
+                    loop.quit()
+                    return
+                label,done,total=session.progress
+                if stop.is_set():
+                    dialog.setLabelText("Stopping after the current operation…")
+                    dialog.setCancelButton(None)
+                    dialog.show()
+                else:
+                    dialog.setLabelText(label)
+                    dialog.setRange(0,total)
+                    dialog.setValue(done)
+            timer.timeout.connect(update)
+            timer.start(40)
             loop.exec()
-            return job.result()
+            result=job.result()
+            session.update("Complete")
+            return result
     finally:
         timer.stop()
-        dialog.close()
+        dialog.reset()
+        dialog.deleteLater()

@@ -48,6 +48,13 @@ def test_click_export(embedded, tmp_path):
         host.goto(4)
         app.processEvents()
         button = next(b for b in host.findChildren(QPushButton) if "Open FigurePanelBuilder" in b.text())
+        from PySide6.QtCore import QTimer
+        def choose():
+            d=host.figure_choice
+            d.name.setText("Test figure")
+            confirm=next(b for b in d.findChildren(QPushButton) if b.text()=="Assign conditions")
+            QTest.mouseClick(confirm,Qt.LeftButton)
+        QTimer.singleShot(50,choose)
         click(button)
         windows = [w for w in app.topLevelWidgets() if isinstance(w, Window) and w.isVisible()]
         assert windows, host.status.text()
@@ -71,10 +78,9 @@ def test_click_export(embedded, tmp_path):
         assert w.result is not None, w.status.text()
         click(w.next)
         table = w.channels
-        pos = table.visualItemRect(table.item(0, 0)).center()
-        QTest.mouseClick(table.viewport(), Qt.LeftButton, pos=pos)
-        QTest.mouseDClick(table.viewport(), Qt.LeftButton, pos=pos)
-        edit = app.focusWidget()
+        ready()
+        edit = table.cellWidget(0,0)
+        click(edit)
         QTest.keyClick(edit, Qt.Key_A, Qt.ControlModifier)
         QTest.keyClicks(edit, "Edited")
         QTest.keyClick(edit, Qt.Key_Return)
@@ -89,11 +95,10 @@ def test_click_export(embedded, tmp_path):
         assert len(w.result.selected) == 2, w.status.text()
         QTest.keyClick(w.mode, Qt.Key_Down)
         ready()
-        assert w.picks.isEnabled()
+        assert w.grid.isVisible()
         previous = list(w.result.selected)
-        w.picks.setFocus()
-        QTest.keyClick(w.picks, Qt.Key_Home, Qt.ControlModifier)
-        QTest.keyClick(w.picks, Qt.Key_Space)
+        pos=w.grid.visualItemRect(w.grid.item(0,0)).center()
+        QTest.mouseClick(w.grid.viewport(),Qt.LeftButton,pos=pos)
         ready()
         assert w.result.selected != previous
         shot("selection")
@@ -108,15 +113,25 @@ def test_click_export(embedded, tmp_path):
         folder = tmp_path / "figure"
         w.destination.selectAll()
         QTest.keyClicks(w.destination, str(folder))
-        click(w.next)
+        click(w.build_button)
         ready()
         shot("export")
+        folder=Path(w.output_path)
         assert (folder / "figure.png").is_file(), w.status.text()
         settings = json.loads((folder / "settings.json").read_text())
         assert "Edited" in str(settings) and "17" in str(settings), settings
-        click(w.next)
+        original=(folder/"settings.json").read_bytes()
+        from PySide6.QtWidgets import QMessageBox
+        from PySide6.QtCore import QTimer
+        def approve_new_copy():
+            prompt=app.activeModalWidget()
+            if isinstance(prompt,QMessageBox):
+                QTest.mouseClick(prompt.button(QMessageBox.Ok),Qt.LeftButton)
+        QTimer.singleShot(50,approve_new_copy)
+        click(w.build_button)
         ready()
-        assert "new output" in w.status.text()
+        assert Path(w.output_path)!=folder
+        assert (folder/"settings.json").read_bytes()==original
     finally:
         ready()
         w.close()
@@ -146,16 +161,26 @@ def test_load_and_switch(folder, tmp_path, monkeypatch):
     try:
         w.resize(895, 615)
         wait(lambda: not w.job and w.result is not None, w.status.text)
-        name = "Open folder" if folder else "Open TIFF"
-        click(next(b for b in w.findChildren(QPushButton) if b.text() == name))
+        name = "Browse" if folder else "Open image"
+        click(next(b for b in w.findChildren(QPushButton) if b.text() == name and b.isVisible()))
         wait(lambda: not w.job and not w.debounce.isActive(), w.status.text)
         assert w.result and len(w.result.images) == (2 if folder else 1), w.status.text()
         assert w.meta.item(0, 0).text().startswith("Sample_")
         assert len(w.result.ranges) == 2
-        for i, target in [(3,w.rows), (1,w.channels), (2,w.picks), (4,w.destination), (0,w.meta)]:
+        for i, target in [(3,w.gap), (1,w.channels), (2,w.grid), (4,w.destination), (0,w.meta)]:
             click(w.steps[i])
-            QTest.qWait(60)
+            wait(lambda: not w.job and not w.debounce.isActive(), w.status.text)
             assert w.pages.currentIndex() == i and target.isVisible()
+            assert w.displayed_page==i,w.status.text()
+            if i==2:
+                assert w.grid.rowCount()>0 and w.grid.cellWidget(0,1).isVisible()
+            elif i==4:
+                assert w.proof.isVisible() and not w.proof.pixmap().isNull()
+            else:
+                if i in (0,1) and not w.inspect.isChecked():
+                    click(w.inspect)
+                    wait(lambda: not w.job and not w.debounce.isActive(), w.status.text)
+                assert w.preview.isVisible() and w.preview.scene().items()
             assert sum(s.isChecked() for s in w.steps) == 1
             assert all(w.pages.widget(j).isVisible() == (j == i) for j in range(5))
             if os.getenv("IMAGING_CAPTURE"):

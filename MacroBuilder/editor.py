@@ -74,8 +74,12 @@ def fiji_commands():
         return {}
 
 
-class MacroEditor(W.QWidget):
+from .groups import Groups
+
+
+class MacroEditor(Groups,W.QWidget):
     changed=QtCore.Signal()
+    draft_changed=QtCore.Signal()
     error=QtCore.Signal(str)
     saved=QtCore.Signal(str)
 
@@ -176,7 +180,12 @@ class MacroEditor(W.QWidget):
             layout.addWidget(row(button("+ Add parallel branch",self.canvas.parallel),
                                  button("Edit graph...",self.graph)))
         layout.addWidget(self.combine)
-        layout.addWidget(row(button("Load",self.load),button("Save",self.save),button("Python",self.code)))
+        self.setup_groups(layout)
+        from qtpy import QtGui
+        shortcut=getattr(QtGui,"QShortcut",None) or W.QShortcut
+        self.search_key=shortcut(QtGui.QKeySequence("Ctrl+F"),self)
+        self.search_key.setContext(QtCore.Qt.WidgetWithChildrenShortcut)
+        self.search_key.activated.connect(self.search.setFocus)
         if not split:
             layout.addStretch()
         self.refresh()
@@ -200,9 +209,13 @@ class MacroEditor(W.QWidget):
         commands=list(COMMANDS.values())
         if hasattr(self,"catalog"):
             commands.sort(key=lambda c:self.category.findText(c.category))
+        if term:
+            # Keep exact operation names ahead of incidental matches in descriptions.
+            commands.sort(key=lambda c:(term not in (c.title.casefold(),c.name.casefold()),
+                                        term not in (c.title+" "+c.name).casefold()))
         previous=None
         for cmd in commands:
-            if (not term and self.category.currentText() in ("All filters",cmd.category)) or (term and term in (cmd.title+" "+cmd.name+" "+cmd.category).casefold()):
+            if (not term and self.category.currentText() in ("All filters",cmd.category)) or (term and all(word in (cmd.title+" "+cmd.name+" "+cmd.category+" "+cmd.help).casefold() for word in term.split())):
                 self.command.addItem(cmd.title,cmd.name)
                 if hasattr(self,"catalog"):
                     index=self.catalog.count()
@@ -351,6 +364,25 @@ class MacroEditor(W.QWidget):
         if cmd.name=="auto_local_threshold":
             self.inputs["method"].currentTextChanged.connect(self.local_parameters)
             self.local_parameters(self.inputs["method"].currentText())
+
+        for field in self.inputs.values():
+            signal=(field.currentTextChanged if isinstance(field,W.QComboBox) else
+                    field.toggled if isinstance(field,W.QCheckBox) else field.valueChanged)
+            signal.connect(lambda *_:self.draft_changed.emit())
+
+    def draft_recipe(self):
+        """Test the current controls at the selected step without changing history."""
+        from .canvas import _chain
+        doc=self.recipe.to_dict()
+        key=self.canvas.key if self.canvas is not None else (self.steps.currentRow(),)
+        steps=_chain(doc,key[:-1])
+        step=Macro().then(self.command.currentData(),**self.pixel_values()).to_dict()["steps"][0]
+        i=key[-1]
+        if 0<=i<len(steps) and steps[i].get("command")==step["command"]:
+            steps[i].update(step)
+        else:
+            steps.append(step)
+        return Macro.from_dict(doc)
 
     def local_parameters(self,method):
         labels={"Bernsen":["Contrast"],"Mean":["Offset"],"Median":["Offset"],
@@ -502,7 +534,7 @@ class MacroEditor(W.QWidget):
                 if path.lower().endswith(".ijm"):
                     from pathlib import Path
                     self.set_recipe(Macro.from_imagej(Path(path).read_text(encoding="utf-8-sig")))
-                    self.error.emit("Translated to native filters. Check the whole-stack output before measuring.")
+                    self.saved.emit("Translated to native filters. Check the whole-stack output before measuring.")
                 else:
                     self.set_recipe(Macro.load(path))
             except Exception as exc:

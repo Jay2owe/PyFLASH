@@ -1,5 +1,6 @@
 """Guided PyFLASH imaging workspace."""
 from dataclasses import replace
+from concurrent.futures import CancelledError
 from pathlib import Path
 from functools import partial
 import sys
@@ -60,6 +61,9 @@ def _map_points(seg,suffix,z):
 
 class Canvas(W.QGraphicsView):
     clicked=Q.Signal(int,int)
+    preview_box=Q.Signal(object)
+    box_enabled=False
+    anchor=None
 
     def __init__(self):
         super().__init__()
@@ -112,10 +116,31 @@ class Canvas(W.QGraphicsView):
             self.zoom=new
 
     def mousePressEvent(self,event):
+        if self.box_enabled and event.button()==Q.Qt.LeftButton and event.modifiers() & Q.Qt.ShiftModifier:
+            self.anchor=event.pos()
+            self.band=W.QRubberBand(W.QRubberBand.Rectangle,self.viewport())
+            self.band.setGeometry(Q.QRect(self.anchor,Q.QSize()))
+            self.band.show()
+            return
         self.down=event.pos()
         super().mousePressEvent(event)
 
+    def mouseMoveEvent(self,event):
+        if self.anchor is not None:
+            self.band.setGeometry(Q.QRect(self.anchor,event.pos()).normalized())
+            return
+        super().mouseMoveEvent(event)
+
     def mouseReleaseEvent(self,event):
+        if self.anchor is not None:
+            rect=Q.QRect(self.anchor,event.pos()).normalized()
+            self.anchor=None
+            self.band.hide()
+            self.band.deleteLater()
+            bounds=self.mapToScene(rect).boundingRect().intersected(self.sceneRect()).toAlignedRect()
+            if bounds.width()>=2 and bounds.height()>=2:
+                self.preview_box.emit((bounds.x(),bounds.y(),bounds.right()+1,bounds.bottom()+1))
+            return
         super().mouseReleaseEvent(event)
         if event.button()==Q.Qt.LeftButton and self.down is not None and (event.pos()-self.down).manhattanLength()<4:
             p=self.mapToScene(event.pos())
@@ -139,7 +164,10 @@ def _scaled(a):
 from .tasks import Tasks
 
 
-class Workspace(Tasks,W.QMainWindow):
+from .workspace_edits import WorkspaceEdits
+
+
+class Workspace(WorkspaceEdits,Tasks,W.QMainWindow):
     stages=("Images","Macro Builder","Objects","Review","Results")
 
     def __init__(self):
@@ -148,6 +176,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.resize(1200,790)
         self.setMinimumSize(790,550)
         self.setStyleSheet(STYLE)
+        from .execution import StageCache
+        self.stage_cache=StageCache()
         self.preview_result=None
         self.busy=True
         self.stage=0
@@ -160,7 +190,9 @@ class Workspace(Tasks,W.QMainWindow):
         self.aggregation=None
         self.latest_stats=None
         self.selected_landmarks=[]
+        self.review_cache=None
         self.run_result=None
+        self.trial_image=None
         self.processed=None
         self.excluded={}
         root=W.QWidget()
@@ -178,6 +210,7 @@ class Workspace(Tasks,W.QMainWindow):
             bar.addWidget(w)
         bar.addStretch()
         self.save_button=button("Save project",self.save)
+        self.setup_edits(bar)
         bar.addWidget(button("Open project",self.open_project))
         bar.addWidget(self.save_button)
         outer.addLayout(bar)
@@ -193,6 +226,7 @@ class Workspace(Tasks,W.QMainWindow):
             nav.addWidget(w,1)
             self.nav.append(w)
         outer.addLayout(nav)
+        outer.addWidget(self.progress_line)
         main=W.QHBoxLayout()
         outer.addLayout(main,1)
         left=self.preview_panel=W.QFrame()
@@ -207,6 +241,8 @@ class Workspace(Tasks,W.QMainWindow):
         self.view.currentIndexChanged.connect(self.render)
         self.canvas=Canvas()
         self.canvas.clicked.connect(self.draw_point)
+        self.canvas.preview_box.connect(self.set_preview_box)
+        self.preview_bounds=None
         preview.addWidget(row(self.field,self.view,button("Fit",self.canvas.fit)))
         self.region_view=combo([])
         self.region_view.setAccessibleName("Measured region")
@@ -243,6 +279,14 @@ class Workspace(Tasks,W.QMainWindow):
         bar.insertWidget(1,self.pipeline_button)
         self.editor=MacroEditor()
         self.editor.setObjectName("editor")
+        self.trial_timer=Q.QTimer(self)
+        self.trial_timer.setSingleShot(True)
+        self.trial_timer.timeout.connect(self.preview_trial)
+        self.editor.draft_changed.connect(lambda:self.trial_timer.start(200) if self.stage==1 and not self.busy else None)
+        self.editor.command.currentIndexChanged.connect(self.clear_trial)
+        if self.editor.canvas is not None:
+            self.editor.canvas.pointChanged.connect(self.clear_trial)
+        self.editor.changed.connect(self.trial_timer.stop)
         self.editor.changed.connect(self.invalidate)
         self.editor.error.connect(self.fail)
         if hasattr(self.editor,'saved'):
@@ -260,7 +304,7 @@ class Workspace(Tasks,W.QMainWindow):
         self.back=button("Back",lambda:self.goto(self.next_stage(self.stage,-1)))
         self.next=button("Continue",self.advance,True)
         bottom.addWidget(self.back)
-        bottom.addWidget(button("Cancel",self.close))
+        bottom.addWidget(button("Close",self.close))
         bottom.addWidget(self.next)
         outer.addLayout(bottom)
         self.load_demo()
@@ -335,12 +379,16 @@ class Workspace(Tasks,W.QMainWindow):
         actions.setContentsMargins(0,0,0,0)
         self.count=heading("")
         actions.addWidget(self.count)
+        self.preview_area=button("Shift + drag on image to preview an area",lambda:self.set_preview_box(None))
+        self.preview_area.setToolTip("Test settings on a rectangle across all slices. Measure all fields uses the original regions.")
+        actions.addWidget(self.preview_area)
         actions.addWidget(row(self.preview_button,self.calculate))
         self.preview_button.setToolTip("Count objects in this field before measuring the full set.")
         layout=self.section("Object segmentation","",footer)
         layout.setSpacing(5)
         self.method=combo(["3D Objects Counter+","Otsu","Li","Yen","Triangle","IsoData","Saved labels","Watershed",*TITLES])
         self.model_settings=ModelOptions(self.detection)
+        self.model_settings.field_source=self.current
         self.model_settings.changed.connect(self.invalidate)
         self.method.currentIndexChanged.connect(lambda i:self.model_settings.configure(self.methods[i]))
         self.method.currentIndexChanged.connect(self.invalidate)
@@ -353,6 +401,9 @@ class Workspace(Tasks,W.QMainWindow):
         self.threshold_slider.setAccessibleName("Threshold")
         self.threshold.setAccessibleName("Threshold value")
         self.threshold_slider.valueChanged.connect(self.slide_threshold)
+        self.area_timer=Q.QTimer(self)
+        self.area_timer.setSingleShot(True)
+        self.area_timer.timeout.connect(self.refresh_area)
         self.threshold.valueChanged.connect(self.invalidate)
         self.cutoff=row(W.QLabel("Threshold"),self.threshold_slider,self.threshold)
         layout.addWidget(self.cutoff)
@@ -427,18 +478,55 @@ class Workspace(Tasks,W.QMainWindow):
                 self.advanced.pop("extended",None)
             self.invalidate()
 
+    def refresh_area(self):
+        if self.stage==2 and self.preview_bounds and not self.busy and self.method.currentIndex() in (0,7):
+            self.preview_field()
+
+    def set_preview_box(self,bounds):
+        self.preview_bounds=bounds
+        self.preview_result=None
+        self.preview_area.setText("Clear preview area" if bounds else "Shift + drag on image to preview an area")
+        if bounds:
+            self.preview_field()
+        else:
+            self.render()
+
     def preview_field(self):
+        self.area_timer.stop()
         try:
             project=self.project()
             field=self.object_preview(project.scoped_fields()[self.field.currentIndex()])
+            bounds=self.preview_bounds
+            if bounds:
+                x,y,r,b=bounds
+                cut=(...,slice(y,b),slice(x,r))
+                shape=next(iter(field.channels.values())).shape
+                field=replace(field,channels={k:a[cut] for k,a in field.channels.items()},
+                              roi=field.roi[cut] if field.roi is not None else None,
+                              labels=field.labels[cut] if field.labels is not None else None)
             opts=dict(project.settings)
             extended=(opts.pop("measurements",None) or {}).get("extended")
             if extended:
                 opts["measurements"]={"extended":extended}
-            self.preview_result=measure_project(self,Project([field],opts)).segmentation[field.key]
+            preview=measure_project(self,Project([field],opts)).segmentation[field.key]
+            if bounds:
+                labels=np.zeros(shape,dtype=preview.labels.dtype)
+                labels[cut]=preview.labels
+                table=preview.measurements.copy()
+                for column in ("X","XM"):
+                    if column in table:
+                        table[column]+=x
+                for column in ("Y","YM"):
+                    if column in table:
+                        table[column]+=y
+                preview=replace(preview,labels=labels,measurements=table)
+            self.preview_result=preview
             self.view.setCurrentText("Overlay")
             self.render()
-            self.count.setText(f"{self.preview_result.count} objects in this field")
+            scope="preview area" if bounds else "field"
+            n=self.preview_result.count
+            self.count.setText(f"{n} object{'s' if n!=1 else ''} in this {scope}")
+            self.workflow_status()
             self.message("Preview only. Measure all fields to review and export.")
         except Exception as exc:
             self.preview_result=None
@@ -513,7 +601,9 @@ class Workspace(Tasks,W.QMainWindow):
         layout.addWidget(self.table_help)
         self.table_name=combo(["Summary","Fields","Objects"])
         self.table_name.currentTextChanged.connect(self.show_table)
-        layout.addWidget(self.table_name)
+        self.linked_button=button("Inspect objects",self.inspect_objects)
+        self.linked_button.hide()
+        layout.addWidget(row(self.table_name,self.linked_button))
         from .result_table import ResultTable
         self.table=ResultTable()
         self.table.setMinimumHeight(165)
@@ -563,6 +653,11 @@ class Workspace(Tasks,W.QMainWindow):
             raise ValueError("Select up to four distinct raw channels, starting with the signal channel")
         self.busy=True
         self.pipeline.reset_recipes()
+        if not self.restoring:
+            self.history.clear()
+            self.cursor=-1
+            self.stale=False
+            self.discard_draft()
         self.fields=fields
         self.configuration=project.configuration
         self.source_selection=project.selection
@@ -578,7 +673,9 @@ class Workspace(Tasks,W.QMainWindow):
         self.setup_source=Path(root)/origin if root and Path(origin).name==origin else None
         self.origin.setText(origin)
         self.excluded={}
+        self.review_cache=None
         self.run_result=None
+        self.trial_image=None
         self.processed=None
         self.measured_regions={}
         self.region_row.hide()
@@ -642,12 +739,18 @@ class Workspace(Tasks,W.QMainWindow):
     def select_field(self,*_):
         if self.busy or not self.fields:
             return
+        self.trial_timer.stop()
+        self.area_timer.stop()
         self.select_region_view()
+        self.model_settings.describe_model()
+        self.preview_bounds=None
+        self.preview_area.setText("Shift + drag on image to preview an area")
         f=self.current()
         if self.editor.spacing!=f.spacing_um:
             self.editor.set_spacing(f.spacing_um)
         self.preview_result=None
         self.count.clear()
+        self.trial_image=None
         self.processed=None
         shape=next(iter(f.channels.values())).shape
         z=shape[0] if len(shape)==3 else 1
@@ -664,8 +767,11 @@ class Workspace(Tasks,W.QMainWindow):
     def invalidate(self,*_):
         if self.busy:
             return
+        self.stale=self.stale or self.run_result is not None
+        self.trial_image=None
         self.processed=None
         self.preview_result=None
+        self.review_cache=None
         self.run_result=None
         self.measured_regions={}
         self.region_row.hide()
@@ -687,10 +793,15 @@ class Workspace(Tasks,W.QMainWindow):
         for w in (self.min_size,self.max_size,self.edges):
             w.setEnabled(self.method.currentIndex()!=6)
         if self.stage==2 and self.sender() is self.threshold:
-            self.message("Threshold changed. Choose Preview to update object maps and counts.")
+            if self.preview_bounds:
+                self.area_timer.start(350)
+                self.message("Updating preview area…")
+            else:
+                self.message("Threshold changed. Choose Preview to update object maps and counts.")
         else:
             self.message("Settings changed. Measure all fields to update the results.")
         self.render()
+        self.remember_edit()
 
     def project(self,*,preparing=False):
         aggregation=self.aggregation
@@ -723,6 +834,28 @@ class Workspace(Tasks,W.QMainWindow):
                 changes[key]=np.where(np.isin(labels,list(ids)),0,labels)
         return project.review(self.run_result,changes)
 
+    def clear_trial(self,*_):
+        self.trial_timer.stop()
+        if self.trial_image is not None:
+            self.trial_image=None
+            if not self.busy and self.stage==1:
+                self.render()
+                self.message("Previewing saved steps.")
+
+    def preview_trial(self):
+        if self.stage!=1 or self.busy or not self.fields:
+            return
+        try:
+            source=self.object_preview(self.displayed_field())
+            self.trial_image=self.stage_cache.filtered(self.editor.draft_recipe(),source.channels,self.detection.currentText())
+            self.view.setCurrentText("Processed")
+            self.render()
+            self.message("Trial preview · Add or replace the step to use it for measurement.")
+        except Exception as exc:
+            self.trial_image=None
+            self.render()
+            self.message(str(exc),True)
+
     def render(self,*_):
         if self.busy or not self.fields:
             return
@@ -738,11 +871,11 @@ class Workspace(Tasks,W.QMainWindow):
         try:
             if self.processed is None:
                 source=self.object_preview(f)
-                self.processed=raw if self.intensity_only() else self.editor.recipe.run(
-                    source.channels[self.detection.currentText()],channels=source.channels)
+                self.processed=raw if self.intensity_only() else self.stage_cache.filtered(
+                    self.editor.recipe,source.channels,self.detection.currentText())
             if self.stage==2 and self.threshold.isEnabled():
                 self.sync_threshold()
-            a={"Processed":self.processed,"Signal":signal}.get(mode,raw)
+            a={"Processed":self.trial_image if self.stage==1 and self.trial_image is not None else self.processed,"Signal":signal}.get(mode,raw)
             plane=_scaled(_plane(a,z))
             rgb=np.repeat(plane[...,None],3,axis=2)
             if mode=="Overlay":
@@ -756,7 +889,8 @@ class Workspace(Tasks,W.QMainWindow):
                 if mode=="Overlay" and primary!=secondary:
                     rgb=np.minimum(1,rgb+tinted(_plane(signal,z),palette[secondary]))
             if mode=="Overlay":
-                seg=self.run_result.segmentation.get(f.key) if self.run_result is not None and self.run_result.segmentation else self.preview_result
+                seg=(self.preview_result if self.stage==2 and self.preview_result is not None else
+                     self.run_result.segmentation.get(f.key) if self.run_result is not None else None)
                 if seg is not None:
                     labels=_plane(seg.labels,z)
                     edges=(labels!=0)&(ndi.minimum_filter(labels,size=3,mode="constant")!=
@@ -808,6 +942,9 @@ class Workspace(Tasks,W.QMainWindow):
                 rgb[mask&~ndi.binary_erosion(mask)]=[.96,.82,.36]
             self.canvas.display(np.clip(255*rgb,0,255))
             self.canvas.number_objects(points)
+            if self.stage==2 and self.preview_bounds:
+                x,y,r,b=self.preview_bounds
+                self.canvas.scene().addRect(x,y,r-x,b-y,G.QPen(G.QColor("#ffbf47"),0))
             self.overlay_geometry()
             self.info.setText(f"{a.shape[-1]} × {a.shape[-2]} px  ·  {a.dtype}  ·  {f.region}  ·  {len(self.editor.recipe.steps)} filter step{'s' if len(self.editor.recipe.steps)!=1 else ''}")
             if self.run_result is not None and self.run_result.segmentation:
@@ -838,17 +975,27 @@ class Workspace(Tasks,W.QMainWindow):
             ids.symmetric_difference_update({int(labels[y,x])})
             self.latest_stats=None
             self.render()
+            self.remember_edit()
 
     def restore(self):
         self.latest_stats=None
         self.excluded.clear()
         self.render()
+        self.remember_edit()
 
     def measure(self):
         if self.busy:
             return
+        self.area_timer.stop()
         try:
             self.run_result=measure_project(self,self.project())
+            self.review_cache=None
+            self.stale=False
+            self.workflow_status()
+            self.pipeline.update_status()
+            self.preview_result=None
+            self.preview_bounds=None
+            self.preview_area.setText("Shift + drag on image to preview an area")
             self.refresh_regions()
             self.latest_stats=None
             self.excluded.clear()
@@ -863,6 +1010,8 @@ class Workspace(Tasks,W.QMainWindow):
             self.view.setCurrentText("Overlay")
             self.render()
             self.message(f"Measured {len(self.run_result.objects)} object records across {len(self.run_result.fields)} image and region pairs." if self.run_result.segmentation else f"Measured intensity in {len(self.fields)} fields.")
+        except CancelledError:
+            self.message("Measurement stopped. No new results were applied.")
         except Exception as exc:
             self.invalidate()
             self.fail(exc)
@@ -871,13 +1020,23 @@ class Workspace(Tasks,W.QMainWindow):
         if self.run_result is None:
             raise ValueError("Measure the images first")
         if any(self.excluded.values()):
-            return self.reviewed().run()
+            key=tuple((k,frozenset(ids)) for k,ids in self.excluded.items() if ids)
+            if self.review_cache is None or self.review_cache[0]!=key:
+                self.review_cache=(key,measure_project(self,self.reviewed()))
+            return self.review_cache[1]
         return self.run_result
 
     def show_profile_figures(self):
         from .profile_figure_dialog import ProfileFigures
         self.figure_dialog=ProfileFigures(self,self.current_result())
         self.figure_dialog.show()
+
+    def inspect_objects(self):
+        from .linked_objects import ObjectView
+        result=self.current_result()
+        frame=result.to_dataframe(self.table_name.currentText().lower())
+        self.linked=ObjectView(self,frame,result=result,start=max(0,self.table.currentIndex().row()))
+        self.linked.show()
 
     def show_table(self,*_):
         if self.run_result is None:
@@ -890,12 +1049,19 @@ class Workspace(Tasks,W.QMainWindow):
             "fields":"One row per image and region, including fields with no objects.",
             "objects":"One row per retained object. Label identifies the object in its image and region."
         }.get(key,"Read the table or save the full results."))
+        self.linked_button.setVisible(key in ("profiles","objects","spatial","pairs") and "Label" in data and not data.empty)
+        self.linked_button.setText("Explore profiles" if key=="profiles" else "Inspect objects")
         self.table.show_frame(data)
 
     def goto(self,i):
         if not 0<=i<len(self.stages) or (i>=3 and self.run_result is None):
             return
+        self.trial_timer.stop()
+        self.area_timer.stop()
+        self.trial_image=None
         self.stage=i
+        self.workflow_status()
+        self.canvas.box_enabled=i==2
         self.show_pipeline(False)
         self.pages.setMinimumWidth(0 if i==4 else 354)
         self.pages.setMaximumWidth(16777215 if i==4 else 354)
@@ -986,6 +1152,7 @@ class Workspace(Tasks,W.QMainWindow):
             try:
                 project=self.reviewed()
                 project.save(path)
+                self.discard_draft()
                 self.project_root=Path(path).resolve().parent
                 self.setup_source=Path(path).resolve()
                 from .home import remember

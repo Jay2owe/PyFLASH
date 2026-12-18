@@ -4,6 +4,10 @@
 
 ## Start with practice data
 
+Read the line below the steps to check which fields, filters, detector and signal you are using. Hover over a step to see its status. After changing settings, choose **Measure all fields** to update the tables. PyFLASH can reuse unchanged filters and labels while measuring a new signal.
+
+Press **F1** for the current step. **Edit → Undo** and **Redo** move between settings. After an interruption, use **Edit → Recover project** to open a recovery copy in another window. Save a named project before closing normally.
+
 Open **PyFLASH Imaging** using the desktop installation's **pyflash-imaging** launcher. Select **Use practice images** in FLASH Home. **Continue** marks the most recent entry. Check the filename and last-opened time to distinguish similar projects. Older entries show **unknown** until you open them again. To reopen a saved analysis, double-click its entry in **Recent projects**, drop a project folder onto the window or select **Open project...**. Right-click an entry to [edit the project](#edit-a-saved-project), rename its label, locate its file or remove it from the list. Removing an entry keeps its file. Choose **+ New project** to review a folder of images, add individual files or open a CSV sample sheet.
 
 ![FLASH Home with a saved practice project](imaging-assets/flash-home.png)
@@ -434,6 +438,10 @@ Use **Save tables...** to save all rows and settings to a new folder. For an una
 
 ## Measure overlap between objects
 
+Click **Try** beside a method. Drag **Move target** to change the overlap in a practice image and watch the measurement change. The example leaves your project untouched. In this example Jaccard is the shared area divided by the union. Dice is twice the shared area divided by the sum of both areas.
+
+![Moving the orange target to compare Jaccard and Dice](imaging-assets/try-method.png)
+
 In **Pipeline → 3D Object Analysis → Settings...**, leave **Nuclei** as the primary channel and select **Signal** as a partner. Use **10** for the Signal detection threshold. Choose **Loose (10%)**, **Standard (30%)** or **Strict (60%)** to set **Coloc %** for all channels together. Editing one row lets you use different thresholds per channel. Start with **Standard** for this example. Select the three bounding-box options and set **BB Coloc %** to **65** for Signal. Choose **Apply**, then **Run**.
 
 ![Object and bounding-box cutoffs for two practice channels](imaging-assets/object-settings.png)
@@ -619,6 +627,12 @@ Running a batch adds separate channels labelled **FLASH 5.4.0 input copy** or **
 
 ## Prepare and count
 
+On **Objects**, hold **Shift** and drag a box around one object. The yellow rectangle marks the preview area across the stack. Change the threshold and pause for the box to update. Press **Preview** after changing other settings. A cropped object can touch the new border, so check the full image before accepting the result.
+
+![The practice image with one object inside the yellow preview rectangle](imaging-assets/preview-area.png)
+
+Choose **Clear preview area** for the whole image or **Measure all fields** to process the complete configured sources and regions. On the unchanged practice data at threshold 100 the example box contains one object. The complete measurement gives 17 objects in six fields. **Stop** interrupts the measurement at a safe point and discards incomplete results.
+
 1. Select **Next · Macro Builder**. **Open Filter Builder...** opens the full editor. **Save Macro** returns its recipe to this field workflow. **Cancel** discards the draft. For the worked example select **Smoothing**, **Gaussian Blur**, set sigma to 0.6 and choose **Add step**. Compare Original with Processed. Double-click a step, edit its values and choose **Replace selected**. **Undo** restores the previous recipe. **Export processed TIFFs** applies the recipe to the complete selected channel in every field without object detection. **Save** records commands without images. **Load** accepts saved recipes and simple ImageJ filters.
 ![Preview a recorded filter](imaging-assets/recipe.png)
 
@@ -675,6 +689,18 @@ Click inside object **1** on the left. Its outline turns amber and the count cha
 
 ## Read and save results
 
+For a repeatable analysis, choose **Edit → Save snapshot and view Python code**. Give the snapshot a new name, copy the code and run it in Python with PyFLASH installed. Keep the snapshot with the code. It includes the images and reviewed labels and can be large.
+
+### Find an object in a profile or spatial result
+
+Choose the **Profiles** table and click **Explore profiles**. Set the image, channel and profile direction. Click a curve, a labelled object or a table row to follow the same object across views. Switch between **Mean** and **Normalized**. Click overlapping curves again to cycle through them.
+
+![The selected object, its radial intensity curve and measurements by bin](imaging-assets/linked-profiles.png)
+
+Choose the **Spatial** table and click **Inspect objects**. Check the image and direction before comparing label numbers. Select a row to locate its source and partner, or click a source object to find the row. Orange marks the partner boundary and white marks shared pixels.
+
+![A selected source object and the matching partner in the spatial table](imaging-assets/linked-spatial.png)
+
 Choose **Results**. The practice data use four distinct subject names, `01`, `1`, `02` and `2`, to show that leading zeros are preserved. Subject `01` now has one object. Subject `1` has two fields and a mean count of 3.5. Each subject appears once per condition. Use the table selector to switch between subject, field, object and additional measurements.
 
 ![Subject summary after excluding one object](imaging-assets/results.png)
@@ -721,6 +747,12 @@ Use **Project folder...** to read the Excel presets from an existing FLASH proje
 Open **Advanced** to change the sheets, summary columns or significance highlighting. Check the preview and choose **Export workbook...** with a new filename.
 
 ## Use the standalone MacroBuilder
+
+Press **Ctrl+F** and search for **Gaussian Blur**. Change sigma to see a trial. Choose **Add step** or **Replace selected** to commit the setting. The filter chain shows the saved value until you do. **Python** and exports use the committed recipe.
+
+![Trial blur with the original image, filtered image and saved chain](imaging-assets/macro-trial.png)
+
+Use **Groups → Save steps as group** to name a range of steps. Select a branch, check its path above the graph and choose **Groups → Insert** followed by the group name. Use **Go to parent branch** to move up. **Groups → Recover recipe** opens an interrupted recipe. Reopen the source image separately.
 
 ### Edit a filter in Fiji and Python
 
@@ -915,6 +947,10 @@ python batch.py input_images processed_images
 Each output folder contains the processed TIFFs, a JSON recipe and equivalent Python code. Existing folders are protected.
 
 ## Choose a trained detector in PyFLASH
+
+Select a detector and model to see whether weights are available locally. Click **Check hardware** to see what the model environment detects. The memory estimate includes the input and labels. Allow additional memory for the model and intermediate calculations.
+
+![StarDist with locally available weights and a CPU-only runtime](imaging-assets/detector-device.png)
 
 After [installing the optional models](install-imaging.md#trained-models), open **Objects**. Select **StarDist · 2D** for a single plane, **StarDist · 3D** for a network that sees the volume, or **Cellpose** for a plane or stack. The default model depends on the method.
 

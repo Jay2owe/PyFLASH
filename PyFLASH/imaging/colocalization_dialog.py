@@ -111,7 +111,8 @@ class Colocalization(W.QDialog):
         result_layout=W.QVBoxLayout(results)
         self.selection=combo([])
         self.selection.currentIndexChanged.connect(self.display)
-        result_layout.addWidget(self.selection)
+        self.inspect_button=button("Inspect objects",self.inspect_objects)
+        result_layout.addWidget(row(self.selection,self.inspect_button))
         from .result_table import ResultTable
         self.table=ResultTable()
         result_layout.addWidget(self.table,1)
@@ -314,6 +315,7 @@ class Colocalization(W.QDialog):
             if destination:
                 save_tables(data,settings,destination)
             self.data,self.settings=data,settings
+            self.maps=dict(zip(names,maps))
             self.remember()
             if not self.show_tables.isChecked():
                 self.status.setText(f"Saved results to {destination}")
@@ -329,8 +331,15 @@ class Colocalization(W.QDialog):
         except Exception as exc:
             self.status.setText(str(exc))
 
+    def inspect_objects(self):
+        from .linked_objects import ObjectView
+        frame=self.data[self.selection.currentText()]
+        self.linked=ObjectView(self,frame,maps=self.maps,start=max(0,self.table.currentIndex().row()))
+        self.linked.show()
+
     def display(self):
         data=self.data[self.selection.currentText()]
+        self.inspect_button.setVisible(not data.empty and {"Source Channel","Target Channel","Label"}<=set(data))
         self.table.show_frame(data)
         pitch=self.settings["spacing_um"]
         self.status.setText(f"{len(data)} rows. Select cells and press Ctrl+C to copy. {calibration_text(pitch)}")

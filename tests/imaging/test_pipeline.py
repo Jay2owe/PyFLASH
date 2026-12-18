@@ -58,8 +58,11 @@ def test_roi_and_empty():
         im.run_pipeline([f,f],threshold=100)
     with pytest.raises(ValueError):
         im.run_pipeline(im.demo_data(labelled=True),threshold=100)
-    with pytest.raises(ValueError):
-        im.run_pipeline([f,replace(f,region="other")],threshold=100)
+    regions=im.run_pipeline([f,replace(f,region="other")],threshold=100)
+    assert regions.summary.set_index("Region").MeanCount.to_dict()=={"Tissue":2,"other":2}
+    with pytest.raises(ValueError,match="region"):
+        regions.subject_data()
+    assert regions.subject_data(region="other").MeanCount.item()==2
 
 
 def test_group_comparison():

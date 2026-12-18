@@ -23,6 +23,30 @@ import time
 
 
 _active=ContextVar("segmentation_inference",default=None)
+_status=ContextVar("model_status",default=None)
+
+
+@contextmanager
+def model_progress(callback):
+    """Report isolated worker phases to the requesting session only."""
+    token=_status.set(callback)
+    try:
+        yield
+    finally:
+        _status.reset(token)
+
+
+def weight_file(method,model):
+    """Locate a local weight file without importing a framework or downloading."""
+    if method=="cellpose":
+        root=Path(os.getenv("CELLPOSE_LOCAL_MODELS_PATH") or Path.home()/".cellpose"/"models")
+        filename=model+"torch_0" if model in ("cyto2","nuclei") else model
+        candidates=[root/filename]
+    else:
+        root=Path(os.getenv("KERAS_HOME") or Path.home()/".keras")/"models"
+        root=root/("StarDist3D" if method=="stardist_3d" else "StarDist2D")/model
+        candidates=[root/"weights_best.h5",root/(model+"_extracted")/"weights_best.h5"]
+    return next((p for p in candidates if p.is_file() and p.stat().st_size),None)
 
 
 class _Session:
@@ -65,12 +89,28 @@ class _Session:
         folder=self.folder
         done=folder/"ready"
         done.unlink(missing_ok=True)
+        phase=folder/"predicting"
+        phase.unlink(missing_ok=True)
         np.save(folder/"input.npy",a,allow_pickle=False)
         (folder/"config.json").write_text(json.dumps(params,allow_nan=False))
         self.worker.stdin.write(b"run\n")
         self.worker.stdin.flush()
         deadline=time.monotonic()+3600
         while not done.exists():
+            callback=_status.get()
+            if callback is not None:
+                try:
+                    if phase.exists():
+                        callback("Predicting with "+params["model"])
+                    elif weight_file(params["method"],params["model"]):
+                        callback("Loading "+params["model"])
+                    else:
+                        callback("Preparing "+params["model"]+" · downloading missing weights on first use")
+                except BaseException:
+                    # This child belongs to this model session only.
+                    if self.worker.poll() is None:
+                        self.worker.terminate()
+                    raise
             if self.worker.poll() is not None:
                 detail=(folder/"progress.txt").read_text(encoding="utf8",errors="replace")
                 raise RuntimeError(f"{params['model']} prediction failed. "+detail[-1200:])
@@ -92,7 +132,7 @@ def model_session():
         session.close()
 
 
-def _predict(a,params):
+def model_runtime(params):
     family="CELLPOSE" if params["method"]=="cellpose" else "STARDIST"
     runtime="sam" if params["model"]=="cpsam" else "models"
     if runtime=="sam":
@@ -101,6 +141,11 @@ def _predict(a,params):
     bundled=Path(sys.prefix)/runtime/("Scripts/python.exe" if os.name=="nt" else "bin/python")
     if not python and bundled.is_file():
         python=str(bundled)
+    return python,family
+
+
+def _predict(a,params):
+    python,family=model_runtime(params)
     if not python:
         try:
             from ._inference import infer

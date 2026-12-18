@@ -10,6 +10,7 @@ class ProfileFigures(W.QDialog):
         self.setWindowTitle("Object Intensity Profiling - Aggregate figures")
         self.resize(900,615)
         layout=W.QVBoxLayout(self)
+        self.result=result
         self.options={}
         for panel in panels(result):
             self.options.setdefault(panel[0],{})[panel[1]]=panel
@@ -30,10 +31,28 @@ class ProfileFigures(W.QDialog):
         layout.addWidget(self.detail)
         self.previous=button("Previous",lambda:self.move(-1))
         self.next=button("Next",lambda:self.move(1))
-        layout.addWidget(row(self.previous,self.next,button("Close",self.accept)))
+        self.individual=button("Explore individual objects",self.explore)
+        self.individual.setEnabled("profiles" in result.tables and not result.tables["profiles"].empty)
+        layout.addWidget(row(self.previous,self.next,self.individual,button("Close",self.accept)))
         self.scope.currentIndexChanged.connect(self.refresh)
         self.axis.currentIndexChanged.connect(self.draw)
         self.refresh()
+
+    def explore(self):
+        from .linked_objects import ObjectView
+        from .workflow import IDENTITY
+        frame=self.result.tables["profiles"]
+        panel=self.options[self.scope.currentText()][self.axis.currentText()]
+        target=panel[-1]
+        start=0
+        if len(target) and set(IDENTITY)<=set(target):
+            mask=frame.Axis==panel[2]
+            for col in IDENTITY:
+                mask &= frame[col]==target[col].iloc[0]
+            if mask.any():
+                start=int(mask.to_numpy().argmax())
+        self.linked=ObjectView(self,frame,result=self.result,start=start)
+        self.linked.show()
 
     def refresh(self):
         self.scope.setToolTip(self.scope.currentText())

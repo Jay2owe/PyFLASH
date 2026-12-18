@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import scipy.ndimage as ndi
 
-__version__ = "0.1.1"
+__version__ = "0.1.2rc1"
 
 
 def _image(source):

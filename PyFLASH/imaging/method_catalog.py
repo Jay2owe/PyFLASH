@@ -86,7 +86,13 @@ def choose_methods(parent,*,standalone=False):
             box=W.QCheckBox(label)
             box.setChecked(key in active)
             box.clicked.connect(lambda *_:preset.setCurrentIndex(0))
-            section.addWidget(box)
+            def illustrate(checked=False,method=key):
+                from .spatial_example import MethodExample
+                MethodExample(dialog,method).exec()
+            example=button("Try",illustrate)
+            example.setAccessibleName("Try "+label)
+            example.setToolTip("Move a target and see the measured value change.")
+            section.addWidget(row(box,example))
             boxes[key]=box
         grid.addWidget(group,i//2,i%2)
     saved=parent.checks or {}

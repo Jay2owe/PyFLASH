@@ -4,6 +4,39 @@ Working checklist for the Python ports. The first review compared PyFLASH at `91
 
 Four reviewers traced the workflows in source. **Open** means a difference needs a fix or a narrower comparison. **Checked** requires exercising the action and inspecting its outcome. For visible changes inspect a populated window after the action, including compact width where it matters. Keep original files untouched and compare measured values with a Java fixture before claiming numerical agreement.
 
+## Desktop improvements after parity
+
+Use the released PyFLASH 0.6.0 and FigurePanelBuilder 0.5.0 as controls. Compare the same data and settings. Check the first useful preview, time to interact, final pixels, measured tables and reopened projects separately. Exercise compact and wide windows. Record evidence for each item before checking it off.
+
+- [x] FigurePanelBuilder startup. Defer unnecessary imports and page construction. Measure first paint and ready time.
+- [x] Image input. Inspect headers first, allow channel editing during progressive loading, use reduced levels for previews and bound concurrent reads. Test mixed sizes and sources.
+- [x] Stop loading and retry. Check folder screening, image reads, close and export cancellation independently.
+- [x] Compare larger previews, suggested versus manual picks and focus, sparse histograms, cached composites and quick drag previews with a final high-quality render.
+- [x] Drag panels, labels and annotations. Check zoomed hit testing, undo and redo, project round trips and rendered exports.
+- [x] Across editors verify history, keyboard and mouse conventions, live examples, progress and stop, recovery, contextual help and replayable Python code with edited settings.
+- [x] PyFLASH workflow overview. Check completed, current, missing and stale stages. Reuse valid outputs and invalidate affected descendants on input or setting changes.
+- [x] MacroBuilder. Compare before and after, find operations, navigate branches, save and reuse groups.
+- [x] Segmentation. Tune on a region, then run the complete source without leaking preview coordinates into measurements.
+- [x] Machine learning. Check model availability and download status, device detection, memory estimates and model choice.
+- [x] Intensity profiles. Select a curve or an image object and confirm the other view tracks the same identity.
+- [x] Colocalization. Explain each spatial method visually and link measured rows and image objects in both directions.
+- [x] Recheck numerical and ranking contracts, project compatibility, docs, installed launchers and measured performance for changed paths.
+
+### Desktop candidate checks, 18 December 2026
+
+- PyFLASH 0.6.1rc1 with MacroBuilder and ObjectSegmentation 0.1.2rc1. The focused run passed 195 checks including actual control clicks, Fiji recipe interchange, the invisible Java recorder, imported image axes, filter calibration, profile and spatial identities, cancellation and output protection. The independent Windows drag check also passed. The group comparison check emitted the existing SciPy warning about the future Anderson test API.
+- FigurePanelBuilder 0.5.1rc1. The 19 focused cases cover stop and retry, projection rollback, folder screening, depth and axis choices, early channels, pyramid previews, mixed calibration, label and panel drags, interrupted session recovery and replay. A further 18 checks passed for multi-window use, selection, sparse contrast, keyboard controls, project reopening and Fiji XML exchange. Three Windows checks cover private desktop windows, monitor edges and virtual screens. Image and folder click tests in PyFLASH visit all five pages, check the actual inspector, grid or proof and rebuild into a new location.
+- Installed all four candidate wheels together in the dedicated Windows imaging environment. The synthetic preview cropped to (8, 8, 38, 38) found one object. Full measurement returned 17 records. Count-guided panel selection retained A 1 F1 and B 02 F2 after opening the enlarged viewer and returning to channel inspection. The standalone MacroBuilder practice editor opened with its group menu.
+- Inspected populated compact and wide windows, including the guide images. Checked each of the 13 spatial examples at offsets of 0 and 50 pixels. Local StarDist linked inference reported a CPU runtime and cached weights. The estimate covers float input and integer labels and excludes model working memory.
+
+### Timing and equivalence
+
+Run both controls in the same Python 3.12 imaging environment. These desktop measurements describe the practice data only. Timing fluctuates with machine load.
+
+- Alternate three new processes for each FigurePanelBuilder version, using offscreen Qt with a pre-existing application, and process events until the six practice images are ready. In the final set median first paint changed from 3.088 to 2.816 seconds and ready time from 3.736 to 3.698 seconds. Earlier runs differed more. First paint and availability of full-resolution data are separate events.
+- Prepare the same alternating group views twelve times. Median elapsed time changed from 0.5349 to 0.1706 seconds. Both versions produced the same composite digest prefix `3edb9439c26b552d`.
+- Run the six PyFLASH practice fields through Gaussian blur with sigma 0.75 and a threshold of 100. Compare a released fresh run with a candidate desktop execution session. Median of five runs switching signals changed from 132 to 111 ms. Changing the threshold from 105 through 109 changed from 129 to 87 ms. Repeating the final settings changed from 160 to 112 ms. At the end of each scenario the objects CSV and label bytes had the same SHA-256 digest in both versions. The automated invalidation check mutates an input pixel and compares the signal change to an uncached calculation.
+
 ## How to use this checklist
 
 Start with [open checks](#remaining-comparisons). For a change, find the user action in [the editors and project workflow](#editors-and-project-workflow), [analysis and results](#analysis-and-results) or [Macro Builder](#macro-builder). Follow the Java reference, then repeat the action in the installed Python application. Record the build, input, action and observed result. The rows describe the named builds. They do not certify a later release.

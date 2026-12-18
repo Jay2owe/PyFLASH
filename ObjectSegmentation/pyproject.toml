@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ObjectSegmentation"
-version = "0.1.1"
+version = "0.1.2rc1"
 description = "Count and measure labelled microscopy objects in calibrated images and stacks"
 requires-python = ">=3.10"
 license = "BSD-3-Clause"

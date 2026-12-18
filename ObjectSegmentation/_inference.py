@@ -50,6 +50,8 @@ def infer(a,settings):
 
 def _evaluate(a,settings,method,name):
     model=_load(name,settings["gpu"])
+    if __name__=="__main__":
+        (folder/"predicting").touch()
     a=a.astype(np.float32,copy=False)
     if method=="cellpose":
         opts={key:settings[key] for key in ("diameter","flow_threshold","cellprob_threshold")}
