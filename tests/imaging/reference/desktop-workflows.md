@@ -16,10 +16,12 @@ Work from the top. Close each item with a reproducible action and evidence from 
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Repeat the native repaint check on the installed FigurePanelBuilder 0.5.0 candidate | The earlier Windows run 20261217-204739-b1830c99 passed. On SLICE the window was never exposed and none of the five surfaces received a paint event. The populated offscreen Layout at 895 and 1240 pixels showed both groups and all six panels. Repeat on a Windows desktop that can expose the window. |
-| 2 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
+| 1 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
 
 ## Repeated Windows checks
+
+- FigurePanelBuilder 0.5.0 passed the native desktop check locally and on the [Windows release runner](https://github.com/Jay2owe/FigurePanelBuilder/actions/runs/50195163446). The runner installed the wheel published to PyPI. With six TIFFs, Images showed the metadata and merged preview. Channels showed the channel controls and six single-channel thumbnails. The test required paint events before screenshots, opened a second project and returned focus to the first. The installed launcher check also compares Signal pixels through three group changes in both launch routes.
+- PyFLASH 0.6.0 opens new figures with Rank fields. In the practice Count example, Java FLASH 5.4.0 and the Python editor both picked 1 F1 and 02 F2. The six individual panels matched pixel for pixel. Reopening the project retained the rule and selected fields. Rank subjects still selected 01 F1 and 02 F1. See [the handoff test](../test_figure_choice.py).
 
 - Installed FigurePanelBuilder `de95406` on SLICE-Analysis, run a93d2602fcb14a49a0713f334b944c5b. Fifteen checks passed. Compared all five guide pages and inspected the installed Layout with the Java guide images and Export with oversized captions. The Java regression input in PanelWriterTest (20261217-232512-0875b22e) now gives the same raster as disabling bars. Checked the SVG, both omission records and physical pixel sizes in ImageJ and Python for the two TIFF stacks.
 

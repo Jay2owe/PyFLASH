@@ -207,6 +207,10 @@ def test_run_bundled(app,tmp_path,monkeypatch,name):
             elif kind=="Regions":
                 d.name.setText("Tissue")
                 click(d,d.next.text())
+                assert d.picker.isVisible() and d.picker.rowCount()==len(w.fields),d.error.text()
+                click(d,"Select all")
+                click(d,d.next.text())
+                assert d.canvas.isVisible(),d.error.text()
                 for _ in w.fields:
                     points(d,[(1,1),(94,1),(94,78),(1,78)])
                     click(d,d.next.text())
