@@ -11,7 +11,7 @@ Usage:
     batch = load_state("my_batch.pkl")
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 def demo_data():
     """Return the twelve synthetic subjects used in the two-group tutorial."""

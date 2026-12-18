@@ -2,7 +2,7 @@
   "schema_version": 1,
   "package": "PyFLASH",
   "distribution": "PyFLASH-analysis",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "reader": {
     "purpose": "read-only package usage orientation",
     "python": "from PyFLASH import context; context.read(format='json')",
@@ -12,11 +12,11 @@
   "topics": [
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "overview",
       "title": "Choose a PyFLASH workflow",
       "description": "Orient around the data model, registered plots and reproducible outputs.",
-      "content": "PyFLASH 0.5.0 - Choose a PyFLASH workflow\n\nPyFLASH is a Python package for turning microscopy experiment data into analysed tables and figures. Its public plotting and analysis functions are the callable surface. The package's live plot registry is `PyFLASH.spec.PLOT_REGISTRY`; the agent runner resolves those names and returns JSON plus an equivalent script. Start by identifying the batch, the question, and the output folder.\n\n## Summarise a measurement by group\n\nRun this in a Python script or notebook. Omit `output_csv` to work in memory. Choose a new filename for each run.\n\n```python\nimport PyFLASH as flash\n\nresult = flash.run_group_summary_pipeline(\n    flash.demo_data(), measurement=\"Signal_MeanIntensity\",\n    group_col=\"Condition\", subject_col=\"AnimalName\",\n    output_csv=\"groups.csv\",\n)\ndf = result.to_dataframe()\nprint(df)\n```\n\nEach animal contributes one mean per condition, even if you measured it repeatedly. Expect six animals per group and means near 40.9 and 51.9. The columns n, mean and sd give the subject count, mean and sample standard deviation. This is a descriptive summary. Use group_comparison for statistical testing.\n\n## Practice with synthetic data\n\nCompare two groups in a Python script or a notebook code cell. This example runs offline and leaves your files unchanged.\n\n```python\nimport PyFLASH as flash\n\nsamples = flash.demo_data()\nexperiment = flash.from_dataframe(\n    samples, group_col=\"Condition\", subject_col=\"AnimalName\",\n    comparisons=[(\"A\", \"B\")],\n)\ndf = experiment.to_dataframe()\nmeans = df.groupby(\"Condition\")[\"Signal_MeanIntensity\"].mean()\nprint(means)\n```\n\nThe table has 12 synthetic subjects, six each in groups A and B. Each value is a subject's mean signal intensity. The group B mean is about 11 units higher. Replace the practice table with your own DataFrame using the same column names.\n",
+      "content": "PyFLASH 0.6.0 - Choose a PyFLASH workflow\n\nPyFLASH is a Python package for turning microscopy experiment data into analysed tables and figures. Its public plotting and analysis functions are the callable surface. The package's live plot registry is `PyFLASH.spec.PLOT_REGISTRY`; the agent runner resolves those names and returns JSON plus an equivalent script. Start by identifying the batch, the question, and the output folder.\n\n## Summarise a measurement by group\n\nRun this in a Python script or notebook. Omit `output_csv` to work in memory. Choose a new filename for each run.\n\n```python\nimport PyFLASH as flash\n\nresult = flash.run_group_summary_pipeline(\n    flash.demo_data(), measurement=\"Signal_MeanIntensity\",\n    group_col=\"Condition\", subject_col=\"AnimalName\",\n    output_csv=\"groups.csv\",\n)\ndf = result.to_dataframe()\nprint(df)\n```\n\nEach animal contributes one mean per condition, even if you measured it repeatedly. Expect six animals per group and means near 40.9 and 51.9. The columns n, mean and sd give the subject count, mean and sample standard deviation. This is a descriptive summary. Use group_comparison for statistical testing.\n\n## Practice with synthetic data\n\nCompare two groups in a Python script or a notebook code cell. This example runs offline and leaves your files unchanged.\n\n```python\nimport PyFLASH as flash\n\nsamples = flash.demo_data()\nexperiment = flash.from_dataframe(\n    samples, group_col=\"Condition\", subject_col=\"AnimalName\",\n    comparisons=[(\"A\", \"B\")],\n)\ndf = experiment.to_dataframe()\nmeans = df.groupby(\"Condition\")[\"Signal_MeanIntensity\"].mean()\nprint(means)\n```\n\nThe table has 12 synthetic subjects, six each in groups A and B. Each value is a subject's mean signal intensity. The group B mean is about 11 units higher. Replace the practice table with your own DataFrame using the same column names.\n",
       "prerequisites": [],
       "related": [
         "data",
@@ -71,11 +71,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "data",
       "title": "Load and describe experiment data",
       "description": "Use the Batch and Experiment objects or a saved state as the input boundary.",
-      "content": "PyFLASH 0.5.0 - Load and describe experiment data\n\nA normal workflow starts from a `Batch` created with `PyFLASH.create_batch(...)` or loaded with `PyFLASH.load_state(...)`. Keep the input state unchanged while exploring a plot. For a new request, identify the batch path, its conditions and the grouping or filtering needed; do not guess column names when `data_overview` or the runner's live descriptions can establish them.",
+      "content": "PyFLASH 0.6.0 - Load and describe experiment data\n\nA normal workflow starts from a `Batch` created with `PyFLASH.create_batch(...)` or loaded with `PyFLASH.load_state(...)`. Keep the input state unchanged while exploring a plot. For a new request, identify the batch path, its conditions and the grouping or filtering needed; do not guess column names when `data_overview` or the runner's live descriptions can establish them.",
       "prerequisites": [],
       "related": [
         "overview",
@@ -85,11 +85,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "plotting",
       "title": "Choose a registered plot",
       "description": "Map the biological comparison to a registered plotting action and its arguments.",
-      "content": "PyFLASH 0.5.0 - Choose a registered plot\n\nUse the `/pyflash` control skill or its runner to discover registered aliases and inspect their live signatures. The runner accepts an action name plus JSON parameters; it can produce SVG outputs and PNG previews. Prefer a registered plot whose name and reference entry match the question. Shared parameters such as filters, markers, grouping and output location retain the same meaning across plots.",
+      "content": "PyFLASH 0.6.0 - Choose a registered plot\n\nUse the `/pyflash` control skill or its runner to discover registered aliases and inspect their live signatures. The runner accepts an action name plus JSON parameters; it can produce SVG outputs and PNG previews. Prefer a registered plot whose name and reference entry match the question. Shared parameters such as filters, markers, grouping and output location retain the same meaning across plots.",
       "prerequisites": [],
       "related": [
         "data",
@@ -99,11 +99,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "analysis",
       "title": "Run a statistical or pipeline analysis",
       "description": "Use the pipeline and modelling functions when the request is more than a figure.",
-      "content": "PyFLASH 0.5.0 - Run a statistical or pipeline analysis\n\nPyFLASH exposes pipeline and modelling callables such as `data_overview`, `correlation`, `adjusted_correlation`, `linear_model`, and `rhythm`. Choose the analysis from the scientific question, preserve the returned evidence and inspect missing or unsupported estimates. The action layer is the stable boundary for agent calls; it does not replace the package's statistical definitions.",
+      "content": "PyFLASH 0.6.0 - Run a statistical or pipeline analysis\n\nPyFLASH exposes pipeline and modelling callables such as `data_overview`, `correlation`, `adjusted_correlation`, `linear_model`, and `rhythm`. Choose the analysis from the scientific question, preserve the returned evidence and inspect missing or unsupported estimates. The action layer is the stable boundary for agent calls; it does not replace the package's statistical definitions.",
       "prerequisites": [],
       "related": [
         "overview",
@@ -113,11 +113,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "outputs",
       "title": "Read and preserve outputs",
       "description": "Keep figure files, provenance and result metadata together.",
-      "content": "PyFLASH 0.5.0 - Read and preserve outputs\n\nWrite outputs under the request's explicit result root. A successful runner response includes structured results, output paths when applicable, provenance or run metadata, and an `equivalent_script`. Treat the script and recorded inputs as part of the result so another agent can reproduce the call. A preview is for inspection; the SVG or data artifact is the durable output.\n\n## Export subject measurements\n\nAfter creating or loading a batch, run this in the same Python session.\n\n```python\ndf = batch.to_dataframe()\nprint(df.head())\nbatch.to_csv(\"subjects.csv\")\nprint(list(batch.summaries))\n```\n\nEach row is one subject in one region. Match subjects using `AnimalName` and check `region` before combining rows. Measurements from multiple regions of one animal belong to the same animal. To keep just one region, use its exact name, for example `batch.to_dataframe(region=\"SCN\")`. A marker table also supports `table.to_dataframe()` and `table.to_csv(\"marker.csv\")`.",
+      "content": "PyFLASH 0.6.0 - Read and preserve outputs\n\nWrite outputs under the request's explicit result root. A successful runner response includes structured results, output paths when applicable, provenance or run metadata, and an `equivalent_script`. Treat the script and recorded inputs as part of the result so another agent can reproduce the call. A preview is for inspection; the SVG or data artifact is the durable output.\n\n## Export subject measurements\n\nAfter creating or loading a batch, run this in the same Python session.\n\n```python\ndf = batch.to_dataframe()\nprint(df.head())\nbatch.to_csv(\"subjects.csv\")\nprint(list(batch.summaries))\n```\n\nEach row is one subject in one region. Match subjects using `AnimalName` and check `region` before combining rows. Measurements from multiple regions of one animal belong to the same animal. To keep just one region, use its exact name, for example `batch.to_dataframe(region=\"SCN\")`. A marker table also supports `table.to_dataframe()` and `table.to_csv(\"marker.csv\")`.",
       "prerequisites": [],
       "related": [
         "plotting",
@@ -127,11 +127,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "control",
       "title": "Use the shared API, command line and browser controls",
       "description": "Inspect exact controls, compare parameter choices, and replay retained run receipts.",
-      "content": "PyFLASH 0.5.0 - Use the shared API, command line and browser controls\n\n`pyflash-control describe <action>` reads the same parameter keys, labels, help, units and choices as the browser workbench. `pyflash-control run <action> --input <csv-or-pickle> --params <JSON> --output <new-folder>` retains input/output hashes, software versions, configuration, code identity and an equivalent standalone script. Source-free helpers omit --input. Plot appearance is a separate --style JSON object; its `presentation` mapping edits ranges, legends, series colours, stroke widths and fonts without changing measurements. Each function's browser appearance and comparison choices are saved with the workspace. `PyFLASH.queue.run_action_grid` streams bounded comparison cells, verifies content before reuse and keeps immutable failed/retried attempt records. `pyflash-control queue --input <data> --spec <recipe> --progress <progress.json>` resumes verified completed calls and records a new receipt/script for each invocation. Browser failures also retain a replay script and their original error; old completed exports retain their own scripts regardless of the newest job. Use `pyflash-control doctor` or the point-of-use browser repair control to inspect declared optional dependencies.",
+      "content": "PyFLASH 0.6.0 - Use the shared API, command line and browser controls\n\n`pyflash-control describe <action>` reads the same parameter keys, labels, help, units and choices as the browser workbench. `pyflash-control run <action> --input <csv-or-pickle> --params <JSON> --output <new-folder>` retains input/output hashes, software versions, configuration, code identity and an equivalent standalone script. Source-free helpers omit --input. Plot appearance is a separate --style JSON object; its `presentation` mapping edits ranges, legends, series colours, stroke widths and fonts without changing measurements. Each function's browser appearance and comparison choices are saved with the workspace. `PyFLASH.queue.run_action_grid` streams bounded comparison cells, verifies content before reuse and keeps immutable failed/retried attempt records. `pyflash-control queue --input <data> --spec <recipe> --progress <progress.json>` resumes verified completed calls and records a new receipt/script for each invocation. Browser failures also retain a replay script and their original error; old completed exports retain their own scripts regardless of the newest job. Use `pyflash-control doctor` or the point-of-use browser repair control to inspect declared optional dependencies.",
       "prerequisites": [],
       "related": [
         "data",
@@ -142,11 +142,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "troubleshooting",
       "title": "Diagnose a rejected or unexpected call",
       "description": "Use live discovery, descriptions and returned errors before retrying.",
-      "content": "PyFLASH 0.5.0 - Diagnose a rejected or unexpected call\n\nFor an unknown action, run live `discover` and then `describe` the exact alias. For a parameter error, use the live signature and the package reference rather than inventing a spelling. If a figure has the wrong appearance, check the active PyFLASH style, filters, grouping and output metadata before rerunning. A failed call may have created files; inspect the result root before repeating a write.",
+      "content": "PyFLASH 0.6.0 - Diagnose a rejected or unexpected call\n\nFor an unknown action, run live `discover` and then `describe` the exact alias. For a parameter error, use the live signature and the package reference rather than inventing a spelling. If a figure has the wrong appearance, check the active PyFLASH style, filters, grouping and output metadata before rerunning. A failed call may have created files; inspect the result root before repeating a write.",
       "prerequisites": [],
       "related": [
         "plotting",
@@ -156,11 +156,11 @@
     },
     {
       "ok": true,
-      "version": "0.5.0",
+      "version": "0.6.0",
       "topic": "imaging",
       "title": "Measure raw images or reviewed label maps",
       "description": "Count objects, measure intensity, compare spatial patterns and replay projects.",
-      "content": "PyFLASH 0.5.0 - Measure raw images or reviewed label maps\n\nUse the optional PyFLASH imaging packages. In Python, run the following offline example.\n\n```python\nfrom PyFLASH import imaging\nfields = imaging.demo_data()\nresult = imaging.run_pipeline(fields, threshold=100)\nprint(result.objects, result.fields, result.summary)\n```\n\nExpect 17 objects across six fields and four subjects. Read result.table_names and call result.to_dataframe(name) to inspect a table. The summary gives each field equal weight within a subject and condition. Preserve text identifiers.\n\nFor agent control call PyFLASH.image_actions.commands for recipes and PyFLASH.image_actions.measure for the practice run. Supply a saved project_file alone, or manifest, channels and settings together for external images. In settings, choose detection and signal by name, and specify a threshold or an automatic method. For linked StarDist detections inspect the selected model options and configure Fiji for TrackMate. For independent JSON actions use python -m followed by MacroBuilder.agent_cli, ObjectSegmentation.agent_cli, ObjectIntensityProfiling.agent_cli or ObjectColocalizationSuite.agent_cli and describe. Use a new destination. Project files contain raw data. Keep them private.\n\nFor an intensity-only analysis use imaging.intensity_only(fields, \"Signal\"). Use imaging.launch() only when a graphical session is requested. Keep measurements independent of plot rendering.",
+      "content": "PyFLASH 0.6.0 - Measure raw images or reviewed label maps\n\nUse the optional PyFLASH imaging packages. In Python, run the following offline example.\n\n```python\nfrom PyFLASH import imaging\nfields = imaging.demo_data()\nresult = imaging.run_pipeline(fields, threshold=100)\nprint(result.objects, result.fields, result.summary)\n```\n\nExpect 17 objects across six fields and four subjects. Read result.table_names and call result.to_dataframe(name) to inspect a table. The summary gives each field equal weight within a subject and condition. Preserve text identifiers.\n\nFor agent control call PyFLASH.image_actions.commands for recipes and PyFLASH.image_actions.measure for the practice run. Supply a saved project_file alone, or manifest, channels and settings together for external images. In settings, choose detection and signal by name, and specify a threshold or an automatic method. For linked StarDist detections inspect the selected model options and configure Fiji for TrackMate. For independent JSON actions use python -m followed by MacroBuilder.agent_cli, ObjectSegmentation.agent_cli, ObjectIntensityProfiling.agent_cli or ObjectColocalizationSuite.agent_cli and describe. Use a new destination. Project files contain raw data. Keep them private.\n\nFor an intensity-only analysis use imaging.intensity_only(fields, \"Signal\"). Use imaging.launch() only when a graphical session is requested. Keep measurements independent of plot rendering.",
       "prerequisites": [],
       "related": [
         "data",

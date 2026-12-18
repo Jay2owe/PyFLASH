@@ -31,7 +31,7 @@ The 300 voxels all have intensity 100, so the population standard deviation is z
 
 ## Segment using trained models
 
-Install the optional dependencies in a separate Python 3.12 environment. For the tested CPU stack use `python -m pip install "ObjectSegmentation[stardist,cellpose,trackmate]==0.1.0"`. For TrackMate set `FIJI_HOME` to a Fiji.app with TrackMate installed and configure Java. Only the linked method needs Fiji. Weights download from the model provider on first use. Check the provider's licence for your application.
+Install the optional dependencies in a separate Python 3.12 environment. For the tested CPU stack use `python -m pip install "ObjectSegmentation[stardist,cellpose,trackmate]==0.1.1"`. For TrackMate set `FIJI_HOME` to a Fiji.app with TrackMate installed and configure Java. Only the linked method needs Fiji. Weights download from the model provider on first use. Check the provider's licence for your application.
 
 ```python
 import ObjectSegmentation as seg

@@ -4,13 +4,20 @@ Working checklist for the Python ports. The first review compared PyFLASH at `91
 
 Four reviewers traced the workflows in source. **Open** means a difference needs a fix or a narrower comparison. **Checked** requires exercising the action and inspecting its outcome. For visible changes inspect a populated window after the action, including compact width where it matters. Keep original files untouched and compare measured values with a Java fixture before claiming numerical agreement.
 
+## How to use this checklist
+
+Start with [open checks](#remaining-comparisons). For a change, find the user action in [the editors and project workflow](#editors-and-project-workflow), [analysis and results](#analysis-and-results) or [Macro Builder](#macro-builder). Follow the Java reference, then repeat the action in the installed Python application. Record the build, input, action and observed result. The rows describe the named builds. They do not certify a later release.
+
+For a tab change, check the content the user sees. In FigurePanelBuilder load six practice images, switch Images and Channels twice, then change the group in Choose images. Check that the page paints before taking a screenshot, that the group shows three different images and that returning restores the first set. Repeat with Inspect images enabled. A highlight alone is insufficient.
+
 ## Remaining comparisons
 
 Work from the top. Close each item with a reproducible action and evidence from both applications. A missing check does not establish a defect.
 
 | Priority | Workflow | Current evidence and next comparison |
 |---|---|---|
-| 1 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
+| 1 | Repeat the native repaint check on the installed FigurePanelBuilder 0.5.0 candidate | The earlier Windows run 20261217-204739-b1830c99 passed. On SLICE the window was never exposed and none of the five surfaces received a paint event. The populated offscreen Layout at 895 and 1240 pixels showed both groups and all six panels. Repeat on a Windows desktop that can expose the window. |
+| 2 | Move FigurePanelBuilder between physical monitors | The desktop, SLICE-Analysis session and workstation session each reported one active display. Native placement, focus and close passed there. Two simulated Qt displays passed, including a screen left of the primary. Movement between physical monitors at different scaling remains untested. |
 
 ## Repeated Windows checks
 
@@ -25,7 +32,7 @@ Work from the top. Close each item with a reproducible action and evidence from 
 - FigurePanelBuilder 145b32f, Windows run 20261217-210100-8162e9f9. Replay nine 2448 × 2048 fields with four channels, two groups and original colour assignments through the in-memory desktop window. Switch Images and Channels twice with Inspect images on, hide it, visit all five pages, change groups, then switch row tabs and return from Export. Native clicks, painted controls and left-side captures changed as expected. All nine captures matched the previous installed run. Keep private inputs and screenshots outside the repository.
 - Calibration run 20261217-210015-fc342026. A rotated source with embedded pixel sizes of 0.4 × 0.8 µm and a second source with manual sizes of 0.25 × 0.75 µm showed 17 and 55 overview pixels respectively. Missing and oversized cases have separate messages. The four-pixel minimum and available width follow Java ScaleBar.draw. Export requires every bar by default.
 
-## First fixes
+## Editors and project workflow
 
 | State | User action and consequence | Reference to compare | Acceptance check |
 |---|---|---|---|

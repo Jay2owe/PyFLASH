@@ -4,7 +4,7 @@ Build a recipe once and replay it on a plane, a stack or multiple TIFFs. The Pyt
 
 ## Start with a practice stack
 
-Install the editor with `python -m pip install "MacroBuilder-imaging[desktop]==0.1.0"`. Start the editor with `python -m MacroBuilder`. The home screen opens with a practice stack. Choose **Build Macro**.
+Install the editor with `python -m pip install "MacroBuilder-imaging[desktop]==0.1.1"`. Start the editor with `python -m MacroBuilder`. The home screen opens with a practice stack. Choose **Build Macro**.
 
 Select a filter and choose **Add step**. Double-click a step, change its values in **Filters** and choose **Replace selected**. Drag a step onto a card, between cards or below the last step. The blue line shows where it will land. Press **Esc** before releasing to cancel. Drop it in another branch to move it there. **Up** and **Down** move the selected step within its branch. Use **Ctrl+Z** to undo and **Ctrl+Shift+Z** to redo.
 

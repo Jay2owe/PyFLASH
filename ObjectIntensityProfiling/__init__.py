@@ -10,7 +10,7 @@ from .texture import texture
 from ObjectSegmentation import measure_objects
 from ObjectSegmentation import _image, _spacing
 
-__version__="0.1.0"
+__version__="0.1.1"
 
 
 @dataclass
