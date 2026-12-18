@@ -144,13 +144,15 @@ def test_choose_figure(app,tmp_path,monkeypatch):
         assert list(panel.plot.scores)==["Count"]
         assert len(panel.result.selected)==2
         capture(panel,"figure-guided",sizes)
-        assert panel.ranking.isVisible()
+        assert panel.ranking.isVisible() and panel.ranking.currentText()=="Rank fields"
+        defaults=list(panel.result.selected)
+        assert panel.result.settings["rank_fields"]
         panel.ranking.setCurrentIndex(0)
         wait()
         subjects=list(panel.result.selected)
         panel.ranking.setCurrentIndex(1)
         wait()
-        assert panel.result.selected!=subjects
+        assert list(panel.result.selected)==defaults and defaults!=subjects
         capture(panel,"figure-fields",sizes)
         panel.steps[3].click()
         wait()
@@ -202,6 +204,7 @@ def test_choose_figure(app,tmp_path,monkeypatch):
         wait()
         assert panel.result.selected==chosen and panel.result.ranges==ranges
         assert panel.figure_name=="Cell counts"
+        assert panel.ranking.currentText()=="Rank fields"
         assert panel.pages.currentIndex()==4
         second=tmp_path/"Rebuilt"
         panel.destination.setText(str(second))

@@ -72,6 +72,7 @@ def exercise(module):
                 w.resize(1120,760)
                 click(w.steps[2])
                 ready(w)
+                assert w.ranking.currentText()=="Rank subjects"
                 check_group_images(w,"Treated")
                 click(w.rails[1].title_button)
                 assert w.pick_view.currentText()=="Signal"
@@ -605,6 +606,7 @@ def exercise(module):
                 ready(editor)
                 assert list(editor.plot.scores)==["Count"]
                 capture(editor,"installed-figure-candidates")
+                assert editor.ranking.currentText()=="Rank fields"
                 check_group_images(editor,"0004 B")
                 capture(editor,"installed-figure-group-b")
                 editor.close()

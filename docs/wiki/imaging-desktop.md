@@ -952,7 +952,7 @@ The [Allen Institute for Cell Science sample supplied through scikit-image](http
 
 In **Results**, choose **Open FigurePanelBuilder editor**. Choose how to select representative images.
 
-- **Quick** ranks animals using the brightest 1% of pixels in each channel.
+- **Quick** ranks fields using the brightest 1% of pixels in each channel.
 - **Existing result** uses a measured column with one finite value for every image. On the practice images choose **Count** and enter **Cell counts** as the save name. In **Choose images**, you can rank either animals or individual fields.
 - **None** starts a manual selection with no suggested images.
 
@@ -966,11 +966,11 @@ In **Choose images**, select the **B** tab to see the fields from the second gro
 
 ![Group B and the two current picks ranked by Count](imaging-assets/figure-group-b.png)
 
-To reproduce the Java FLASH recommendations, choose **Rank fields** and **Use suggestions**. Every field counts equally, so animals with more fields contribute more to the group mean. The practice picks are subject **1**, field **F1** in A and subject **02**, field **F2** in B. Ties use the first field in the list.
+New figures start with **Rank fields**, matching Java FLASH. Choose **Use suggestions** to restore the recommendations after a manual pick. Every field counts equally, so animals with more fields contribute more to the group mean. The practice picks are subject **1**, field **F1** in A and subject **02**, field **F2** in B. Ties use the first field in the list.
 
 ![Field ranking with three cells in each selected image](imaging-assets/figure-fields.png)
 
-Choose **Rank subjects** to give each animal equal weight. The editor averages its fields before ranking and suggests the first section of the winning animal. On the same data this gives **01 F1** and **02 F1**. Changing the ranking resets earlier overrides. The example below uses **Rank fields**.
+Choose **Rank subjects** to give each animal equal weight. The editor averages its fields before ranking and suggests the first section of the winning animal. On the same data this gives **01 F1** and **02 F1**. Changing the ranking resets earlier overrides. Reopened projects keep their saved ranking. Standalone FigurePanelBuilder starts with subject ranking. The example below uses **Rank fields**.
 
 In **Export**, choose an existing parent folder. Leave **PNG**, **Individual panels** and **Quantification, manifest and methods** selected. Choose **Build figure**. For this example, open `Figure Panels/Cell_counts` and look for these files.
 

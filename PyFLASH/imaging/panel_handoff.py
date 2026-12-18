@@ -42,6 +42,8 @@ def open_editor(images,channels,identities,pitch,ready=None,*,choice=None):
                 ready(None)
             return
         window.flash_export=True
+        # FLASH ranks individual fields. Restoring a project uses its own saved rule.
+        window.ranking.setCurrentText("Rank fields")
         for i,name in enumerate(channels):
             window.channels.item(i,0).setText(name)
         for cell,text in metadata_cells(window.meta,identities):
@@ -110,7 +112,7 @@ def main():
             if window.job is not None:
                 QTimer.singleShot(50,inspect)
                 return
-            ok=(window.status.text()=="Ready" and bool(window.preview.scene().items())
+            ok=(window.ranking.currentText()=="Rank fields" and window.status.text()=="Ready" and bool(window.preview.scene().items())
                 and window.meta.rowCount()==len(identities)
                 and all(window.channels.item(i,0).text()==name for i,name in enumerate(channels))
                 and window.meta.columnCount()>=3
