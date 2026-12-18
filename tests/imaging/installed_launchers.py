@@ -44,17 +44,35 @@ def exercise(module):
                 QTest.mouseClick(widget,C.Qt.LeftButton)
                 app.processEvents()
 
+            def check_group_images(editor,second_prefix):
+                # Labels and focus borders can change even when the image is stale.
+                def signal():
+                    tile=editor.grid.cellWidget(0,2)
+                    assert tile.isVisible() and not tile.image.isNull()
+                    bounds=tile.rect().adjusted(10,10,-10,-10)
+                    assert bounds.isValid()
+                    return tile.image.toImage(),tile.grab(bounds).toImage()
+                def switch(index):
+                    QTest.mouseClick(editor.tabs,C.Qt.LeftButton,pos=editor.tabs.tabRect(index).center())
+                    ready(editor)
+                    assert editor.tabs.currentIndex()==index
+                    return signal()
+                original=list(editor.cards.names)
+                first=signal()
+                second=switch(1)
+                assert editor.cards.names[0].startswith(second_prefix)
+                assert set(original).isdisjoint(editor.cards.names)
+                assert first[0]!=second[0] and first[1]!=second[1]
+                assert switch(0)==first and list(editor.cards.names)==original
+                assert switch(1)==second
+
             if module=="FigurePanelBuilder":
                 ready(w)
                 assert w.meta.rowCount()==6
                 w.resize(1120,760)
                 click(w.steps[2])
                 ready(w)
-                first=w.grid.grab().toImage()
-                QTest.mouseClick(w.tabs,C.Qt.LeftButton,pos=w.tabs.tabRect(1).center())
-                ready(w)
-                assert first!=w.grid.grab().toImage()
-                assert w.cards.names[0].startswith("Treated")
+                check_group_images(w,"Treated")
                 click(w.rails[1].title_button)
                 assert w.pick_view.currentText()=="Signal"
                 capture(w,"installed-chooser")
@@ -587,11 +605,7 @@ def exercise(module):
                 ready(editor)
                 assert list(editor.plot.scores)==["Count"]
                 capture(editor,"installed-figure-candidates")
-                before=editor.grid.grab().toImage()
-                QTest.mouseClick(editor.tabs,C.Qt.LeftButton,pos=editor.tabs.tabRect(1).center())
-                ready(editor)
-                assert before!=editor.grid.grab().toImage()
-                assert editor.cards.names[0].startswith("0004 B")
+                check_group_images(editor,"0004 B")
                 capture(editor,"installed-figure-group-b")
                 editor.close()
                 w.workspace.close()
