@@ -19,7 +19,7 @@ A field is one image, subject, condition and region. Use the complete key becaus
 
 ## Compare regions on the same image
 
-Outline the two objects in the first practice image. The points use horizontal and vertical pixel coordinates. With `centroid_roi=True`, a region includes a whole object when its rounded centre lies inside the outline.
+Outline the two objects in the first practice image. Keep this result in `regions` so you can still edit the original six fields in `run` below. The points use horizontal and vertical pixel coordinates. With `centroid_roi=True`, a region includes a whole object when its rounded centre lies inside the outline.
 
 ```python
 from PyFLASH import imaging
@@ -27,14 +27,14 @@ from PyFLASH import imaging
 field = imaging.demo_data()[0]
 left = imaging.select_region(field, "Left", [(5, 5), (40, 5), (40, 38), (5, 38)])
 right = imaging.select_region(field, "Right", [(50, 5), (85, 5), (85, 38), (50, 38)])
-run = imaging.run_pipeline([left, right], threshold=100, centroid_roi=True)
-print(run.fields[["Image", "Region", "Count"]])
-print(run.subject_data("Left")[["AnimalName", "MeanCount"]])
+regions = imaging.run_pipeline([left, right], threshold=100, centroid_roi=True)
+print(regions.fields[["Image", "Region", "Count"]])
+print(regions.subject_data("Left")[["AnimalName", "MeanCount"]])
 ```
 
-Expect one object on each side. Both rows refer to image `F1`. Access the left label map with `run.segmentation[left.key].labels`. For overlapping outlines, each region can contain the same object. Keep the region column when joining tables.
+Expect one object on each side. Both rows refer to image `F1`. Access the left label map with `regions.segmentation[left.key].labels`. For overlapping outlines, each region can contain the same object. Keep the region column when joining tables.
 
-Use `run.subject_data("Left")` for a copy of that region’s subject table. With multiple regions, pass `region="Left"` to `run.group_summary`, `run.to_experiment` or `run.compare_groups`. The single animal here illustrates counting only.
+Use `regions.subject_data("Left")` for a copy of that region’s subject table. With multiple regions, pass `region="Left"` to `regions.group_summary`, `regions.to_experiment` or `regions.compare_groups`. The single animal here illustrates counting only.
 
 ## ImagingResult
 
