@@ -193,7 +193,7 @@ def test_run_bundled(app,tmp_path,monkeypatch,name):
             app.processEvents()
     def handle():
         d=app.activeModalWidget()
-        if not d:
+        if not d or isinstance(d,W.QProgressDialog):
             return
         timer.stop()
         kind=type(d).__name__

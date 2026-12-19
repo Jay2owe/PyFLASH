@@ -27,3 +27,24 @@ def test_guide(page,tmp_path,monkeypatch):
         assert scope["run"].fields.Count.item()==1
     if page=="native-imaging":
         assert len(scope["measured"].objects)==9
+
+
+def test_imaging_install_versions():
+    """A copy of each install command must select this release."""
+    from packaging.requirements import Requirement
+
+    root=Path(__file__).parents[2]
+    guide=(root/"docs/wiki/install-imaging.md").read_text(encoding="utf8")
+    commands=[Requirement(s) for s in re.findall(r'-m pip install "([^"]+)"',guide)]
+    for folder,expected in [
+        (".",{"desktop","imaging","napari","desktop,models"}),
+        ("MacroBuilder",{"desktop"}),
+        ("ObjectSegmentation",{"sam"}),
+    ]:
+        metadata=(root/folder/"pyproject.toml").read_text(encoding="utf8")
+        name=re.search(r'^name\s*=\s*"([^"]+)"',metadata,re.M).group(1)
+        version=re.search(r'^version\s*=\s*"([^"]+)"',metadata,re.M).group(1)
+        for extra in expected:
+            pins=[str(c.specifier) for c in commands
+                  if c.name==name and c.extras==set(extra.split(","))]
+            assert pins==["=="+version], (name,extra,pins)

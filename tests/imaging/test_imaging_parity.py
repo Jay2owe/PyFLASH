@@ -1257,9 +1257,9 @@ def test_studio(app):
         variants.show()
         variants.values.setText("1,2,3")
         click(variants,"Generate")
-        assert variants.grid.count()==3,variants.info.text()
+        assert variants.names[0]=="RAW" and variants.grid.count()==4,variants.info.text()
         capture(variants,"variations")
-        variants.grid.setCurrentRow(1)
+        variants.grid.setCurrentRow(2)
         click(variants,"Apply selected")
         assert w.editor.recipe.steps[0].params["sigma"]==2
         click(w,"Undo")

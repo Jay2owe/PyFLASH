@@ -5,7 +5,7 @@ The imaging desktop and Python tools use the same image packages. Choose one ins
 ## Desktop and Python
 
 ```bash
-python -m pip install "PyFLASH-analysis[desktop]==0.6.0"
+python -m pip install "PyFLASH-analysis[desktop]==0.6.1"
 python -m pip check
 python -m PyFLASH.imaging
 ```
@@ -15,7 +15,7 @@ The [desktop](imaging-desktop.md) opens at FLASH Home. Choose **Use practice ima
 ## Python without a viewer
 
 ```bash
-python -m pip install "PyFLASH-analysis[imaging]==0.6.0"
+python -m pip install "PyFLASH-analysis[imaging]==0.6.1"
 python -m pip check
 ```
 
@@ -24,7 +24,7 @@ Start with [run_pipeline](native-imaging.md). To build image panels as well, use
 ## napari
 
 ```bash
-python -m pip install "PyFLASH-analysis[napari]==0.6.0"
+python -m pip install "PyFLASH-analysis[napari]==0.6.1"
 python -m pip check
 napari
 ```
@@ -61,7 +61,7 @@ To rerun a saved project, supply only the project_file parameter with its path. 
 ## Macro Builder alone
 
 ```bash
-python -m pip install "MacroBuilder-imaging[desktop]==0.1.1"
+python -m pip install "MacroBuilder-imaging[desktop]==0.1.2"
 python -m MacroBuilder
 ```
 
@@ -80,7 +80,7 @@ Omit `[desktop]` for scripts. Run `macro-run --list` to inspect the installed op
 Use a clean Python 3.12 environment.
 
 ```bash
-python -m pip install "PyFLASH-analysis[desktop,models]==0.6.0"
+python -m pip install "PyFLASH-analysis[desktop,models]==0.6.1"
 python -m pip check
 ```
 
@@ -100,7 +100,7 @@ For Cellpose-SAM use a separate environment. The example below runs on Windows.
 
 ```bat
 python -m venv sam
-sam\Scripts\python -m pip install "ObjectSegmentation[sam]==0.1.1"
+sam\Scripts\python -m pip install "ObjectSegmentation[sam]==0.1.2"
 set "PYFLASH_SAM_PYTHON=%CD%\sam\Scripts\python.exe"
 python -m PyFLASH.imaging
 ```

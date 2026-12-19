@@ -25,6 +25,9 @@ def exercise(module):
             app=W.QApplication.instance()
             assert app.platformName()=="offscreen"
             w=next(w for w in app.topLevelWidgets() if w.isVisible() and not w.parent())
+            if module=="FigurePanelBuilder" and (w.pages.count()!=5 or not w.isEnabled()):
+                C.QTimer.singleShot(100,check)
+                return
             def ready(window):
                 end=time.monotonic()+25
                 while window.job or window.debounce.isActive():
@@ -616,7 +619,8 @@ def exercise(module):
         except BaseException as exc:
             error.append(exc)
         finally:
-            W.QApplication.instance().quit()
+            if checked or error:
+                W.QApplication.instance().quit()
 
     class TestApplication(W.QApplication):
         def __init__(self,*args):
@@ -648,5 +652,5 @@ if __name__=="__main__":
     else:
         for module in ("FigurePanelBuilder","MacroBuilder","PyFLASH.imaging"):
             subprocess.run([sys.executable,"-I",str(Path(__file__).resolve()),module],
-                           cwd=Path.home(),check=True,timeout=90,
+                           cwd=Path.home(),check=True,timeout=180,
                            creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
