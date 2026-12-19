@@ -1,5 +1,7 @@
 # ObjectSegmentation
 
+The [PyFLASH editor](https://pyflash.readthedocs.io/en/latest/imaging-desktop/#choose-a-trained-detector-in-pyflash) can check model weights and hardware before inference and stop an active inference run.
+
 Development package for measuring connected components and existing labels in grayscale images. It runs independently of PyFLASH and Fiji.
 
 ```python

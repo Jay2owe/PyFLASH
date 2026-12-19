@@ -1,5 +1,7 @@
 # PyFLASH
 
+[Use the desktop imaging workflow](https://pyflash.readthedocs.io/en/latest/imaging-desktop/) to preview a region, measure all fields and trace results back to individual objects.
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21933060.svg)](https://doi.org/10.5281/zenodo.21933060)
 
 [![Documentation Status](https://readthedocs.org/projects/pyflash/badge/?version=latest)](https://pyflash.readthedocs.io/en/latest/)

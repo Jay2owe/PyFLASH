@@ -1,5 +1,7 @@
 # MacroBuilder
 
+Try a filter before adding it, save a range of steps in Groups and reuse it on a selected branch. Exports use the committed recipe.
+
 Build a recipe once and replay it on a plane, a stack or multiple TIFFs. The Python package runs independently of PyFLASH, Fiji and Qt. The optional desktop adds a visual editor.
 
 ## Start with a practice stack

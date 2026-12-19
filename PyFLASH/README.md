@@ -1,5 +1,7 @@
 # PyFLASH
 
+[Use the desktop imaging workflow](https://pyflash.readthedocs.io/en/latest/imaging-desktop/) to preview a region, measure all fields and trace results back to individual objects.
+
 <!-- agent-work-trail:begin -->
 ## Current work
 Status: complete (does not imply scientific approval).

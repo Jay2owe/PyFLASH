@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+Preview segmentation in a box, try filters before applying them, reuse unchanged processing steps and explore individual objects from profiles and spatial tables. Recover interrupted projects and copy Python code for a saved snapshot.
+
+## 0.6.0
+
+New FLASH figures rank fields by default. Saved projects keep their original ranking.
+
 ## 0.5.0
 
 Process native microscopy images, replay Macro Builder recipes, review labelled objects in napari and export calibrated measurements and figure panels. The imaging, desktop and model installations are optional.
